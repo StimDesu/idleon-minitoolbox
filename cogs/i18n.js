@@ -8,7 +8,7 @@ const I18N = {
       'with board scoring taken from the game\'s code and a choice of what to optimize. ' +
       'Thanks to Monoblos, <a href="https://github.com/tkprocat">tkprocat</a>, <a href="https://github.com/Bolero-fk">Bolero-fk</a> ' +
       'and <a href="https://github.com/Xythium">Xythium</a>. ' +
-      'Questions and bug reports: <a href="https://github.com/StimDesu/cogtimizer/issues">GitHub issues</a>.',
+      'Questions and bug reports: <a href="https://github.com/StimDesu/idleon-minitoolbox/issues">GitHub issues</a>.',
     "shape: adjacent": "next to it (cross)",
     "shape: diagonal": "diagonally",
     "shape: left": "to the left",
@@ -28,7 +28,7 @@ const I18N = {
       'расчёт доски взят из кода игры, и можно выбрать, что оптимизировать. ' +
       'Спасибо Monoblos, <a href="https://github.com/tkprocat">tkprocat</a>, <a href="https://github.com/Bolero-fk">Bolero-fk</a> ' +
       'и <a href="https://github.com/Xythium">Xythium</a>. ' +
-      'Вопросы и ошибки: <a href="https://github.com/StimDesu/cogtimizer/issues">Issues на GitHub</a>.',
+      'Вопросы и ошибки: <a href="https://github.com/StimDesu/idleon-minitoolbox/issues">Issues на GitHub</a>.',
     loaderHelp: 'Вставьте «Raw Data» с idleonefficiency.com или введите свой ник. Если вводите ник, сначала опубликуйте свежий профиль на idleonefficiency.com, иначе подтянутся старые данные. Чтобы оптимизировать ещё раз после перестановок в игре, смените в игре локацию и только потом обновите данные на idleonefficiency.com.',
 
     // Menu and loader

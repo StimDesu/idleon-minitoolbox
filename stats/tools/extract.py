@@ -12,6 +12,7 @@ Russian names and texts come from the IdleOn-Rusificator dictionaries (same raw 
 import argparse, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "shared"))  # asar, pak, gamecode, items, quests
 from gamecode import read_game, literal  # noqa: E402
 import items as itemdefs  # noqa: E402
 from stats import CATEGORIES  # noqa: E402
@@ -223,7 +224,7 @@ def clean(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", default=r"D:\Games\SteamLibrary\steamapps\common\Legends of Idleon")
-    ap.add_argument("--ru", default=os.path.join(ROOT, "..", "IdleOn-Rusificator", "translation"))
+    ap.add_argument("--ru", default=os.path.join(ROOT, "..", "..", "IdleOn-Rusificator", "translation"))
     a = ap.parse_args()
     njs, _pak = read_game(a.game)
     ru = {}

@@ -52,7 +52,7 @@ def get(path, dest):
     # curl, because the wiki's CDN stalls Python's own HTTP client
     tmp = dest.with_suffix(dest.suffix + ".part")
     subprocess.run(["curl", "-sSf", "--retry", "8", "--retry-all-errors", "-C", "-", "--max-time", "600",
-                    "-A", "idleon-star-chart (github.com/StimDesu/idleon-star-chart)",
+                    "-A", "idleon-minitoolbox (github.com/StimDesu/idleon-minitoolbox)",
                     "-o", str(tmp), W + path], check=True)
     tmp.replace(dest)
     data = dest.read_bytes()

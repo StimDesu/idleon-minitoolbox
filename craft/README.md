@@ -1,6 +1,6 @@
 # IdleOn Craft Planner
 
-**Live page: https://stimdesu.github.io/idleon-craft-planner/**
+**Live page: https://stimdesu.github.io/idleon-minitoolbox/craft/**
 
 A Legends of Idleon anvil planner. Load your save, pick what you want to craft from the anvil tabs, and the page shows the materials you need, what you have, what is missing, and how much ore to smelt into bars.
 
@@ -24,7 +24,7 @@ Taken from the game code (`ForgeEtcDetails("BarsMade")` and the forge tick):
 
 ## How to get your save
 
-**By username.** Publish your profile on [idleonefficiency.com](https://www.idleonefficiency.com), then type your IdleOn username and press “Load by username”. The page reads `cdn.idleonefficiency.com/profiles/<username>.json`, so it shows your data as of your last publish. A link with the username after `#` opens that profile directly: `https://stimdesu.github.io/idleon-craft-planner/#YourName`.
+**By username.** Publish your profile on [idleonefficiency.com](https://www.idleonefficiency.com), then type your IdleOn username and press “Load by username”. The page reads `cdn.idleonefficiency.com/profiles/<username>.json`, so it shows your data as of your last publish. A link with the username after `#` opens that profile directly: `https://stimdesu.github.io/idleon-minitoolbox/craft/#YourName`.
 
 **By raw data.** Paste or open a raw save export (for example “Raw data” from IdleOn Efficiency). Both a flat export and `{ "data": {...}, "charNames": [...] }` work. The page reads `ChestOrder`/`ChestQuantity`, `InventoryOrder_N`/`ItemQTY_N`, `Lv0_N` (Smithing level), `AnvilCraftStatus` (`-1` = recipe locked), `ForgeItemOrder`/`ForgeItemQty`, `ForgeLV`, `GemItemsPurchased` and `BribeStatus`. A pasted save stays in your browser; nothing is uploaded.
 

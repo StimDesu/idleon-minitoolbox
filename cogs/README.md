@@ -27,9 +27,9 @@ Changes in this fork:
 - Layout fixes: the board no longer breaks apart and the settings panel no longer covers it.
 - English and Russian interface (language switch in the top menu).
 
-Online version: https://stimdesu.github.io/cogtimizer/
+Online version: https://stimdesu.github.io/idleon-minitoolbox/cogs/
 
-Questions and bug reports: [GitHub issues](https://github.com/StimDesu/cogtimizer/issues).
+Questions and bug reports: [GitHub issues](https://github.com/StimDesu/idleon-minitoolbox/issues).
 
 # Credits
 - [Monoblos](https://github.com/Monoblos) for creating Cogtimizer

@@ -9,6 +9,7 @@ each list lives in the code and how the page turns it into advice.
 import argparse, collections, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "shared"))  # asar, pak, gamecode, items, quests
 from gamecode import read_game, literal, Assets  # noqa: E402
 import items as itemdefs  # noqa: E402
 import quests as questlines  # noqa: E402

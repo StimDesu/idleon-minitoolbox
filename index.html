@@ -141,48 +141,47 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 <div id="frames" class="frames" hidden></div>
 
 <script>
-// Tools hosted on the same origin (stimdesu.github.io). On that origin the hub can reach into each
-// tool's page: hide its own header, hand it the account and switch its language. Elsewhere (local
-// preview) the tools still open, they just keep their own header and input.
-const ORIGIN = location.hostname === "stimdesu.github.io" || new URLSearchParams(location.search).has("local") ? "" : "https://stimdesu.github.io";  // ?local: tools served next to the hub (dev)
+// Every tool lives in a folder of this repository and is served next to the hub, so the hub can reach
+// into each tool's page: hide its own header, hand it the account and switch its language.
+// The same works in a local preview (python -m http.server in the repository root).
 const TOOLS = [
-  { id:"craft", icon:"craft.png", url:"/idleon-craft-planner/", repo:"idleon-craft-planner", hashNick:true,
+  { id:"craft", icon:"craft.png", url:"craft/", hashNick:true,
     langKey:"cp-lang", srcKey:"cp-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
     en:{ name:"Craft Planner", desc:"Anvil tabs with game icons, a plan of what to craft, materials you have and miss, and how much ore to smelt." },
     ru:{ name:"Планировщик крафта", desc:"Вкладки наковальни с игровыми иконками, план крафта, какие материалы есть и чего не хватает, сколько руды переплавить." },
     tags:["nick","raw","enru"] },
-  { id:"cook", icon:"cooking.png", url:"/idleon-cooking-planner/", repo:"idleon-cooking-planner", hashNick:true,
+  { id:"cook", icon:"cooking.png", url:"cooking/", hashNick:true,
     langKey:"ck-lang", srcKey:"ck-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
     en:{ name:"Cooking Planner", desc:"World 4 kitchens from your save: where cooking speed comes from, which meals to level next, and which spices find new recipes." },
     ru:{ name:"Планировщик кулинарии", desc:"Кухни 4-го мира по вашему сохранению: откуда скорость готовки, какие блюда качать дальше и какими специями открыть новые рецепты." },
     tags:["nick","raw","enru"] },
-  { id:"stats", icon:"stats.png", url:"/idleon-stat-finder/", repo:"idleon-stat-finder", hashNick:true,
+  { id:"stats", icon:"stats.png", url:"stats/", hashNick:true,
     langKey:"sf-lang", srcKey:"sf-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
     en:{ name:"Stat Finder", desc:"Pick a stat and see every bonus in the game that raises it, with your current value of each one from the save." },
     ru:{ name:"Поиск бонусов", desc:"Выберите стат и посмотрите все бонусы в игре, которые его поднимают, с текущим значением каждого из сохранения." },
     tags:["nick","raw","enru"] },
-  { id:"items", icon:"items.png", url:"/idleon-minitoolbox/items/", repo:"idleon-minitoolbox", hashNick:true,
+  { id:"items", icon:"items.png", url:"items/", hashNick:true,
     langKey:"ig-lang", srcKey:"ig-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
     en:{ name:"Item Guide", desc:"Every item in your storage and inventories: what the game uses it for, whether to turn it in, use, keep or sell it, and what to put in the drop filter." },
     ru:{ name:"Справочник предметов", desc:"Все предметы со склада и из инвентарей: где их использует игра, сдать, использовать, держать или продать, и что добавить в фильтр дропа." },
     tags:["nick","raw","enru"] },
-  { id:"cogs", icon:"cogs.png", url:"/cogtimizer/", repo:"cogtimizer",
+  { id:"cogs", icon:"cogs.png", url:"cogs/",
     langKey:"lang", hide:null,
     nick:{ input:"#input", btn:"#load" }, raw:{ input:"#input", btn:"#load" },
     en:{ name:"Cogtimizer", desc:"Construction cog board optimizer: finds a better cog layout for build rate, EXP and flaggy speed." },
     ru:{ name:"Шестерёнки", desc:"Оптимизатор доски шестерёнок в строительстве: подбирает раскладку под скорость стройки, опыт и флаги." },
     tags:["nick","raw","enru"] },
-  { id:"lab", icon:"lab.png", url:"/idleon-lab-route/", repo:"idleon-lab-route",
+  { id:"lab", icon:"lab.png", url:"lab/",
     langKey:null, hide:"main > header, main > section.card:first-of-type",
     nick:{ tab:"#tab-name", input:"#username", btn:"#load-profile" }, raw:{ tab:"#tab-raw", input:"#raw-json", btn:"#load-json" },
     en:{ name:"Lab Route", desc:"World 4 Laboratory: places your characters to connect the most Mainframe bonuses and jewels." },
     ru:{ name:"Маршрут лаборатории", desc:"Лаборатория 4-го мира: расставляет персонажей так, чтобы подключить больше бонусов Mainframe и самоцветов." },
     tags:["nick","raw","ru"] },
-  { id:"stars", icon:"stars.svg", url:"/idleon-star-chart/", repo:"idleon-star-chart", hashNick:true,
+  { id:"stars", icon:"stars.svg", url:"stars/", hashNick:true,
     langKey:"ss-lang", srcKey:"ss-src", hide:".wrap > header, .wrap > .input",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
     en:{ name:"Star Chart", desc:"Every constellation per character: done, one click away, or still missing, with maps and screenshots." },
@@ -207,7 +206,7 @@ const T = {
     st_nick:n=>`Account: <b>${n}</b> (published profile)`, st_raw:n=>`Account: <b>raw save</b>${n ? `, ${n} characters` : ""}`,
     t_nick:"username", t_raw:"raw JSON", t_enru:"EN / RU", t_ru:"RU", t_steam:"Steam mod",
     ext:"Open in a new tab", loading:"Loading…",
-    foot:'Prototype. Every tool still lives in its own repository and works on its own; this page only gathers them under one header. Legends of Idleon and its art belong to Lavaflame2; these are unofficial fan tools.'
+    foot:'All tools live in one repository: <a href="https://github.com/StimDesu/idleon-minitoolbox" target="_blank" rel="noopener">idleon-minitoolbox</a>. Each one also opens on its own page. Legends of Idleon and its art belong to Lavaflame2; these are unofficial fan tools.'
   },
   ru: {
     home:"Главная", acct_title:"Аккаунт для всех инструментов", use_nick:"Взять по нику", nick_ph:"Ник в IdleOn",
@@ -220,7 +219,7 @@ const T = {
     st_nick:n=>`Аккаунт: <b>${n}</b> (опубликованный профиль)`, st_raw:n=>`Аккаунт: <b>raw-сохранение</b>${n ? `, персонажей ${n}` : ""}`,
     t_nick:"ник", t_raw:"raw JSON", t_enru:"EN / RU", t_ru:"RU", t_steam:"мод для Steam",
     ext:"Открыть в новой вкладке", loading:"Загрузка…",
-    foot:'Заготовка. Каждый инструмент по-прежнему живёт в своём репозитории и работает сам по себе, эта страница только собирает их под одной шапкой. Legends of Idleon и её графика принадлежат Lavaflame2; это неофициальные фанатские инструменты.'
+    foot:'Все инструменты живут в одном репозитории: <a href="https://github.com/StimDesu/idleon-minitoolbox" target="_blank" rel="noopener">idleon-minitoolbox</a>. Каждый открывается и на своей странице. Legends of Idleon и её графика принадлежат Lavaflame2; это неофициальные фанатские инструменты.'
   }
 };
 
@@ -235,7 +234,7 @@ try { acct = JSON.parse(store.get("tb-acct") || "null"); } catch(e){ acct = null
 const frames = {};        // tool id -> iframe
 let view = "home";
 
-const toolUrl = t => ORIGIN + t.url + (t.hashNick && acct && acct.nick ? "#" + encodeURIComponent(acct.nick) : "");
+const toolUrl = t => t.url + (t.hashNick && acct && acct.nick ? "#" + encodeURIComponent(acct.nick) : "");
 const charCount = raw => { try { let o = JSON.parse(raw); if (o.data && !o.ChestOrder) o = o.data; let n = 0; while (("Lv0_" + n) in o) n++; return n; } catch(e){ return 0; } };
 
 // ---------- tool glue (same origin only) ----------

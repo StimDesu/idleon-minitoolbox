@@ -12,6 +12,7 @@ If the game was patched by the Rusificator, its untouched backup `app.asar.ru-ba
 import argparse, gzip, io, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "shared"))  # asar, pak, gamecode, items, quests
 import asar, pak, items as itemdefs  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +71,7 @@ def clean(name):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", default=r"D:\Games\SteamLibrary\steamapps\common\Legends of Idleon")
-    ap.add_argument("--ru", default=os.path.join(ROOT, "..", "IdleOn-Rusificator", "translation"))
+    ap.add_argument("--ru", default=os.path.join(ROOT, "..", "..", "IdleOn-Rusificator", "translation"))
     a = ap.parse_args()
 
     njs, pakdata = read_game(a.game)

@@ -5,12 +5,12 @@ Shared formula notes for all tools: `D:\git\IdleOn-CookingPlaner\docs\GAME_FORMU
 
 ## Pipeline
 
-- `tools/gamecode.py` (copied from idleon-stat-finder): reads `N.js` + `default.pak` from `resources/app.asar`
+- `shared/gamecode.py` (repo root `shared/`, used by every tool): reads `N.js` + `default.pak` from `resources/app.asar`
   (`app.asar.ru-backup` wins when the Rusificator is installed); `literal(njs, name)` parses
   `X.<name>=function(){return [...]}`; `Assets` pulls PNGs `assets/data/<ItemId>.png` from the pak.
-- `tools/items.py`: every `addNewEquip/Item/Consumable/Quest("Id", e)` definition (fields `displayName, Type, typeGen,
+- `shared/items.py`: every `addNewEquip/Item/Consumable/Quest("Id", e)` definition (fields `displayName, Type, typeGen,
   ID, sellPrice, lvReqToCraft, desc_line1..8, Effect/Amount/Trigger/Cooldown`, equipment stats).
-- `tools/quests.py`: every dialogue line `addLine_ItemsAndSpaceRequired({...QuestName})` / `addLine_Custom({...})`
+- `shared/quests.py`: every dialogue line `addLine_ItemsAndSpaceRequired({...QuestName})` / `addLine_Custom({...})`
   (JS object literal -> JSON; keys quoted, `!0/!1` -> true/false). `ItemTypeReq`/`ItemNumReq` are the items,
   `ConsumeItems` whether they are taken. NPC = QuestName without trailing digits.
 - `tools/extract.py` builds `src/data.json` (items with `u` = uses by kind, quests, bubble/vial/salt names, sets,
