@@ -19,7 +19,11 @@ What the template already has (keep it, the hub relies on the ids):
 - `loadNick()` (IdleOn Efficiency CDN with a cache-busting query), `load()` for raw JSON, `#Nick` in the URL;
 - `asArr()` / `list()` that read both save styles (JSON strings, and arrays stored as `{"0":…,"length":n}`);
 - localStorage keys with a short per-tool prefix (`ig-lang`, `ig-src`, `ig-save`, `ig-nick`): pick a new prefix;
-- the colour tokens / dark theme / fonts shared by all tools.
+- the colour tokens / fonts shared by all tools, with light + dark palettes: `:root` (light),
+  `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){…}}` and `:root[data-theme="dark"]{…}`;
+- the theme switch: `<script src="../shared/theme.js"></script>` in `<head>` and
+  `<button type="button" class="theme-btn" data-theme-btn></button>` next to `.lang`. One choice for all pages
+  (localStorage `idleon-theme`: auto / light / dark), synced live with the hub and its frames.
 
 ## 2. Game data
 

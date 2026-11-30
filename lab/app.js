@@ -2,7 +2,7 @@ const ASSET_ROOT = 'assets/idleon';
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const layout = window.IDLEON_LAB_LAYOUT;
-let characters = [{ name: 'Персонаж 1', labLevel: 0, current: null, lineWidth: 50, imported: false }];
+let characters = [{ name: t('char_n', 1), labLevel: 0, current: null, lineWidth: 50, imported: false }];
 let acquiredJewels = new Set();
 let importedLineCardBonus = 0;
 let importedNodeRangeFlat = 0;
@@ -13,12 +13,14 @@ let route = null;
 let statusTimer;
 let rerunRequested = false;
 
+let statusMsg = null;   // function returning the current status text (re-run on a language switch)
 function showStatus(message, error = false) {
   const el = $('#status');
-  el.textContent = message;
+  statusMsg = typeof message === 'function' ? message : () => message;
+  el.textContent = statusMsg();
   el.classList.toggle('error', error);
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => { el.textContent = ''; }, 9000);
+  statusTimer = setTimeout(() => { el.textContent = ''; statusMsg = null; }, 9000);
 }
 
 function getArray(value) {
@@ -35,7 +37,7 @@ function unwrapSave(value) {
 
 function parseSave(value) {
   const save = unwrapSave(value);
-  if (!save || typeof save !== 'object') throw new Error('Ожидался JSON-объект сохранения.');
+  if (!save || typeof save !== 'object') throw new Error(t('e_json'));
   const nameValue = save.playerNames || save.charNames || save.CharacterNames || [];
   const names = Array.isArray(nameValue) ? nameValue : [];
   let lab = getArray(save.Lab);
@@ -61,7 +63,7 @@ function parseSave(value) {
     const x = Number(coords[i * 2]);
     const y = Number(coords[i * 2 + 1]);
     found.push({
-      name: String(names[i] || `Персонаж ${i + 1}`),
+      name: String(names[i] || t('char_n', i + 1)),
       labLevel,
       current: Number.isFinite(x) && Number.isFinite(y) && !(x === 0 && y === 0) ? { x, y } : null,
       lineWidth: Math.floor((50 + 2 * labLevel) * (i < tubeBonusSlots ? 1.3 : 1)),
@@ -72,7 +74,7 @@ function parseSave(value) {
       equipment: getArray(save[`EquipOrder_${i}`])
     });
   }
-  if (!found.length) throw new Error('Не найдены массивы персонажей Lv0_0, Lv0_1… в этом JSON.');
+  if (!found.length) throw new Error(t('e_chars'));
   return { characters: found, jewelFlags, lineCardBonus, nodeRangeFlat };
 }
 
@@ -90,7 +92,7 @@ function importSave(value, source) {
     calculateRoute();
     parsed.characters.forEach((character) => makeCharacterIcon(character).then((icon) => { if (icon) { characterIcons.set(character.name, icon); if (route) drawRoute(lineWidths()); } }));
     const coords = characters.filter((character) => character.current).length;
-    showStatus(`Загружено из ${source}: ${characters.length} персонажей, Lab-уровни, ${coords} текущих координат и ${acquiredJewels.size} открытых самоцветов.`);
+    showStatus(() => t('loaded', source === 'raw JSON' ? t('src_raw') : source, characters.length, coords, acquiredJewels.size));
   } catch (error) {
     showStatus(error.message, true);
   }
@@ -160,13 +162,13 @@ function fallbackCharacterMarkup(character, { slot = 0, placement = false } = {}
 
 function renderCharacters() {
   $('#characters').innerHTML = characters.map((character, index) => {
-    const pos = character.current ? `${Math.round(character.current.x)}, ${Math.round(character.current.y)}` : 'ещё не в Mainframe';
+    const pos = character.current ? `${Math.round(character.current.x)}, ${Math.round(character.current.y)}` : t('not_in_mf');
     return `<div class="char-row">
-      <div class="char-name"><strong>${escapeHtml(character.name)}</strong><small>${character.imported ? `из raw JSON${character.tubeBonus ? ` · труба +${character.tubeBonus}%` : ''}` : 'параметры для примера'}</small></div>
-      <label>Уровень Lab<input data-character="${index}" data-key="labLevel" type="number" min="0" value="${character.labLevel}"></label>
-      <label title="Предсказанная ширина по формулам игры. Введите фактическую цифру из окна Lab, чтобы задать точное значение.">Ширина линии<input data-character="${index}" data-key="lineWidth" type="number" min="0" value="${lineWidths(character.current)[index]}"></label>
-      <div class="current-pos"><small>Сейчас</small><span>${pos}</span></div>
-      <button class="remove" data-remove="${index}" aria-label="Удалить ${escapeHtml(character.name)}">×</button>
+      <div class="char-name"><strong>${escapeHtml(character.name)}</strong><small>${character.imported ? t('from_raw') + (character.tubeBonus ? t('tube', character.tubeBonus) : '') : t('example')}</small></div>
+      <label>${t('lab_lv')}<input data-character="${index}" data-key="labLevel" type="number" min="0" value="${character.labLevel}"></label>
+      <label title="${t('width_tip')}">${t('width')}<input data-character="${index}" data-key="lineWidth" type="number" min="0" value="${lineWidths(character.current)[index]}"></label>
+      <div class="current-pos"><small>${t('now')}</small><span>${pos}</span></div>
+      <button class="remove" data-remove="${index}" aria-label="${escapeHtml(t('remove', character.name))}">×</button>
     </div>`;
   }).join('');
   $('#characters').querySelectorAll('input').forEach((input) => input.addEventListener('input', () => {
@@ -421,7 +423,7 @@ async function searchRoute(targets, widths, deadline, onProgress) {
   }
   beam.sort(compare); beam = beam.slice(0, beamLimit);
   if (beam[0] && compare(beam[0], best) < 0) best = beam[0];
-  onProgress(5, `Подготовлено ${sites.length} точек-кандидатов · ищем порядок персонажей`);
+  onProgress(5, t('prep', sites.length));
   await new Promise((resolve) => setTimeout(resolve, 0));
   for (let step = 1; step < playerIds.length && beam.length && performance.now() < deadline; step++) {
     const next = [];
@@ -460,7 +462,7 @@ async function searchRoute(targets, widths, deadline, onProgress) {
     }
     beam = diverse;
     if (beam[0] && compare(beam[0], best) < 0) best = beam[0];
-    onProgress(Math.min(96, Math.round((step / Math.max(1, playerIds.length - 1)) * 96)), `Проверено ${step + 1} из ${playerIds.length} персонажей · ${sites.length} точек-кандидатов`);
+    onProgress(Math.min(96, Math.round((step / Math.max(1, playerIds.length - 1)) * 96)), t('checked', step + 1, playerIds.length, sites.length));
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   // Complete any search cut short by the time limit with a fast greedy pass.
@@ -510,22 +512,22 @@ async function searchRoute(targets, widths, deadline, onProgress) {
 
 function validateRoute(positions, targets) {
   const errors = [], links = [], blockers = placementBlockers(), usedCharacters = new Set(), seenPositions = new Set();
-  if (!positions.length && characters.length) errors.push('Не найдено ни одной допустимой позиции для связи с Призмой.');
+  if (!positions.length && characters.length) errors.push(t('v_noprism'));
   positions.forEach((point, index) => {
     const key = `${point.x},${point.y}`;
-    if (point.x < 0 || point.x > 2110 || point.y < 0 || point.y > 470) errors.push(`Персонаж ${point.characterId + 1}: точка вне Mainframe.`);
-    if (isBlockedPlacement(point, blockers)) errors.push(`Персонаж ${point.characterId + 1}: точка перекрыта квадратной нодой.`);
-    if (seenPositions.has(key)) errors.push(`Персонажи стоят в одной точке (${key}).`);
+    if (point.x < 0 || point.x > 2110 || point.y < 0 || point.y > 470) errors.push(t('v_outside', point.characterId + 1));
+    if (isBlockedPlacement(point, blockers)) errors.push(t('v_blocked', point.characterId + 1));
+    if (seenPositions.has(key)) errors.push(t('v_same', key));
     seenPositions.add(key);
-    if (usedCharacters.has(point.characterId)) errors.push(`Персонаж ${point.characterId + 1} добавлен в цепь больше одного раза.`);
+    if (usedCharacters.has(point.characterId)) errors.push(t('v_twice', point.characterId + 1));
     usedCharacters.add(point.characterId);
     const childWidth = lineWidths(point)[point.characterId] || 0;
     if (index > 0 && point.characterId < positions[0].characterId && gameDistance(layout.origin, point) < childWidth) {
-      errors.push(`Слот ${point.characterId + 1} должен сработать раньше выбранного старта от Призмы.`);
+      errors.push(t('v_before', point.characterId + 1));
     }
     if (index === 0) {
       const slack = characterEdgeDistance(layout.origin, point, childWidth);
-      if (slack <= 0) errors.push(`Персонаж ${point.characterId + 1} не достигает Призму.`);
+      if (slack <= 0) errors.push(t('v_reach', point.characterId + 1));
       else links.push({ fromIndex: -1, toIndex: index, slack });
       return;
     }
@@ -534,22 +536,30 @@ function validateRoute(positions, targets) {
       const slack = characterEdgeDistance(positions[parentIndex], point, childWidth);
       if (slack > 0) { incoming.push(parentIndex); links.push({ fromIndex: parentIndex, toIndex: index, slack }); }
     }
-    if (!incoming.length) errors.push(`Персонаж ${point.characterId + 1} не связан с предыдущей частью цепи.`);
-    else if (!incoming.includes(point.parentId)) errors.push(`Указанный родитель персонажа ${point.characterId + 1} не образует связь.`);
+    if (!incoming.length) errors.push(t('v_unlinked', point.characterId + 1));
+    else if (!incoming.includes(point.parentId)) errors.push(t('v_parent', point.characterId + 1));
   });
   const connected = targets.filter((target) => target.eligible && positions.some((point) => gameDistance(point, target) < target.reach));
   return { valid: errors.length === 0, errors, links, connected, connectedPlayers: usedCharacters.size };
 }
 
+let lastDone = null;
+function doneMessage() {
+  if (!route || lastDone == null) return '';
+  const check = route.validation.valid
+    ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
+    : t('check_bad', route.validation.errors.join(' '));
+  return t('done', lastDone, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check);
+}
 async function calculateRoute() {
   if (solving) { rerunRequested = true; return; }
-  if (!layout) return showStatus('Карта узлов не загружена. Обновите страницу.', true);
+  if (!layout) return showStatus(t('e_map'), true);
   solving = true;
   $('#solve').disabled = true;
-  $('#solve').textContent = 'Идёт расчёт…';
+  $('#solve').textContent = t('busy');
   $('#progress-wrap').hidden = false;
   $('#progress').value = 0;
-  $('#progress-message').textContent = 'Подготовка карты и вариантов…';
+  $('#progress-message').textContent = t('preparing');
   const started = performance.now();
   const timeLimit = Math.min(120, Math.max(1, Number($('#solve-time').value) || 12)) * 1000;
   const deadline = started + timeLimit;
@@ -561,7 +571,7 @@ async function calculateRoute() {
       result = await searchRoute(targets, widths, deadline, (_value, message) => {
         const elapsed = (performance.now() - started) / 1000;
         $('#progress').value = Math.min(95, Math.round((elapsed / timeLimit) * 95));
-        $('#progress-message').textContent = `${message} · ${elapsed.toFixed(1)} / ${timeLimit.toFixed(0)} с`;
+        $('#progress-message').textContent = `${message} · ${t('secs', elapsed.toFixed(1), timeLimit.toFixed(0))}`;
       });
       const hasViral = result.connected.some((target) => target.type === 'bonus' && target.id === 13);
       const hasPyrite = result.connected.some((target) => target.type === 'jewel' && target.id === 9);
@@ -575,13 +585,14 @@ async function calculateRoute() {
     drawRoute(widths);
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     $('#progress').value = 100;
+    lastDone = seconds;
     const check = route.validation.valid
-      ? `Проверка связей пройдена: ${route.validation.connectedPlayers}/${characters.length} персонажей, ${route.links.length} связей.`
-      : `Проверка не пройдена: ${route.validation.errors.join(' ')}`;
-    $('#progress-message').textContent = `Поиск завершён за ${seconds} с. Обязательные: ${route.requiredConnected.length}/${route.requiredTotal}; желательные: ${route.optionalConnected.length}/${route.optionalTotal}; исключённых подключено: ${route.excludedConnected}. ${check}`;
-    showStatus($('#progress-message').textContent, !route.complete || !route.validation.valid);
+      ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
+      : t('check_bad', route.validation.errors.join(' '));
+    $('#progress-message').textContent = t('done', seconds, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check);
+    showStatus(doneMessage, !route.complete || !route.validation.valid);
   } finally {
-    solving = false; $('#solve').disabled = false; $('#solve').textContent = 'Рассчитать маршрут';
+    solving = false; $('#solve').disabled = false; $('#solve').textContent = t('solve');
     if (rerunRequested) { rerunRequested = false; setTimeout(calculateRoute, 0); }
   }
 }
@@ -597,7 +608,7 @@ function drawRoute(widths) {
   const rangePolygons = route.targets.filter((target) => target.eligible && target.mode !== 'excluded').map((target) => {
     const points = [];
     gameRangePolygon(target, Math.max(0, target.reach - 1)).forEach((point) => points.push(`${Math.round(point.x)},${Math.round(point.y)}`));
-    return `<polygon class="node-range ${target.mode} ${connectedKeys.has(target.key) ? 'active' : ''}" points="${points.join(' ')}"><title>Зона ноды ${escapeHtml(target.name)} · радиус ${target.reach} px</title></polygon>`;
+    return `<polygon class="node-range ${target.mode} ${connectedKeys.has(target.key) ? 'active' : ''}" points="${points.join(' ')}"><title>${escapeHtml(t('zone', target.name, target.reach))}</title></polygon>`;
   }).join('');
   const targetSvg = (entry, type) => {
     const active = connectedKeys.has(`${type === 'bonus' ? 'b' : 'j'}${entry.id}`);
@@ -611,38 +622,38 @@ function drawRoute(widths) {
     const opacity = locked ? '.38' : '1';
     const rect = `<rect x="${type === 'bonus' ? -38 : -half}" y="${type === 'bonus' ? -38 : -half}" width="${size}" height="${size}" rx="1" fill="${active ? '#253b2b' : '#172735'}" stroke="${active ? '#c6f36b' : '#8298a8'}" stroke-width="2"/>`;
     const labelY = entry.y + half + 13 <= 466 ? half + 13 : -half - 4;
-    return `<g class="target ${type} ${active ? 'active' : ''}" transform="translate(${entry.x},${entry.y})" opacity="${opacity}"><title>${escapeHtml(entry.name)}${locked ? ' · не открыт' : ''} · зона установки ${size}×${size} · ${entry.x}, ${entry.y}</title>${rect}${icon}<text y="${labelY}" text-anchor="middle">${label}</text></g>`;
+    return `<g class="target ${type} ${active ? 'active' : ''}" transform="translate(${entry.x},${entry.y})" opacity="${opacity}"><title>${escapeHtml(entry.name)}${locked ? t('locked') : ''}${t('place_zone', size)} · ${entry.x}, ${entry.y}</title>${rect}${icon}<text y="${labelY}" text-anchor="middle">${label}</text></g>`;
   };
   const targetMarkup = layout.jewels.map((entry) => targetSvg(entry, 'jewel')).join('') + layout.bonuses.map((entry) => targetSvg(entry, 'bonus')).join('');
   const lines = route.links.map((link) => {
     const from = link.fromIndex < 0 ? layout.origin : route.positions[link.fromIndex];
     const to = route.positions[link.toIndex];
-    return `<line class="link" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"><title>Связь ${link.fromIndex < 0 ? 'Призма' : `персонаж ${route.positions[link.fromIndex].characterId + 1}`} → персонаж ${to.characterId + 1} · запас ${Math.floor(link.slack)} px</title></line>`;
+    return `<line class="link" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"><title>${t('link', link.fromIndex < 0 ? t('prism') : t('char_l', route.positions[link.fromIndex].characterId + 1), to.characterId + 1, Math.floor(link.slack))}</title></line>`;
   }).join('');
   const players = route.positions.map((point, index) => {
     const character = characters[point.characterId];
     const icon = characterIcons.get(character?.name);
     const actualWidth = lineWidths(point)[point.characterId];
     const rosterNumber = point.characterId + 1;
-    return `<g class="player" transform="translate(${point.x},${point.y})"><title>${escapeHtml(character?.name || `Персонаж ${rosterNumber}`)} · слот сохранения ${rosterNumber} · шаг маршрута ${index + 1} · линия ${actualWidth} px · координаты ${point.x}, ${point.y}</title><path class="player-crosshair" d="M-7 0H7M0-7V7"/>${icon ? `<image href="${icon}" x="-25" y="-42" width="50" height="50" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: point.characterId, placement: true })}<circle class="player-order" cy="19" r="9"/><text class="player-number" y="22" text-anchor="middle">${rosterNumber}</text></g>`;
+    return `<g class="player" transform="translate(${point.x},${point.y})"><title>${escapeHtml(t('player_tip', character?.name || t('char_n', rosterNumber), rosterNumber, index + 1, actualWidth, point.x, point.y))}</title><path class="player-crosshair" d="M-7 0H7M0-7V7"/>${icon ? `<image href="${icon}" x="-25" y="-42" width="50" height="50" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: point.characterId, placement: true })}<circle class="player-order" cy="19" r="9"/><text class="player-number" y="22" text-anchor="middle">${rosterNumber}</text></g>`;
   }).join('');
   const grid = [];
   const axes = [];
   for (let x = 0; x <= 2100; x += 100) { grid.push(`<line class="map-grid" x1="${x}" y1="0" x2="${x}" y2="470"/>`); axes.push(`<text class="axis-label" x="${x + 3}" y="94">${x}</text>`); }
   for (let y = 0; y <= 450; y += 50) { grid.push(`<line class="map-grid" x1="0" y1="${y}" x2="2110" y2="${y}"/>`); if (y % 100 === 0) axes.push(`<text class="axis-label" x="4" y="${y - 3}">${y}</text>`); }
-  const current = characters.map((character, index) => character.current ? `<g class="current-player" transform="translate(${character.current.x},${character.current.y})"><title>Сейчас · слот сохранения ${index + 1}: ${escapeHtml(character.name)} · ${Math.round(character.current.x)}, ${Math.round(character.current.y)}</title>${characterIcons.get(character.name) ? `<image href="${characterIcons.get(character.name)}" x="-18" y="-30" width="36" height="36" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: index, placement: true })}</g>` : '').join('');
+  const current = characters.map((character, index) => character.current ? `<g class="current-player" transform="translate(${character.current.x},${character.current.y})"><title>${escapeHtml(t('current_tip', index + 1, character.name, Math.round(character.current.x), Math.round(character.current.y)))}</title>${characterIcons.get(character.name) ? `<image href="${characterIcons.get(character.name)}" x="-18" y="-30" width="36" height="36" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: index, placement: true })}</g>` : '').join('');
   svg.innerHTML = `<image class="map-bg" href="${ASSET_ROOT}/LabBG.png" x="0" y="0" width="2110" height="470" preserveAspectRatio="none"/><g>${grid.join('')}${axes.join('')}</g>${rangePolygons}<text class="origin-label" x="${layout.origin.x + 14}" y="${layout.origin.y + 28}">Prism · 43, 229</text>${lines}${current}${targetMarkup}${players}`;
-  $('#map-coordinate').textContent = 'Координаты карты: наведите курсор для X/Y';
+  $('#map-coordinate').textContent = t('coord_idle');
   if (!svg.dataset.coordinateListener) {
     svg.addEventListener('pointermove', (event) => {
       const point = svg.createSVGPoint(); point.x = event.clientX; point.y = event.clientY;
       const mapPoint = point.matrixTransform(svg.getScreenCTM().inverse());
-      $('#map-coordinate').textContent = `Координаты карты: X ${Math.round(mapPoint.x)} · Y ${Math.round(mapPoint.y)}`;
+      $('#map-coordinate').textContent = t('coord', Math.round(mapPoint.x), Math.round(mapPoint.y));
     });
-    svg.addEventListener('pointerleave', () => { $('#map-coordinate').textContent = 'Координаты карты: наведите курсор для X/Y'; });
+    svg.addEventListener('pointerleave', () => { $('#map-coordinate').textContent = t('coord_idle'); });
     svg.dataset.coordinateListener = 'true';
   }
-  $('#lit-count').textContent = `${route.requiredConnected.length}/${route.requiredTotal} обяз. · ${route.optionalConnected.length}/${route.optionalTotal} желат.`;
+  $('#lit-count').textContent = t('lit', route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal);
   $('#player-count').textContent = String(route.positions.length);
   $('#accuracy').textContent = `${actualMinSlack} px`;
   $('#placement-list').innerHTML = route.positions.map((point, index) => {
@@ -655,7 +666,7 @@ function drawRoute(widths) {
       ? `<img src="${characterIcons.get(character.name)}" alt="">`
       : fallbackCharacterMarkup(character, { slot: point.characterId });
     const incoming = route.links.filter((link) => link.toIndex === index).length;
-    return `<div class="placement-step"><b title="Номер в сохранении">${rosterNumber}</b><span class="roster-avatar">${avatar}</span><strong>${escapeHtml(character?.name || `Персонаж ${rosterNumber}`)}</strong><code>x ${point.x} · y ${point.y}</code><small>шаг ${index + 1} · ${incoming} связей · от ${relative} · линия ${lineWidths(point)[point.characterId]} px</small></div>`;
+    return `<div class="placement-step"><b title="${t('slot_no')}">${rosterNumber}</b><span class="roster-avatar">${avatar}</span><strong>${escapeHtml(character?.name || t('char_n', rosterNumber))}</strong><code>x ${point.x} · y ${point.y}</code><small>${t('step_line', index + 1, incoming, relative, lineWidths(point)[point.characterId])}</small></div>`;
   }).join('');
   $('#active-nodes').innerHTML = [
     ...layout.bonuses.map((entry) => ({ ...entry, type: 'bonus' })),
@@ -669,10 +680,10 @@ function drawRoute(widths) {
     const slack = target ? Math.floor(target.reach - nearest) : -Infinity;
     const gap = Number.isFinite(slack) ? `${Math.max(0, -slack)} px` : '—';
     const mode = targetModes.get(key) || 'excluded';
-    const detail = locked ? 'не открыт' : active ? `подключён · запас ${slack} px` : mode === 'excluded' ? 'исключён' : `не хватает ${gap}`;
+    const detail = locked ? t('d_locked') : active ? t('d_on', slack) : mode === 'excluded' ? t('d_excluded') : t('d_short', gap);
     const icon = entry.type === 'bonus' ? `<img class="node-icon" loading="lazy" src="${ASSET_ROOT}/LabBonus${entry.id}.png" alt="" onerror="this.style.display='none'">` : '<span class="diamond" aria-hidden="true"></span>';
-    const status = active ? `● ${slack} px` : (locked ? 'закрыт' : mode === 'excluded' ? 'искл.' : gap);
-    return `<div class="node-line ${active ? 'lit' : ''}"><span class="node-id">${entry.type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')}</span><select class="target-mode ${mode}" data-target-mode="${key}" ${locked ? 'disabled' : ''} aria-label="Режим узла ${escapeHtml(entry.name)}"><option value="required" ${mode === 'required' ? 'selected' : ''}>Обяз.</option><option value="optional" ${mode === 'optional' ? 'selected' : ''}>Желат.</option><option value="excluded" ${mode === 'excluded' ? 'selected' : ''}>Исключить</option></select>${icon}<div><strong>${escapeHtml(entry.name)}</strong><small>${entry.x}, ${entry.y} px · ${detail}</small></div><span class="node-state">${status}</span></div>`;
+    const status = active ? `● ${slack} px` : (locked ? t('s_closed') : mode === 'excluded' ? t('s_excl') : gap);
+    return `<div class="node-line ${active ? 'lit' : ''}"><span class="node-id">${entry.type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')}</span><select class="target-mode ${mode}" data-target-mode="${key}" ${locked ? 'disabled' : ''} aria-label="${escapeHtml(t('mode_aria', entry.name))}"><option value="required" ${mode === 'required' ? 'selected' : ''}>${t('m_req')}</option><option value="optional" ${mode === 'optional' ? 'selected' : ''}>${t('m_opt')}</option><option value="excluded" ${mode === 'excluded' ? 'selected' : ''}>${t('m_exc')}</option></select>${icon}<div><strong>${escapeHtml(entry.name)}</strong><small>${entry.x}, ${entry.y} px · ${detail}</small></div><span class="node-state">${status}</span></div>`;
   }).join('');
   $('#active-nodes').querySelectorAll('[data-target-mode]').forEach((select) => select.addEventListener('change', () => {
     targetModes.set(select.dataset.targetMode, select.value);
@@ -684,17 +695,17 @@ $('#load-json').addEventListener('click', () => importSave($('#raw-json').value,
 $('#file').addEventListener('change', async (event) => { if (event.target.files?.[0]) $('#raw-json').value = await event.target.files[0].text(); });
 $('#load-profile').addEventListener('click', async () => {
   const name = $('#username').value.trim();
-  if (!name) return showStatus('Введите имя публичного профиля.', true);
-  showStatus('Загружаю опубликованный профиль IdleOn Efficiency…');
+  if (!name) return showStatus(t('e_name'), true);
+  showStatus(t('loading_profile'));
   try {
     const response = await fetch(`https://cdn.idleonefficiency.com/profiles/${encodeURIComponent(name.toLowerCase())}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    importSave(await response.json(), `профиль ${name}`);
-  } catch (error) { showStatus(`Профиль не загрузился: ${error.message}. Вставьте raw JSON из IdleOn Efficiency.`, true); }
+    importSave(await response.json(), t('src_profile', name));
+  } catch (error) { showStatus(t('e_profile', error.message), true); }
 });
 $('#tab-raw').addEventListener('click', () => { $('#tab-raw').classList.add('selected'); $('#tab-name').classList.remove('selected'); $('#raw-panel').hidden = false; $('#name-panel').hidden = true; });
 $('#tab-name').addEventListener('click', () => { $('#tab-name').classList.add('selected'); $('#tab-raw').classList.remove('selected'); $('#raw-panel').hidden = true; $('#name-panel').hidden = false; });
-$('#add-character').addEventListener('click', () => { characters.push({ name: `Персонаж ${characters.length + 1}`, labLevel: 0, current: null, lineWidth: 50, imported: false }); renderCharacters(); calculateRoute(); });
+$('#add-character').addEventListener('click', () => { characters.push({ name: t('char_n', characters.length + 1), labLevel: 0, current: null, lineWidth: 50, imported: false }); renderCharacters(); calculateRoute(); });
 $('#solve').addEventListener('click', calculateRoute);
 $('#order').addEventListener('change', calculateRoute);
 $('#all-optional').addEventListener('click', () => {
@@ -709,5 +720,22 @@ $('#no-targets').addEventListener('click', () => {
 });
 document.querySelectorAll('[data-recalc]').forEach((input) => input.addEventListener('input', () => { refreshAutoLineWidths(); calculateRoute(); }));
 
-if (!layout) showStatus('Встроенная карта Laboratory не загрузилась. Обновите страницу.', true);
+function setLabLang(lang) {
+  if (lang !== 'en' && lang !== 'ru') return;
+  labLang = lang;
+  try { localStorage.setItem('lr-lang', lang); } catch (e) {}
+  applyLabStatic();
+  if (!solving) $('#solve').textContent = t('solve');
+  characters.forEach((c, i) => { if (!c.imported) c.name = t('char_n', i + 1); });   // example rows follow the language
+  if (!layout) return;
+  renderCharacters(); renderJewels();
+  if (route) drawRoute(lineWidths());
+  if (route && lastDone != null && !solving) $('#progress-message').textContent = doneMessage();
+  if (statusMsg) $('#status').textContent = statusMsg();
+}
+document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => setLabLang(b.dataset.lang)));
+applyLabStatic();
+$('#solve').textContent = t('solve');
+
+if (!layout) showStatus(t('e_layout'), true);
 else { renderCharacters(); renderJewels(); calculateRoute(); }

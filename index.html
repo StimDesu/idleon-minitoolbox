@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="shared/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IdleOn miniToolBox</title>
 <meta name="description" content="Small Legends of Idleon tools in one place: anvil craft planner, cooking planner, stat finder, item guide, cog optimizer, lab route, star chart. One account, EN/RU.">
@@ -51,6 +52,7 @@ nav a[aria-current="page"]{color:var(--head-ink);background:#ffffff1a;box-shadow
 .lang{display:inline-flex;border:1px solid var(--head-line);border-radius:6px;overflow:hidden}
 .lang button{background:transparent;color:var(--head-muted);border-radius:0;padding:5px 9px;font:600 12px var(--mono);border:0}
 .lang button[aria-pressed="true"]{background:var(--head-ink);color:var(--head)}
+.top .theme-btn{border-color:var(--head-line);color:var(--head-muted)}.top .theme-btn:hover{color:var(--head-ink)}
 .ext{color:var(--head-muted);text-decoration:none;font-size:18px;padding:2px 6px}
 .ext:hover{color:var(--head-ink)}
 
@@ -107,7 +109,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
   <div class="right">
     <a id="ext" class="ext" href="#" target="_blank" rel="noopener" hidden title="">↗</a>
     <button id="acctBtn" class="acct" type="button" aria-expanded="false"><i class="dot"></i><span id="acctName"></span></button>
-    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div>
+    <div class="hdr-ctl" style="display:flex;gap:8px;align-items:center"><div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div><button type="button" class="theme-btn" data-theme-btn></button></div>
   </div>
 </header>
 
@@ -176,11 +178,11 @@ const TOOLS = [
     ru:{ name:"Шестерёнки", desc:"Оптимизатор доски шестерёнок в строительстве: подбирает раскладку под скорость стройки, опыт и флаги." },
     tags:["nick","raw","enru"] },
   { id:"lab", icon:"lab.png", url:"lab/",
-    langKey:null, hide:"main > header, main > section.card:first-of-type",
+    langKey:"lr-lang", hide:"main > header, main > section.card:first-of-type",
     nick:{ tab:"#tab-name", input:"#username", btn:"#load-profile" }, raw:{ tab:"#tab-raw", input:"#raw-json", btn:"#load-json" },
     en:{ name:"Lab Route", desc:"World 4 Laboratory: places your characters to connect the most Mainframe bonuses and jewels." },
     ru:{ name:"Маршрут лаборатории", desc:"Лаборатория 4-го мира: расставляет персонажей так, чтобы подключить больше бонусов Mainframe и самоцветов." },
-    tags:["nick","raw","ru"] },
+    tags:["nick","raw","enru"] },
   { id:"stars", icon:"stars.svg", url:"stars/", hashNick:true,
     langKey:"ss-lang", srcKey:"ss-src", hide:".wrap > header, .wrap > .input",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },

@@ -6,7 +6,7 @@ Browser tool for planning the World 4 Laboratory Mainframe circuit. It shows all
 
 ## Use
 
-Visit the GitHub Pages link or open `index.html` directly from disk. The static map and character artwork are bundled locally, so raw JSON and icons work without a local server; profile-name lookup needs an internet connection. Paste Raw Game JSON from IdleOn Efficiency, select a JSON file, or load a published profile by username. The profile request goes straight from the browser to `cdn.idleonefficiency.com`. No save data is uploaded to this repository or a project server.
+Visit the GitHub Pages link or open `index.html` directly from disk. The page has EN / RU (`i18n.js`) and a light / dark theme (the Mainframe map itself stays dark, like the game screen). The static map and character artwork are bundled locally, so raw JSON and icons work without a local server; profile-name lookup needs an internet connection. Paste Raw Game JSON from IdleOn Efficiency, select a JSON file, or load a published profile by username. The profile request goes straight from the browser to `cdn.idleonefficiency.com`. No save data is uploaded to this repository or a project server.
 
 The importer reads character Lab level from `Lv0_i[12]`, Mainframe coordinates from `Lab[0]`, and jewel ownership from `Lab[14]`. It understands the raw-array fields used by current IdleOn Toolbox parsing. Raw exports differ; if those fields are missing, edit Lab level/line width and check jewel ownership in the controls.
 

@@ -25,6 +25,7 @@ The tools used to live in their own repositories; they were moved here with `git
 - Every tool also works on its own page: `/<folder>/`; `/<folder>/#Username` loads a profile.
 - One GitHub Pages workflow (`.github/workflows/pages.yml`) publishes the whole repository as is. Built pages
   (`<folder>/index.html`) are committed, so there is no build step on the server.
+- Every page has EN / RU and a light / dark theme switch (`shared/theme.js`, one choice for all pages; Cogtimizer keeps its own look).
 - Local preview: `python -m http.server 8771` in the repository root, then open `http://localhost:8771/`.
 
 ## Shared code

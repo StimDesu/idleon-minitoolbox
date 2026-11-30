@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="../shared/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IdleOn Craft Planner</title>
 <meta name="description" content="Plan Legends of Idleon anvil crafts: pick items from the anvil tabs, see the materials you have and miss, and how much ore to smelt.">
@@ -174,9 +175,9 @@ h3.sub{font-family:var(--display);font-size:13px;letter-spacing:.05em;text-trans
 <div class="wrap">
   <header>
     <h1><span data-i="title"></span> <small data-i="subtitle"></small></h1>
-    <div class="lang" role="group" aria-label="Language">
+    <div class="hdr-ctl" style="display:flex;gap:8px;align-items:center"><div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button>
-    </div>
+    </div><button type="button" class="theme-btn" data-theme-btn></button></div>
   </header>
 
   <div class="card">
