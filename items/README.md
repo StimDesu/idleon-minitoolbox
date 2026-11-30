@@ -8,9 +8,10 @@ For each item the page shows where it is (storage / which character), what the g
 | Verdict | Meaning | Examples |
 |---|---|---|
 | **turn in** | a collection still wants it | stamp not in the collection yet, inventory bag not used on some characters, storage chest, carry bag that raises someone's capacity, anvil recipe, anvil tab, statue (with "→ at least Lv N from this stack"), premium hat for the Hat Rack, cape for the Cape Vine, trophy / nametag for the Gallery, NPC tokens |
-| **needed** | an open quest wants it (QuestComplete = 0 on some character) | Speccius: 100 kebabs + 50 Crabby Cakey; Monolith1: 17 different statues |
+| **needed** | a quest wants it and is taken on some character, or no character has done it yet (a quest counts for the account once any character completes it) | Speccius: 100 kebabs + 50 Crabby Cakey; Monolith1: 17 different statues |
 | **use** | hold it down in the inventory | time candy, gems, EXP balloons, card packs, coupons, boxes |
 | **keep** | it feeds something that never ends or isn't maxed | alchemy bubbles, vials below Lv 13, stamp material upgrades, refinery, construction, salt lick, ores, golden food |
+| **for crafts** | nothing else needs it, but anvil recipes do: the products are shown with icons, hover for the item card (recipe, Smithing level, materials you have) | TV Remote after the World 4 entry quest |
 | **surplus** | nothing needs it any more | duplicate stamp, bag used on every character, hat already on the rack, quest item whose quests are all done, monster drops the code never uses |
 | **your call** | no strong signal | equipment, health/boost food, upgrade stones, obols |
 

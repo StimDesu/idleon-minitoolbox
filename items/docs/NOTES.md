@@ -14,8 +14,9 @@ Shared formula notes for all tools: `D:\git\IdleOn-CookingPlaner\docs\GAME_FORMU
   (JS object literal -> JSON; keys quoted, `!0/!1` -> true/false). `ItemTypeReq`/`ItemNumReq` are the items,
   `ConsumeItems` whether they are taken. NPC = QuestName without trailing digits.
 - `tools/extract.py` builds `src/data.json` (items with `u` = uses by kind, quests, bubble/vial/salt names, sets,
-  statues, anvil grid, `dr_from` = drop sources, `cx` = other code references) and `img/items.webp` (48 px atlas,
-  lossless WebP: 680 KB vs 2 MB PNG).
+  statues, anvil grid, `recipes` = product -> [tab, index, Smithing level, materials], `dr_from` = drop sources,
+  `cx` = other code references) and `img/items.webp` (72 px cells: the game PNGs as is, no resampling; lossless
+  WebP ~630 KB). The page shows icons at 36 px (exact half) and 72 px in the item card — see NEW_TOOL.md "Pixel art".
 - `build.py` inlines data into `src/template.html` -> `index.html`.
 - Dump N.js for grepping: `python -c "import sys;sys.path.insert(0,'items/tools');import gamecode;n,p=gamecode.read_game(r'D:\Games\SteamLibrary\steamapps\common\Legends of Idleon');open('N.js','w',encoding='utf-8').write(n)"`.
   N.js is one 25 MB line: search with Python `re`, never `\w*foo\w*` (catastrophic backtracking, >2 min).
@@ -56,14 +57,21 @@ Shared formula notes for all tools: `D:\git\IdleOn-CookingPlaner\docs\GAME_FORMU
 - Trophy: Gallery podiums `Spelunk[16]` hold trophy numbers (`"Trophy"+n`); nametag: `Spelunk[17][n]` = copies 0..5
   (`"EquipmentNametag"+n`, n=6 -> `EquipmentNametag6b`), bonus ×1/1.6/2/2.3/2.5; Gallery on when `KLA[250][0] <= 0`.
   KLA is per character (`KLA_N`); the page treats a system as on if any character passed it.
-- Quests: `QuestComplete_N[questName]`: 1 done, 0 taken (open), -1/absent not started. Quests are per character.
+- Quests: `QuestComplete_N[questName]`: 1 done, 0 taken (open), -1/absent not started. Quests are per character,
+  but the account credit is not: `_customEvent_TomeQTY` sets `TomeQTY[4]` = number of quests in
+  `SceneNPCquestOrder` that ANY character has completed (inner loop over characters with `break`), and
+  `ArbitraryCode("TotalQuestsComplete")` returns `TomeQTY[4]` (used by the Tome and talents 617/618/658).
+  So a quest done once counts for the account; repeating it on other characters only gives its rewards.
 
 ## Advice rules (advise() in the template)
 
-Verdict priority: act (turn in) 6 > need 5 > use 4 > keep 3 > sell 2 > free 1; the highest signal wins.
+Verdict priority: act (turn in) 7 > need 6 > use 5 > keep 4 > craft 3 > sell 2 > free 1; the highest signal wins.
+Item references (`ref()`, `data-tip`) show an item card on hover/focus: icon 72 px, recipe (tab, Smithing level, known or
+not from `AnvilCraftStatus`, materials with what you own), equipment stats, description, sell price.
 - Collections above -> act or sell. Statues: always act, plus Monolith1 note if open (`CustomArray` "Unique_Statues_in_Inv" 17).
-- Quest open on some character -> need. All quests that want it done by everyone and nothing else -> sell
-  (+ "keep ~N for anvil" when recipes use it).
+- Quest taken (0) on some character -> need. Quest done by no character -> need (account credit, see above).
+  Done by some -> info listing who hasn't done it (rewards only). Done by everyone and nothing else -> sell.
+- Anvil recipes use it and nothing stronger applies -> verdict "craft" (for crafts) with chips of the products.
 - Bubbles, vials < 13, stamp material, refinery, construction, salt lick < max, ores -> keep.
 - Golden food -> keep (never consumed, bonus grows with stack). Boost/health food, stones, obols, gear -> free.
 - `desc` contains `Hold_down` -> use (time candy / sand of time -> use with "use when you like"); `lvReqToCraft == "NPC"` -> token, act.

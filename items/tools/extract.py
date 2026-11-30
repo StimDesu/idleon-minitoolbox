@@ -15,7 +15,7 @@ import items as itemdefs  # noqa: E402
 import quests as questlines  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CELL, COLS = 48, 40
+CELL, COLS = 72, 32   # icons are 72x72 game PNGs (pixel art drawn at 2x); stored as is, never resampled
 SKIP_TYPES = {"CARD"}          # cards live in the card book, never in storage
 NOT_ITEMS = {"Blank", "COIN", "EXP", "XP", "Cash", "None", "none"}
 
@@ -76,9 +76,11 @@ def main():
     add = lambda item, kind, val: item not in NOT_ITEMS and item in defs and uses[item][kind].append(val)
 
     # --- anvil recipes: ItemToCraftNAME[tab][i] is made from ItemToCraftCostTYPE[tab][i] = [[item, qty], ...]
-    names, costs = L("ItemToCraftNAME"), L("ItemToCraftCostTYPE")
+    names, costs, cexp = L("ItemToCraftNAME"), L("ItemToCraftCostTYPE"), L("ItemToCraftEXP")
+    recipes = {}   # product -> [tab, index, smithing level needed, [[item, qty], ...]]
     for t, row in enumerate(names):
         for i, prod in enumerate(row):
+            recipes.setdefault(prod, [t, i, num(cexp[t][i][0]), [[c[0], num(c[1])] for c in costs[t][i]]])
             for c in costs[t][i]:
                 add(c[0], "anvil", [prod, num(c[1])])
 
@@ -221,10 +223,9 @@ def main():
     atlas = Image.new("RGBA", (COLS * CELL, ((len(order) + COLS - 1) // COLS) * CELL))
     for n, k in enumerate(order):
         im = assets.image("assets/data/%s.png" % k)
-        bb = im.getbbox()
-        if bb:
-            im = im.crop(bb)
-        im.thumbnail((CELL, CELL), Image.NEAREST if max(im.size) <= CELL * 1.5 else Image.LANCZOS)
+        if max(im.size) > CELL:   # none today; an integer factor keeps the pixel grid
+            k = -(-max(im.size) // CELL)
+            im = im.resize((im.width // k, im.height // k), Image.NEAREST)
         atlas.paste(im, ((n % COLS) * CELL + (CELL - im.width) // 2, (n // COLS) * CELL + (CELL - im.height) // 2))
     atlas.save(os.path.join(ROOT, "img", "items.webp"), lossless=True, quality=100, method=6)  # ~3x smaller than PNG
     assets.image("assets/data/InvStorage1.png").save(os.path.join(ROOT, "img", "favicon.png"))
@@ -272,7 +273,7 @@ def main():
         m = re.search(r'"buildid"\s+"(\d+)"', open(acf).read())
         build = m.group(1) if m else None
     data = {"build": build, "cell": CELL, "cols": COLS, "items": out, "quests": quests, "bubbles": bubbles, "vials": vials,
-            "sets": sets, "statues": statues, "salt": salt, "mobRu": mobru, "anvil": names,
+            "sets": sets, "statues": statues, "salt": salt, "mobRu": mobru, "anvil": names, "recipes": recipes,
             "bags": {r[2]: r[0] for grp in L("PlayerCapacities") for r in grp if isinstance(r, list) and len(r) > 2}}
     with open(os.path.join(ROOT, "src", "data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

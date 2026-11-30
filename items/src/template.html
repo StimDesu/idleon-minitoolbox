@@ -12,18 +12,18 @@
 :root{
   --bg:#f3f4f8; --panel:#ffffff; --panel2:#f7f8fb; --ink:#1b1f33; --muted:#666c86; --line:#dcdfea;
   --gold:#b98200; --gold-bg:#fff1c7; --blue:#2f63c8; --blue-bg:#dfe8fb; --ok:#1f8a55; --ok-bg:#dcf3e6; --bad:#c4391a; --bad-bg:#fde3dc;
-  --act:#a34ac0; --act-bg:#f3e2fa;
+  --act:#a34ac0; --act-bg:#f3e2fa; --craft:#6a4fc8; --craft-bg:#ece6fb;
   --display:"Chakra Petch",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0d1020; --panel:#151a30; --panel2:#11162a; --ink:#e6e8f4; --muted:#9097b3; --line:#262c48;
   --gold:#ffcb45; --gold-bg:#3b3112; --blue:#8fb2ff; --blue-bg:#1b2648; --ok:#5fd394; --ok-bg:#123224; --bad:#ff8a6b; --bad-bg:#3d1c14;
-  --act:#e09cff; --act-bg:#33183f; color-scheme:dark}}
+  --act:#e09cff; --act-bg:#33183f; --craft:#b9a6ff; --craft-bg:#28214a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0d1020; --panel:#151a30; --panel2:#11162a; --ink:#e6e8f4; --muted:#9097b3; --line:#262c48;
   --gold:#ffcb45; --gold-bg:#3b3112; --blue:#8fb2ff; --blue-bg:#1b2648; --ok:#5fd394; --ok-bg:#123224; --bad:#ff8a6b; --bad-bg:#3d1c14;
-  --act:#e09cff; --act-bg:#33183f; color-scheme:dark}
+  --act:#e09cff; --act-bg:#33183f; --craft:#b9a6ff; --craft-bg:#28214a; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
 [hidden]{display:none!important}
@@ -55,7 +55,7 @@ select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background
 .tile b{font:600 22px var(--mono)}
 .tile span{font-size:12px;color:var(--muted)}
 .tile[aria-pressed="true"]{outline:2px solid var(--blue)}
-.tile.act b{color:var(--act)}.tile.use b{color:var(--blue)}.tile.need b{color:var(--bad)}.tile.keep b{color:var(--ok)}.tile.sell b{color:var(--gold)}.tile.flt b{color:var(--blue)}
+.tile.act b{color:var(--act)}.tile.use b{color:var(--blue)}.tile.need b{color:var(--bad)}.tile.keep b{color:var(--ok)}.tile.sell b{color:var(--gold)}.tile.craft b{color:var(--craft)}.tile.flt b{color:var(--blue)}
 .layout{display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
 .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
@@ -70,12 +70,14 @@ input[type=search]{width:100%;padding:7px 10px;border:1px solid var(--line);bord
 .chip[aria-pressed="true"] b{color:var(--blue)}
 label.ck{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 .list{display:grid;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.it{display:grid;grid-template-columns:36px minmax(140px,260px) 110px minmax(0,1fr);gap:4px 12px;padding:8px 10px;border-top:1px solid var(--line);align-items:start;background:var(--panel)}
+.it{display:grid;grid-template-columns:40px minmax(140px,260px) 110px minmax(0,1fr);gap:4px 12px;padding:8px 10px;border-top:1px solid var(--line);align-items:start;background:var(--panel)}
 .it:first-child{border-top:0}
 .it:hover{background:var(--panel2)}
 @media (max-width:700px){.it{grid-template-columns:36px minmax(0,1fr) auto}.it .nt{grid-column:1/-1}}
-.ic{display:inline-block;width:32px;height:32px;background-image:url(img/items.webp);background-repeat:no-repeat;image-rendering:pixelated;vertical-align:middle;flex:none}
-.ic.sm{width:20px;height:20px}
+/* Item icons: 72x72 game pixel art (drawn at 2x). Shown at 36 px (exactly half: smooth downscale keeps the pixel
+   grid) or 72 px (1:1). Never at other sizes: a non-integer factor distorts pixel art. */
+.ic{display:inline-block;width:36px;height:36px;background-image:url(img/items.webp);background-repeat:no-repeat;image-rendering:auto;vertical-align:middle;flex:none}
+.ic.big{width:72px;height:72px;image-rendering:pixelated}
 .nm{font-weight:600;cursor:pointer;min-width:0;overflow-wrap:anywhere}
 .nm small{display:block;font:400 12px var(--body);color:var(--muted)}
 .qt{font:600 13px var(--mono);text-align:right}
@@ -83,11 +85,11 @@ label.ck{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute
 .nt{display:grid;gap:3px;min-width:0}
 .badge{display:inline-block;font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;border-radius:4px;padding:1px 6px;margin-right:6px}
 .b-act{color:var(--act);background:var(--act-bg)}.b-use{color:var(--blue);background:var(--blue-bg)}.b-need{color:var(--bad);background:var(--bad-bg)}.b-keep{color:var(--ok);background:var(--ok-bg)}
-.b-sell{color:var(--gold);background:var(--gold-bg)}.b-free{color:var(--muted);background:var(--panel2);border:1px solid var(--line)}.b-flt{color:var(--blue);background:var(--blue-bg)}
+.b-sell{color:var(--gold);background:var(--gold-bg)}.b-craft{color:var(--craft);background:var(--craft-bg)}.b-free{color:var(--muted);background:var(--panel2);border:1px solid var(--line)}.b-flt{color:var(--blue);background:var(--blue-bg)}
 .n{font-size:13px;overflow-wrap:anywhere}
 .n::before{content:"• ";color:var(--muted)}
 .n.act::before{content:"➜ ";color:var(--act)}.n.use::before{content:"▶ ";color:var(--blue)}.n.need::before{content:"! ";color:var(--bad);font-weight:700}
-.n.keep::before{content:"+ ";color:var(--ok);font-weight:700}.n.sell::before{content:"✕ ";color:var(--gold)}
+.n.keep::before{content:"+ ";color:var(--ok);font-weight:700}.n.craft::before{content:"⚒ ";color:var(--craft)}.n.sell::before{content:"✕ ";color:var(--gold)}
 .n.flt::before{content:"⛔ "}.n.warn{color:var(--bad)}.n.warn::before{content:"⚠ ";color:var(--bad)}
 .n.dim{color:var(--muted)}
 .det{grid-column:2/-1;display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:6px;margin-top:2px;font-size:13px}
@@ -96,7 +98,14 @@ label.ck{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute
 .det .kv{display:flex;flex-wrap:wrap;gap:4px 14px}
 .det .kv span{color:var(--muted)}
 .det ul{margin:0;padding-left:18px}
-.ref{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.ref{display:inline-flex;gap:4px;align-items:center;white-space:nowrap;border:1px solid var(--line);border-radius:6px;padding:0 6px 0 0;background:var(--panel2);cursor:help;margin:1px 0}
+.ref:hover,.ref:focus{border-color:var(--blue);outline:none}
+.refs{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+#tip{position:fixed;z-index:50;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0004;padding:10px;font-size:13px;pointer-events:none;display:grid;gap:6px}
+#tip .th{display:flex;gap:10px;align-items:center}#tip .th b{font-size:15px}#tip .th small{display:block;color:var(--muted)}
+#tip .kv{color:var(--muted)}#tip .kv b{color:var(--ink);font-weight:600}#tip .desc{white-space:pre-line;color:var(--muted)}
+#tip .mats{display:flex;flex-wrap:wrap;gap:4px}#tip .mats span{display:inline-flex;gap:3px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:0 6px 0 0;white-space:nowrap}
+#tip .ok{color:var(--ok)}#tip .bad{color:var(--bad)}
 .tools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--muted);font-size:13px}
 .empty{color:var(--muted);padding:12px}
 .more{justify-self:start}
@@ -146,6 +155,7 @@ mark{background:var(--gold-bg);color:inherit;border-radius:2px}
 
   <section class="card" id="dropf"></section>
 
+  <div id="tip" hidden></div>
   <footer><span data-i="foot"></span> <span id="build"></span></footer>
 </div>
 
@@ -166,11 +176,11 @@ const T = {
     ok:"Save read.", ok_saved:"Saved account loaded.", ok_nick:a=>`Profile ${a.name} loaded${a.when ? " (published " + a.when + ")" : ""}.`,
     nick_loading:n=>`Loading ${n}…`, e_nick:a=>`No public profile "${a.name}" (HTTP ${a.status}).`, e_nickfail:a=>`Could not load ${a.name}: ${a.err}`,
     e_nokey:"This JSON is not an IdleOn save.", forgot:"Forgotten.",
-    search:"Search item…", t_act:"Turn in (collections)", t_need:"Needed for open quests", t_use:"Use / activate", t_keep:"Keep (feeds upgrades)", t_sell:"Surplus: sell / trash", t_free:"Up to you", t_flt:"Suggested for drop filter",
+    search:"Search item…", t_act:"Turn in (collections)", t_need:"Needed for quests", t_use:"Use / activate", t_keep:"Keep (feeds upgrades)", t_craft:"For crafting only", t_sell:"Surplus: sell / trash", t_free:"Up to you", t_flt:"Suggested for drop filter",
     h_where:"Where", h_verdict:"Verdict", h_cat:"Category", h_sort:"Sort", all:"Everything", storage:"Storage", equipped:"Show equipped items too",
     s_verdict:"by verdict", s_name:"by name", s_qty:"by quantity", s_sell:"by sell value",
     c_mat:"Resources", c_gear:"Equipment", c_coll:"Collections", c_food:"Food", c_use:"Usables & boosts", c_quest:"Quest items", c_obol:"Obols", c_stone:"Upgrade stones", c_other:"Other",
-    v_act:"turn in", v_need:"needed", v_use:"use", v_keep:"keep", v_sell:"surplus", v_free:"your call",
+    v_act:"turn in", v_need:"needed", v_use:"use", v_keep:"keep", v_craft:"for crafts", v_sell:"surplus", v_free:"your call",
     shown:(n,m)=>`${n} of ${m} items`, catalog:n=>`No save loaded: searching all ${n} items of the game. Load a save to see your own storage.`,
     type_hint:"Type at least 2 letters to search the item list.", more:"Show more", none:"Nothing matches.",
     total:"total", inS:"storage", eqp:"worn",
@@ -189,7 +199,7 @@ const T = {
     troph_have:"Already on a Gallery podium (W7)", troph_add:"Put it on a free podium in the Gallery (W7, Codfrey)", troph_wear:"Trophy: wear it in the trophy slot for the bonus",
     tag_add:k=>`Give to Codfrey for the Gallery (W7): ${k}/5 copies in, every copy up to 5 raises the bonus`, tag_have:"Gallery already has 5 copies of this nametag", tag_wear:"Nametag: wear it for the bonus",
     set_done:s=>`Part of ${s}: that set bonus is already unlocked for good`, set_part:(s,b)=>`Part of ${s} (set bonus: ${b})`,
-    q_need:(q,n,c,e)=>`Quest “${q}” needs ${n}${e ? "" : " (not consumed)"} — open for: ${c}`, q_done:q=>`Quest “${q}”: done by every character`, q_alldone:"Every quest that wants it is done — no longer needed",
+    q_need:(q,n,c,e)=>`Quest “${q}” needs ${n}${e ? "" : " (not consumed)"} — open for: ${c}`, q_done:q=>`Quest “${q}”: done by every character`, q_alldone:"Every quest that wants it is done",
     q_open:(q,n,c)=>`Quest “${q}” needs ${n} — not started yet by ${c} character(s)`,
     bub:l=>`Alchemy bubbles (every level eats it): ${l}`, vial:(nm,lv)=>`Vial ${nm}: level ${lv}/13`, vial_max:nm=>`Vial ${nm} is maxed`,
     stampmat:l=>`Stamp material upgrades: ${l}`, ref:l=>`Refinery salts: ${l}`, tower:l=>`Construction buildings: ${l}`, ore:"Smelt into bars at the Forge",
@@ -206,6 +216,10 @@ const T = {
     trash:"Used nowhere in the game code (only sold, and counted in the Slab) — sell or trash it",
     special:"Not in recipes, quests or alchemy, but the game code checks for it directly (a special mechanic) — better keep it",
     anvil_keep:n=>`Keep about ${n} for anvil recipes`,
+    craft:(n,k)=>`Used in ${n} anvil recipe(s)${k ? `, ${k} of them known on your account` : ""}. Nothing else needs it: keep what those crafts take, the rest can go:`,
+    q_none:(q,n)=>`Quest “${q}” needs ${n} — no character has done it yet. Each quest counts once for the account (Tome, quest talents) as soon as any character completes it`,
+    q_some:(q,n,k,all,c)=>`Quest “${q}” needs ${n}: done by ${k} of ${all}; not done by ${c}. It already counts for the account; for them it only gives the quest rewards`,
+    tip_recipe:(tab,lv)=>`Anvil tab ${tab}, Smithing Lv ${lv}`, tip_known:"recipe known", tip_locked:"recipe not found yet", tip_have:"you have", tip_mats:"Materials",
     desc:"Description", stats:"Stats", sell:"Sells for", drops:"Dropped by", uses:"Used in", places:"Where it is", products:"Anvil products",
     df_h:"Drop filter", df_hint:n=>`Items in the filter are removed from monster drops (Storage → filter). Your filter holds ${n} item(s).`,
     df_cur:"In the filter now", df_sug:"Worth adding (surplus that monsters drop)", df_bad:"In the filter but still needed", df_none:"—",
@@ -220,11 +234,11 @@ const T = {
     ok:"Сохранение прочитано.", ok_saved:"Загружено сохранённое.", ok_nick:a=>`Профиль ${a.name} загружен${a.when ? " (опубликован " + a.when + ")" : ""}.`,
     nick_loading:n=>`Загружаю ${n}…`, e_nick:a=>`Нет публичного профиля «${a.name}» (HTTP ${a.status}).`, e_nickfail:a=>`Не удалось загрузить ${a.name}: ${a.err}`,
     e_nokey:"Это не сохранение IdleOn.", forgot:"Забыто.",
-    search:"Поиск предмета…", t_act:"Сдать (коллекции)", t_need:"Нужны для открытых квестов", t_use:"Использовать / активировать", t_keep:"Держать (идут в улучшения)", t_sell:"Лишнее: продать / выкинуть", t_free:"На ваше усмотрение", t_flt:"Предлагается в фильтр дропа",
+    search:"Поиск предмета…", t_act:"Сдать (коллекции)", t_need:"Нужны для квестов", t_use:"Использовать / активировать", t_keep:"Держать (идут в улучшения)", t_craft:"Только для крафта", t_sell:"Лишнее: продать / выкинуть", t_free:"На ваше усмотрение", t_flt:"Предлагается в фильтр дропа",
     h_where:"Где", h_verdict:"Вердикт", h_cat:"Категория", h_sort:"Сортировка", all:"Везде", storage:"Склад", equipped:"Показывать и надетое",
     s_verdict:"по вердикту", s_name:"по названию", s_qty:"по количеству", s_sell:"по цене продажи",
     c_mat:"Ресурсы", c_gear:"Снаряжение", c_coll:"Коллекции", c_food:"Еда", c_use:"Расходники и ускорители", c_quest:"Квестовые", c_obol:"Обелы", c_stone:"Камни улучшения", c_other:"Прочее",
-    v_act:"сдать", v_need:"нужно", v_use:"использовать", v_keep:"держать", v_sell:"лишнее", v_free:"решать вам",
+    v_act:"сдать", v_need:"нужно", v_use:"использовать", v_keep:"держать", v_craft:"для крафта", v_sell:"лишнее", v_free:"решать вам",
     shown:(n,m)=>`${n} из ${m} предметов`, catalog:n=>`Сохранение не загружено: поиск по всем ${n} предметам игры. Загрузите сохранение, чтобы увидеть свой склад.`,
     type_hint:"Введите хотя бы 2 буквы, чтобы искать по списку предметов.", more:"Показать ещё", none:"Ничего не найдено.",
     total:"всего", inS:"склад", eqp:"надето",
@@ -242,7 +256,7 @@ const T = {
     troph_have:"Уже стоит на пьедестале галереи (W7)", troph_add:"Поставьте на свободный пьедестал галереи (W7, Codfrey)", troph_wear:"Трофей: носите в слоте трофея ради бонуса",
     tag_add:k=>`Отдайте Codfrey для галереи (W7): сдано ${k}/5, каждая копия до 5 усиливает бонус`, tag_have:"В галерее уже 5 копий этой бирки", tag_wear:"Бирка: носите ради бонуса",
     set_done:s=>`Часть ${s}: бонус этого сета уже открыт навсегда`, set_part:(s,b)=>`Часть ${s} (бонус сета: ${b})`,
-    q_need:(q,n,c,e)=>`Квест «${q}» требует ${n}${e ? "" : " (не забирают)"} — открыт у: ${c}`, q_done:q=>`Квест «${q}»: выполнен всеми персонажами`, q_alldone:"Все квесты, где он нужен, выполнены — больше не нужен",
+    q_need:(q,n,c,e)=>`Квест «${q}» требует ${n}${e ? "" : " (не забирают)"} — открыт у: ${c}`, q_done:q=>`Квест «${q}»: выполнен всеми персонажами`, q_alldone:"Все квесты, где он нужен, выполнены",
     q_open:(q,n,c)=>`Квест «${q}» требует ${n} — ещё не брали ${c} перс.`,
     bub:l=>`Пузыри алхимии (тратится на каждый уровень): ${l}`, vial:(nm,lv)=>`Фиал ${nm}: уровень ${lv}/13`, vial_max:nm=>`Фиал ${nm} прокачан до максимума`,
     stampmat:l=>`Улучшение штампов материалом: ${l}`, ref:l=>`Соли рафинерии: ${l}`, tower:l=>`Постройки (Construction): ${l}`, ore:"Переплавляется в слитки в кузнице",
@@ -259,14 +273,18 @@ const T = {
     trash:"Нигде в коде игры не используется (только продажа и учёт в Slab) — можно продать или выкинуть",
     special:"В рецептах, квестах и алхимии нет, но код игры проверяет его напрямую (особая механика) — лучше не выкидывать",
     anvil_keep:n=>`Оставьте ~${n} для рецептов наковальни`,
+    craft:(n,k)=>`Входит в ${n} рецепт(ов) наковальни${k ? `, из них открыто у вас: ${k}` : ""}. Больше ни для чего не нужен: оставьте сколько уйдёт на эти крафты, остальное можно продать:`,
+    q_none:(q,n)=>`Квест «${q}» требует ${n} — его ещё не выполнил ни один персонаж. Квест засчитывается аккаунту (Tome, квестовые таланты) один раз, как только его выполнит любой персонаж`,
+    q_some:(q,n,k,all,c)=>`Квест «${q}» требует ${n}: выполнен у ${k} из ${all}; не выполнен у: ${c}. Аккаунту он уже засчитан, им он даст только награду квеста`,
+    tip_recipe:(tab,lv)=>`Наковальня, вкладка ${tab}, кузнечное дело ур. ${lv}`, tip_known:"рецепт открыт", tip_locked:"рецепт ещё не найден", tip_have:"у вас", tip_mats:"Материалы",
     desc:"Описание", stats:"Характеристики", sell:"Цена продажи", drops:"Падает с", uses:"Где используется", places:"Где лежит", products:"Изделия наковальни",
     df_h:"Фильтр дропа", df_hint:n=>`Предметы из фильтра убираются из дропа монстров (Склад → фильтр). В вашем фильтре: ${n}.`,
     df_cur:"Сейчас в фильтре", df_sug:"Стоит добавить (лишнее, что падает с монстров)", df_bad:"В фильтре, но ещё нужно", df_none:"—",
     char:"Персонаж",
   }
 };
-const V = ["act", "need", "use", "keep", "sell", "free"];
-const VR = { act:6, need:5, use:4, keep:3, sell:2, free:1 };
+const V = ["act", "need", "use", "keep", "craft", "sell", "free"];
+const VR = { act:7, need:6, use:5, keep:4, craft:3, sell:2, free:1 };
 const CATS = ["mat", "gear", "coll", "food", "use", "quest", "stone", "obol", "other"];
 
 let lang = store.get("ig-lang") || ((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]).some(l => /^ru\b/i.test(l)) ? "ru" : "en");
@@ -282,12 +300,14 @@ const fmt = n => { n = Number(n) || 0; const a = Math.abs(n);
 const txt = s => String(s || "").replace(/_/g, " ").replace(/\|/g, " ").trim();
 const nameOf = id => { const it = D.items[id]; return it ? (lang === "ru" && it.ru ? it.ru : it.en) : txt(id); };
 const two = (en, ru) => lang === "ru" && ru ? ru : txt(en);
-function icon(id, sm){
-  const it = D.items[id]; if (!it || it.i == null) return `<i class="ic${sm ? " sm" : ""}"></i>`;
-  const s = sm ? 20 : 32, k = s / D.cell;
-  return `<i class="ic${sm ? " sm" : ""}" style="background-size:${D.cols * s}px auto;background-position:-${(it.i % D.cols) * s}px -${Math.floor(it.i / D.cols) * s}px" title="${esc(nameOf(id))}"></i>`;
+// big = 72 px (1:1), otherwise 36 px (half). Only these two sizes: see the .ic CSS note.
+function icon(id, big){
+  const it = D.items[id], s = big ? D.cell : D.cell / 2;
+  if (!it || it.i == null) return `<i class="ic${big ? " big" : ""}"></i>`;
+  return `<i class="ic${big ? " big" : ""}" style="background-size:${D.cols * s}px auto;background-position:-${(it.i % D.cols) * s}px -${Math.floor(it.i / D.cols) * s}px"></i>`;
 }
-const ref = (id, n) => `<span class="ref">${icon(id, true)}${esc(nameOf(id))}${n != null ? " ×" + fmt(n) : ""}</span>`;
+// An item reference: icon + name; hovering it shows the item card (#tip).
+const ref = (id, n) => `<span class="ref" data-tip="${esc(id)}" tabindex="0">${icon(id)}${esc(nameOf(id))}${n != null ? " ×" + fmt(n) : ""}</span>`;
 const short = (arr, k) => arr.length > k ? arr.slice(0, k).join(", ") + ` … (+${arr.length - k})` : arr.join(", ");
 
 function cat(it){
@@ -420,9 +440,13 @@ function advise(id, qty){
     const st2 = A.chars.map(c => c.quests[qn] == null ? -1 : Number(c.quests[qn]));
     const taken = A.chars.filter((c, i) => st2[i] === 0);
     if (!st2.every(s => s === 1)) qAll = false;
+    // TomeQTY[4] (quests in the Tome, and the quest talents via TotalQuestsComplete) counts a quest once
+    // when ANY character has QuestComplete = 1; doing it on more characters only gives its rewards.
+    const done = st2.filter(s => s === 1).length;
     if (taken.length) say("need", L.q_need(qt, fmt(need), who(taken), q.eat), "need");
-    else if (st2.every(s => s === 1)) say("dim", L.q_done(qt));
-    else say("dim", L.q_open(qt, fmt(need), st2.filter(s => s !== 1).length));
+    else if (!done) say("need", L.q_none(qt, fmt(need)), "need");
+    else if (done === st2.length) say("dim", L.q_done(qt));
+    else say("dim", L.q_some(qt, fmt(need), done, st2.length, who(A.chars.filter((c, i) => st2[i] !== 1))));
   }
 
   // infinite sinks
@@ -443,7 +467,6 @@ function advise(id, qty){
   }
   if (u.chip) say("", L.chip(short([...new Set(u.chip.map(r => two(r[0], r[1])))], 3)));
   if (u.jewel) say("", L.jewel(short([...new Set(u.jewel.map(r => two(r[0], r[1])))], 3)));
-  if (u.anvil) say("", L.anvil(u.anvil.length, short(u.anvil.map(r => nameOf(r[0])), 3)));
 
   // sets
   for (const s of [...new Set(u.set || [])]) {
@@ -475,6 +498,17 @@ function advise(id, qty){
   }
   if (A && !A.slab.has(id) && it.ty !== "CARD") say("dim", L.noslab);
 
+  if (u.anvil) {
+    const prods = [...new Map(u.anvil.map(r => [r[0], r])).values()];
+    const known = A ? prods.filter(([p]) => { const rc = D.recipes[p]; return rc && Number((A.anvil[rc[0]] || [])[rc[1]]) >= 0; }).length : 0;
+    const chips = `<div class="refs">${prods.map(([p, n]) => ref(p) .replace("</span>", ` <small>(${fmt(n)})</small></span>`)).join("")}</div>`;
+    if (v <= VR.sell) {   // "surplus" notes become plain info: the craft note says what to keep
+      v = VR.craft;
+      for (let i = N.length - 1; i >= 0; i--) { if (N[i][1] === L.anvil_keep(fmt(Math.max(...u.anvil.map(r => r[1]))))) N.splice(i, 1); else if (N[i][0] === "sell") N[i][0] = "dim"; }
+      N.push(["craft", esc(L.craft(prods.length, known)) + chips, true]);
+    }
+    else N.push(["", esc(L.anvil(prods.length, "")).replace(/: $/, ":") + chips, true]);
+  }
   if (!v) v = VR.free;
   const verdict = V.find(k => VR[k] === v);
   // drop filter
@@ -583,7 +617,6 @@ function details(id, r){
   }
   h += `<div class="kv"><span>${L.sell}:</span> ${fmt(it.sp)} <span>· id</span> <code>${esc(id)}</code> <span>· ${esc(txt(it.ty))}</span></div>`;
   if (r) { const e = F.eq; F.eq = true; h += `<div class="kv"><span>${L.places}:</span> ${placeTxt(r, true)}</div>`; F.eq = e; }
-  if (u.anvil) h += `<div><b>${L.products}:</b> ${u.anvil.map(([p, n]) => ref(p) + ` <span class="hint">(${fmt(n)})</span>`).join(", ")}</div>`;
   if (u.quest) h += `<div><b>${L.uses}:</b><ul>` + u.quest.map(qn => { const q = D.quests[qn];
       return `<li>${esc(two(q.npc, q.npcRu))} <code>${esc(qn)}</code>: ${esc(lang === "ru" && q.tr ? q.tr : q.t)} — ${q.req.map(([i, n]) => ref(i, n)).join(" ")}</li>`; }).join("") + `</ul></div>`;
   if (it.dr_from) h += `<div><b>${L.drops}:</b> ${esc(it.dr_from.map(([m, c]) => two(m, D.mobRu[m]) + ` (${(c * 100).toPrecision(2)}%)`).join(", "))}${it.dr_n > it.dr_from.length ? ` … +${it.dr_n - it.dr_from.length}` : ""}</div>`;
@@ -592,10 +625,10 @@ function details(id, r){
 function rowHtml(r){
   const it = D.items[r.id], ad = r.notes ? r : advise(r.id, 0);
   const qty = acct ? `<div class="qt">${fmt(r.q + (F.eq ? r.w : 0))}<small>${placeTxt(r)}</small></div>` : `<div class="qt"></div>`;
-  const notes = ad.notes.map(([k, s]) => `<div class="n ${k}">${esc(s)}</div>`).join("");
+  const notes = ad.notes.map(([k, s, html]) => `<div class="n ${k}">${html ? s : esc(s)}</div>`).join("");
   const badge = acct ? `<span class="badge b-${ad.verdict}">${L["v_" + ad.verdict]}</span>` : "";
   const fb = ad.flt === 1 ? `<span class="badge b-flt">filter</span>` : "";
-  return `<div class="it" data-id="${esc(r.id)}">${icon(r.id)}<div class="nm" data-open="${esc(r.id)}">${esc(nameOf(r.id))}<small>${L["c_" + cat(it)]} · ${esc(txt(it.ty))}</small></div>${qty}<div class="nt"><div>${badge}${fb}</div>${notes}</div>${open.has(r.id) ? details(r.id, acct ? r : null) : ""}</div>`;
+  return `<div class="it" data-id="${esc(r.id)}"><span data-tip="${esc(r.id)}">${icon(r.id)}</span><div class="nm" data-open="${esc(r.id)}">${esc(nameOf(r.id))}<small>${L["c_" + cat(it)]} · ${esc(txt(it.ty))}</small></div>${qty}<div class="nt"><div>${badge}${fb}</div>${notes}</div>${open.has(r.id) ? details(r.id, acct ? r : null) : ""}</div>`;
 }
 function render(){
   renderTiles(); renderFilters();
@@ -622,12 +655,47 @@ function renderDrop(){
   const byId = new Map(rows.map(r => [r.id, r]));
   const cur = [...acct.filter];
   const bad = rows.filter(r => r.flt === -1), sug = rows.filter(r => r.flt === 1 && r.q);
-  const chip = id => `<span class="chip">${icon(id, true)}${esc(nameOf(id))}${byId.has(id) ? ` <b>${L["v_" + byId.get(id).verdict]}</b>` : ""}</span>`;
+  const chip = id => `<span class="chip" data-tip="${esc(id)}">${icon(id)}${esc(nameOf(id))}${byId.has(id) ? ` <b>${L["v_" + byId.get(id).verdict]}</b>` : ""}</span>`;
   $("#dropf").innerHTML = `<h2>${L.df_h}</h2><div class="hint">${L.df_hint(cur.length)}</div>`
     + (bad.length ? `<div><h3 class="n warn">${L.df_bad}</h3><div class="fl">${bad.map(r => chip(r.id)).join("")}</div></div>` : "")
     + `<div><b>${L.df_sug}</b><div class="fl">${sug.length ? sug.map(r => chip(r.id)).join("") : L.df_none}</div></div>`
     + `<div><b>${L.df_cur}</b><div class="fl">${cur.length ? cur.map(chip).join("") : L.df_none}</div></div>`;
 }
+
+// ---------- item card (hover / focus on anything with data-tip) ----------
+function owned(id){ const r = rows.find(x => x.id === id); return r ? r.q : 0; }
+function tipHtml(id){
+  const it = D.items[id]; if (!it) return "";
+  const fx = it.fx || [], eq = it.eq, rc = D.recipes[id];
+  let h = `<div class="th">${icon(id, true)}<div><b>${esc(nameOf(id))}</b>${lang === "ru" && it.ru ? `<small>${esc(it.en)}</small>` : ""}<small>${L["c_" + cat(it)]} · ${esc(txt(it.ty))}</small></div></div>`;
+  if (rc) {
+    const st = acct ? (Number((acct.anvil[rc[0]] || [])[rc[1]]) >= 0 ? `<span class="ok">${L.tip_known}</span>` : `<span class="bad">${L.tip_locked}</span>`) : "";
+    h += `<div class="kv"><b>${L.tip_recipe(rc[0] + 1, rc[2])}</b>${st ? " · " + st : ""}</div>`;
+    h += `<div class="kv">${L.tip_mats}:</div><div class="mats">${rc[3].map(([m, n]) => { const have = acct ? owned(m) : null;
+      return `<span>${icon(m)}${esc(nameOf(m))} ×${fmt(n)}${have != null ? ` <small class="${have >= n ? "ok" : "bad"}">(${L.tip_have} ${fmt(have)})</small>` : ""}</span>`; }).join("")}</div>`;
+  }
+  if (eq && cat(it) === "gear") {
+    const s = Object.entries(eq.st).map(([k, x]) => `${txt(k)} ${x > 0 ? "+" : ""}${x}`).concat(eq.uq.map(([k, x]) => `+${x}${txt(k)}`));
+    h += `<div class="kv">${L.stats}: <b>Lv ${eq.lv}${eq.cls && eq.cls !== "ALL" ? " · " + esc(eq.cls) : ""}</b>${s.length ? " · " + esc(s.join(", ")) : ""}</div>`;
+  }
+  const dsc = lang === "ru" && it.dr ? it.dr : it.d || "";
+  if (dsc) h += `<div class="desc">${esc(dsc.replace(/_/g, " ").replace(/\|/g, "\n").replace(/\[/g, fmt(fx[1])).replace(/\]/g, fmt(fx[3])).replace(/\*/g, fmt(fx[1])).replace(/#/g, fmt(fx[2])))}</div>`;
+  h += `<div class="kv">${L.sell}: ${fmt(it.sp)}${acct ? ` · ${L.tip_have}: <b>${fmt(owned(id))}</b>` : ""}</div>`;
+  return h;
+}
+function showTip(el){
+  const tip = $("#tip"), id = el.dataset.tip;
+  tip.innerHTML = tipHtml(id); tip.hidden = false;
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, hgt = tip.offsetHeight;
+  let x = Math.min(r.left, innerWidth - w - 8), y = r.bottom + 6;
+  if (y + hgt > innerHeight - 8) y = Math.max(8, r.top - hgt - 6);
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = y + "px";
+}
+document.addEventListener("mouseover", e => { const el = e.target.closest("[data-tip]"); if (el) showTip(el); });
+document.addEventListener("mouseout", e => { const el = e.target.closest("[data-tip]"); if (el && !el.contains(e.relatedTarget)) $("#tip").hidden = true; });
+document.addEventListener("focusin", e => { const el = e.target.closest("[data-tip]"); if (el) showTip(el); });
+document.addEventListener("focusout", () => { $("#tip").hidden = true; });
+addEventListener("scroll", () => { $("#tip").hidden = true; }, { passive: true });
 
 // ---------- events ----------
 function showMsg(kind, key, arg){

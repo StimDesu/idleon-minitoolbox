@@ -37,6 +37,19 @@ What the template already has (keep it, the hub relies on the ids):
   with `|`, dialogue.json, lists.json, npcs.json, monsters.json).
 - Icons: an atlas in lossless WebP (`method=6`) is ~3x smaller than PNG.
 
+## Pixel art must never be distorted
+
+Game sprites are pixel art. Almost every item PNG is 72×72 and drawn at 2× (a 36×36 picture with 2×2 pixels);
+a few are 1×, 3× or 4×. Rules:
+- **Extract as is.** Copy the game PNG into the atlas at its own size: no crop + resize, no `thumbnail()`, no LANCZOS.
+  If something must shrink, only by an integer factor with `Image.NEAREST`.
+- **Show at 1× or an exact integer fraction / multiple** of the stored size: a 72 px cell at 72 px (1:1) or 36 px
+  (exactly ½), or 144 px (2×). Never 32, 48, 20… — a non-integer factor makes some pixels wider than others.
+  Do the math in `background-size` (`cols * shown size`) so the cell lands on whole pixels.
+- `image-rendering: pixelated` for 1:1 and upscales; for the exact ½ downscale `auto` is also exact for 2× art
+  (it averages identical 2×2 blocks) and smoother for the few 1× icons.
+- Check: open the page, zoom the screenshot on an icon — every game pixel must be a square of the same size.
+
 ## 3. Register in the hub
 
 `index.html`, `TOOLS` list: `{ id, icon:"<id>.png", url:"<folder>/", hashNick:true, langKey:"<p>-lang", srcKey:"<p>-src",
