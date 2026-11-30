@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IdleOn Stat Finder</title>
+<meta name="description" content="Legends of Idleon: pick a stat (drop rate, cooking speed, lab line width...) and see every bonus in the game that raises it, with your current values from the save.">
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#f3f4f8; --panel:#ffffff; --panel2:#f7f8fb; --ink:#1b1f33; --muted:#666c86; --line:#dcdfea;
+  --gold:#b98200; --gold-bg:#fff1c7; --blue:#2f63c8; --blue-bg:#dfe8fb; --ok:#1f8a55; --bad:#c4391a;
+  --display:"Chakra Petch",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1020; --panel:#151a30; --panel2:#11162a; --ink:#e6e8f4; --muted:#9097b3; --line:#262c48;
+  --gold:#ffcb45; --gold-bg:#3b3112; --blue:#8fb2ff; --blue-bg:#1b2648; --ok:#5fd394; --bad:#ff8a6b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1020; --panel:#151a30; --panel2:#11162a; --ink:#e6e8f4; --muted:#9097b3; --line:#262c48;
+  --gold:#ffcb45; --gold-bg:#3b3112; --blue:#8fb2ff; --blue-bg:#1b2648; --ok:#5fd394; --bad:#ff8a6b; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
+[hidden]{display:none!important}
+.wrap{max-width:1440px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-family:var(--display);font-weight:700;font-size:26px;margin:0;letter-spacing:.01em}
+h1 small{font-family:var(--body);font-weight:400;font-size:14px;color:var(--muted);margin-left:8px}
+h2{font-family:var(--display);font-weight:700;font-size:18px;margin:0;letter-spacing:.02em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{background:var(--ink);color:var(--bg);border:1px solid var(--ink);border-radius:6px;padding:6px 12px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.lang button{background:transparent;color:var(--muted);border:0;border-radius:0;padding:4px 10px;font:600 12px var(--mono)}
+.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px;min-width:0;align-content:start}
+.row-in{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+#nick{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);min-width:0;width:220px;max-width:100%}
+#save{width:100%;height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);font:12px var(--mono);resize:vertical}
+.or{font:600 11px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.msg{font-size:13px}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+.layout{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:820px){.side{position:static;max-height:none}}
+input[type=search]{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+.cat h3{font-family:var(--display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:3px 10px;font:500 13px var(--body);display:inline-flex;gap:6px;align-items:baseline}
+.chip b{font:600 11px var(--mono);color:var(--muted)}
+.chip:hover{border-color:var(--blue)}
+.chip[aria-pressed="true"]{background:var(--blue-bg);border-color:var(--blue);color:var(--blue)}
+.chip[aria-pressed="true"] b{color:var(--blue)}
+.res-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.res-head .n{color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--muted);font-size:13px}
+.tools .lnk{font:500 13px var(--body);background:none;border:0;color:var(--blue);padding:0}
+.totals{display:flex;flex-wrap:wrap;gap:8px}
+.tot{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 12px;display:grid}
+.tot b{font:600 18px var(--mono)}
+.tot span{font-size:12px;color:var(--muted)}
+details.sys{border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+details.sys>summary{cursor:pointer;padding:8px 12px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;list-style:none}
+details.sys>summary::-webkit-details-marker{display:none}
+details.sys>summary::before{content:"▸";color:var(--muted);width:10px}
+details.sys[open]>summary::before{content:"▾"}
+details.sys>summary .c{font:600 12px var(--mono);color:var(--muted)}
+details.sys>summary .sv{margin-left:auto;font:600 12px var(--mono);color:var(--ok)}
+.rows{display:grid;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(110px,220px) minmax(0,1fr) 64px 92px;gap:4px 12px;padding:6px 12px;border-top:1px solid var(--line);align-items:baseline}
+.rows.nosave .row{grid-template-columns:minmax(110px,240px) minmax(0,1fr)}
+.row:first-child{border-top:0}
+.row.off{color:var(--muted)}
+.row.off .nm{font-weight:500}
+@media (max-width:640px){.row,.rows.nosave .row{grid-template-columns:minmax(0,1fr) auto}.row .nm{grid-column:1;grid-row:1}.row .val{grid-column:2;grid-row:1}.row .txw{grid-column:1/-1;grid-row:2}.row .lv{display:none}}
+.row .nm{font-weight:600}
+.row .tx{white-space:pre-line;overflow-wrap:anywhere}
+.row .alt{color:var(--muted);font-size:12px;white-space:pre-line}
+.row .lv{font:12px var(--mono);color:var(--muted);text-align:right}
+.row .val{font:600 13px var(--mono);text-align:right;white-space:nowrap}
+.row.off .val{font-weight:400}
+.row .val small{display:block;font:11px var(--body);color:var(--muted);white-space:normal}
+i.n{font-style:normal;font:600 12px var(--mono);color:var(--gold);background:var(--gold-bg);border-radius:3px;padding:0 3px}
+i.v{font-style:normal;font:600 12px var(--mono);color:var(--ok)}
+mark{background:var(--gold-bg);color:inherit;border-radius:2px}
+.hint{color:var(--muted);font-size:13px}
+.empty{color:var(--muted);padding:12px}
+footer{color:var(--muted);font-size:12px}
+.beta{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--gold);background:var(--gold-bg);border-radius:4px;padding:2px 6px;vertical-align:middle}
+.beta-note{margin:0;padding:8px 12px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:6px;background:var(--panel);color:var(--muted);font-size:13px}
+.formula{background:var(--panel2)}
+.ftot{font:600 22px var(--mono);color:var(--ok)}
+.fg{display:grid;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.fgh{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;font:600 12px var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.fgh b{font:600 13px var(--mono);color:var(--ink);text-transform:none}
+.ft{display:flex;justify-content:space-between;gap:12px;padding:4px 10px;border-top:1px solid var(--line)}
+.ft:first-of-type{border-top:0}
+.ft b{font:600 13px var(--mono);white-space:nowrap}
+.ft.off{color:var(--muted)}.ft.off b{font-weight:400}
+.ft.nc{color:var(--muted);font-style:italic}.ft.nc b{font:italic 12px var(--body)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span data-i="title"></span> <span class="beta">beta</span> <small data-i="subtitle"></small></h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <form class="row-in" id="nickForm">
+      <input id="nick" type="text" autocomplete="username" spellcheck="false" aria-labelledby="nickBtn">
+      <button id="nickBtn" class="btn" type="submit" data-i="nick_btn"></button>
+      <span class="hint" data-i="nick_hint"></span>
+    </form>
+    <div class="or" data-i="or"></div>
+    <textarea id="save" spellcheck="false" aria-label="Save JSON"></textarea>
+    <div class="row-in">
+      <button id="go" class="btn" type="button" data-i="parse"></button>
+      <label class="btn ghost file"><span data-i="open"></span><input id="file" type="file" accept=".json,.txt,application/json,text/plain"></label>
+      <button id="forget" type="button" class="btn ghost" data-i="forget"></button>
+      <span id="msg" class="msg" role="status"></span>
+    </div>
+  </div>
+
+  <p class="beta-note" data-i="beta_note"></p>
+
+  <div class="layout">
+    <aside class="card side">
+      <input id="q" type="search" autocomplete="off" spellcheck="false">
+      <div id="cats"></div>
+    </aside>
+    <main class="card" id="out" aria-live="polite"></main>
+  </div>
+
+  <footer><span data-i="foot"></span> <span id="build"></span></footer>
+</div>
+
+<script>
+const D = __DATA__;
+const T = {
+  en: {
+    title: "IdleOn Stat Finder", subtitle: "every place in the game that raises a stat",
+    beta_note: "Beta: the formulas are being ported from the game step by step. Some systems are not counted yet (marked “not counted”), so a total can be lower than in the game.",
+    nick_btn: "Load by username", nick_hint: "Your profile published on idleonefficiency.com. Publish it there again to refresh.",
+    or: "or paste the raw JSON of your save", parse: "Load", open: "Open file…", forget: "Forget save",
+    ok: "Save loaded.", ok_nick: a => `Loaded ${a.name}` + (a.when ? ` (published ${a.when}).` : "."), nick_loading: n => `Loading ${n}…`, ok_saved: "Last save loaded.", forgot: "Save forgotten.",
+    e_nokey: "This is not an IdleOn save (no character data).", e_nick: a => `No profile for ${a.name} (HTTP ${a.status}). Publish it on idleonefficiency.com first.`, e_nickfail: a => `Could not load ${a.name}: ${a.err}`,
+    search: "Search any bonus text, e.g. 'line width' or 'kitchen'",
+    pick: "Pick a stat on the left, or type in the search box.",
+    found: n => n + " bonuses", systems: n => "in " + n + " systems",
+    open_all: "Expand all", close_all: "Collapse all", alt: "Show the other language", only_on: "Only bonuses that work now",
+    char: "Character", none: "Nothing found.", short: "Type at least 3 letters.",
+    searchTitle: q => "Search: “" + q + "”",
+    t_pct: "sum of +% bonuses", t_flat: "sum of flat + bonuses", t_mult: "product of × bonuses", t_count: (a, b) => `${a} of ${b} bonuses work now`,
+    tot_note: "Sums of what the save shows for each source, at base values. The game combines a stat with its own formula (some bonuses add, some multiply, many have extra multipliers or conditions), so the real in-game number can differ. Grey rows: not unlocked, not equipped, or level 0.",
+    nosave: "Load your save to see your current value of every bonus.",
+    unread: "not read from save", lvl: "lv", eq_not: "not equipped", eq_yes: "equipped", map: "on its map",
+    cur_char: "this character", fixed: "unlocked",
+    f_title: "Game formula", f_char: n => "for " + n, f_nc: "not counted",
+    f_cook: 'The exact kitchen formulas (cooking speed, new recipe fire, meal bonuses, kitchen costs) with every multiplier from your save are in the <a href="https://stimdesu.github.io/idleon-cooking-planner/" target="_blank" rel="noopener">Cooking Planner</a>.',
+    f_note: n => `The game's own formula for this stat, term by term, from your save. ${n} terms are not counted yet (their systems are not ported, or the save does not hold them), so the in-game number can be higher. The rows below list every source of the stat.`,
+    foot: "All names, texts and base formulas are read from the game code; # marks the number the game fills in. Russian texts are from the IdleOn Russian translation.",
+    build: b => "Game build " + b + ".",
+  },
+  ru: {
+    title: "IdleOn: поиск бонусов", subtitle: "все места в игре, где можно поднять стат",
+    beta_note: "Бета-версия: формулы переносятся из игры постепенно. Часть систем ещё не учитывается (помечены «не считается»), поэтому итог может быть ниже, чем в игре.",
+    nick_btn: "Загрузить по нику", nick_hint: "Берётся профиль, опубликованный на idleonefficiency.com. Чтобы обновить данные, опубликуйте профиль там заново.",
+    or: "или вставьте raw JSON сохранения", parse: "Загрузить", open: "Открыть файл…", forget: "Забыть сохранение",
+    ok: "Сохранение загружено.", ok_nick: a => `Загружен ${a.name}` + (a.when ? ` (опубликован ${a.when}).` : "."), nick_loading: n => `Загружаю ${n}…`, ok_saved: "Загружено прошлое сохранение.", forgot: "Сохранение забыто.",
+    e_nokey: "Это не сохранение IdleOn (нет данных персонажей).", e_nick: a => `Профиль ${a.name} не найден (HTTP ${a.status}). Сначала опубликуйте его на idleonefficiency.com.`, e_nickfail: a => `Не удалось загрузить ${a.name}: ${a.err}`,
+    search: "Поиск по тексту бонуса, например «ширина линии» или «кухня»",
+    pick: "Выберите стат слева или введите текст в поиск.",
+    found: n => n + " " + plural(n, "бонус", "бонуса", "бонусов"), systems: n => "в " + n + " " + plural(n, "системе", "системах", "системах"),
+    open_all: "Развернуть все", close_all: "Свернуть все", alt: "Показывать текст на другом языке", only_on: "Только работающие сейчас",
+    char: "Персонаж", none: "Ничего не найдено.", short: "Введите хотя бы 3 буквы.",
+    searchTitle: q => "Поиск: «" + q + "»",
+    t_pct: "сумма бонусов +%", t_flat: "сумма бонусов +N", t_mult: "произведение бонусов ×", t_count: (a, b) => `работают ${a} из ${b}`,
+    tot_note: "Это суммы значений из сохранения по каждому источнику, в базовом виде. Игра собирает стат своей формулой (часть бонусов складывается, часть умножается, у многих есть свои множители и условия), поэтому число в игре может отличаться. Серые строки — не открыто, не надето или уровень 0.",
+    nosave: "Загрузите сохранение, чтобы видеть текущее значение каждого бонуса.",
+    unread: "не читается из сохранения", lvl: "ур.", eq_not: "не надето", eq_yes: "надето", map: "на своей карте",
+    cur_char: "этот персонаж", fixed: "открыто",
+    f_title: "Формула игры", f_char: n => "для " + n, f_nc: "не считается",
+    f_cook: 'Точные формулы кухни (скорость готовки, огонь новых рецептов, бонусы блюд, цены кухонь) со всеми множителями из сохранения — в <a href="https://stimdesu.github.io/idleon-cooking-planner/" target="_blank" rel="noopener">Планировщике кулинарии</a>.',
+    f_note: n => `Это собственная формула игры для этого стата, по слагаемым, из вашего сохранения. Не учтено слагаемых: ${n} (их системы ещё не перенесены или их нет в сохранении), поэтому в игре число может быть больше. Ниже — список всех источников стата.`,
+    foot: "Все названия, тексты и базовые формулы взяты из кода игры; # — число, которое игра подставляет. Русские тексты — из русификатора IdleOn.",
+    build: b => "Сборка игры " + b + ".",
+  },
+};
+function plural(n, one, few, many){ const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
+let lang = store.get("sf-lang") || ((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]).some(l => /^ru\b/i.test(l)) ? "ru" : "en");
+let L = T[lang];
+let stat = store.get("sf-stat") || "";
+let query = "";
+let showAlt = store.get("sf-alt") === "1";
+let onlyOn = store.get("sf-on") === "1";
+let acct = null, charN = Number(store.get("sf-char")) || 0;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const loc = () => lang === "ru" ? "ru-RU" : "en-US";
+const STATS = {};
+D.cats.forEach(c => c.stats.forEach(s => STATS[s.id] = s));
+
+// ---------- save ----------
+const asArr = v => { if (typeof v !== "string") return v; try { return JSON.parse(v); } catch (e) { return v; } };
+const at = (a, i) => { if (a == null) return 0; const v = Array.isArray(a) ? a[i] : a[i] != null ? a[i] : a[String(i)]; return Number(v) || 0; };
+const list = a => a == null ? [] : Array.isArray(a) ? a : Object.keys(a).filter(k => /^\d+$/.test(k)).sort((x, y) => x - y).map(k => a[k]);
+function parseSave(text){
+  let o = JSON.parse(text.trim());
+  if (o && o.data && typeof o.data === "object" && !("Lv0_0" in o)) o = o.data;
+  if (!o || !("Lv0_0" in o)) throw new Error("nokey");
+  const A = k => o[k] == null ? null : asArr(o[k]);
+  const names = asArr(o.playerNames) || [], lab = list(A("Lab")).map(asArr);
+  const chars = [];
+  for (let n = 0; ("Lv0_" + n) in o; n++) {
+    const eq = list(A("EquipOrder_" + n)).map(list);
+    chars.push({
+      n, name: names[n] || "#" + (n + 1), sl: A("SL_" + n) || {},
+      sign: String(o["PVtStarSign_" + n] || "").split(",").filter(x => x !== "" && x !== "_"),
+      cards: list(A("CardEquip_" + n)).map(String), statue: list(A("StatueLevels_" + n)).map(list),
+      prayers: list(A("Prayers_" + n)).map(Number), chips: list(lab[1 + n]).map(Number),
+      bubbles: list(A("CauldronBubbles")).map(list)[n] || [],
+      // worn things: [item ids, upgrade maps]
+      worn: [[eq[0] || [], A("EMm0_" + n) || {}], [eq[1] || [], A("EMm1_" + n) || {}], [list(A("ObolEqO0_" + n)), A("ObolEqMAP_" + n) || {}]],
+    });
+  }
+  return { A, chars, family: [list(A("ObolEqO1")), A("ObolEqMAPz1") || {}], cards0: A("Cards0") || {} };
+}
+function setAccount(a){
+  acct = a;
+  if (acct && !acct.chars[charN]) charN = 0;
+  renderOut();
+}
+
+// ---------- the current value of one bonus (base formulas from the game code) ----------
+function f5(type, x1, x2, n){   // ArbitraryCode5Inputs
+  switch (type) {
+    case "add": return x2 !== 0 ? ((x1 + x2) / x2 + .5 * (n - 1)) / (x1 / x2) * n * x1 : x1 * n;
+    case "addDECAY": return n < 50001 ? x1 * n : x1 * Math.min(5e4, n) + (n - 5e4) / (n - 5e4 + 15e4) * x1 * 5e4;
+    case "decay": return x1 * n / (n + x2);
+    case "decayMulti": return 1 + x1 * n / (n + x2);
+    case "bigBase": return x1 + x2 * n;
+    case "intervalAdd": return x1 + Math.floor(n / x2);
+    case "reduce": return x1 - x2 * n;
+    default: return 0;
+  }
+}
+function cardLv(id, req){   // "CardLv": 1 star per threshold req*(s+1+s/3+16(s/4)+100(s/5))^2
+  const kills = Number(acct.cards0[id]) || 0;
+  if (kills <= 0) return 0;
+  const stars = 4 + (at(acct.A("Rift"), 0) >= 45 ? 1 : 0) + (at(list(acct.A("Spelunk"))[0], 2) >= 1 ? 1 : 0);
+  let lv = 1;
+  for (let s = 0; s < stars; s++) if (kills > req * Math.pow(s + 1 + Math.floor(s / 3) + 16 * Math.floor(s / 4) + 100 * Math.floor(s / 5), 2)) lv = s + 2;
+  return lv;
+}
+const fixedNum = t => { const m = String(t).match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
+// where an item is worn: [slot, upgrade map] or null
+function worn(ch, item){
+  for (const [ids, ups] of [...ch.worn, acct.family]) {
+    const i = ids.indexOf(item);
+    if (i >= 0) return asArr(ups[i] != null ? ups[i] : ups[String(i)]) || {};
+  }
+  return null;
+}
+// returns {lv, v, v2, on, note} or null when the system is not read from the save
+function value(x){
+  const c = x[5]; if (!c || !acct) return null;
+  const A = acct.A, ch = acct.chars[charN];
+  switch (c[0]) {
+    case "tal": { const lv = Number(ch.sl[c[1]]) || 0; return { lv, v: f5(c[2], c[3], c[4], lv), v2: c[5] !== "txt" ? f5(c[5], c[6], c[7], lv) : null, on: lv > 0, who: 1 }; }
+    case "bub": {
+      const lv = at(list(A("CauldronInfo"))[c[1]], c[2]); let on = lv > 0, note = "";
+      if (c[6]) { on = on && ch.bubbles.includes("abcd"[c[1]] + c[2]); note = on ? L.eq_yes : L.eq_not; }
+      return { lv, v: f5(c[3], c[4], c[5], lv), on, note, who: c[6] };
+    }
+    case "vial": { const lv = at(list(A("CauldronInfo"))[4], c[1]); return { lv, v: f5(c[2], c[3], c[4], lv), on: lv > 0 }; }
+    case "stamp": { const lv = at(list(A("StampLv"))[c[1]], c[2]); return { lv, v: f5(c[3], c[4], c[5], lv), on: lv > 0 }; }
+    case "card": {
+      const lv = cardLv(c[1], c[2]), eq = ch.cards.includes(c[1]);
+      return { lv, v: c[3] * lv, on: lv > 0 && eq, note: lv > 0 ? (eq ? L.eq_yes : L.eq_not) : "", who: 1 };
+    }
+    case "gear": {
+      const up = worn(ch, c[1]);
+      if (!up) return { lv: null, v: c[3], on: false, note: L.eq_not, who: 1 };
+      return { lv: null, v: c[3] + (Number(up["UQ" + c[2] + "val"]) || 0), on: true, note: L.eq_yes, who: 1 };
+    }
+    case "gearstat": {
+      const f = ["STR", "AGI", "WIS", "LUK", "Defence", "Weapon_Power"].indexOf(c[1]); let v = 0;
+      for (const [ids, ups] of [...ch.worn, acct.family]) ids.forEach((id, i) => {
+        if (!id || id === "Blank") return;
+        const u = asArr(ups[i] != null ? ups[i] : ups[String(i)]) || {};
+        v += (D.gear[id] ? D.gear[id][f] : 0) + (Number(u[c[1]]) || 0);
+      });
+      return { lv: null, v, on: v > 0, who: 1 };
+    }
+    case "statue": {
+      const lv = Number((ch.statue[c[1]] || [])[0]) || 0, g = at(A("StuG"), c[1]);
+      return { lv, v: lv * c[2] * (g >= 2 ? 2 : 1) * (g >= 3 ? 1.5 : 1), on: lv > 0 };
+    }
+    case "sign": { const on = ch.sign.includes(String(c[1])); return { lv: null, v: fixedNum(x[3]), on, note: on ? L.eq_yes : L.eq_not, who: 1 }; }
+    case "shrine": { const lv = at(list(A("Shrine"))[c[1]], 3); return { lv, v: lv > 0 ? (lv - 1) * c[3] + c[2] : 0, on: lv > 0, note: L.map }; }
+    case "guild": { const lv = at(list(A("Guild"))[0], c[1]); return { lv, v: f5(c[2], c[3], c[4], lv), on: lv > 0 }; }
+    case "bribe": { const on = at(A("BribeStatus"), c[1]) === 1; return { lv: null, v: c[2], on, note: on ? L.fixed : "" }; }
+    case "arc": {
+      const lv = at(A("ArcadeUpg"), c[1]);
+      return { lv, v: f5(c[2], c[3], c[4], Math.min(lv, 100)) * (lv >= 102 ? 6 : lv >= 101 ? 2 : 1), on: lv > 0 };
+    }
+    case "ach": { const on = at(A("AchieveReg"), c[1]) === -1; return { lv: null, v: fixedNum(x[3]), on, note: on ? L.fixed : "" }; }
+    case "prayer": {
+      const lv = at(A("PrayOwned"), c[1]), eq = ch.prayers.includes(c[1]);
+      return { lv, v: lv > 0 ? Math.round(c[2] * Math.max(1, 1 + (lv - 1) / 10)) : 0, on: lv > 0 && eq, note: lv > 0 ? (eq ? L.eq_yes : L.eq_not) : "", who: 1 };
+    }
+    case "lv": {
+      const [k, sub] = c[1].split("."), arr = sub != null ? list(A(k))[sub] : A(k), lv = at(arr, c[2]);
+      return { lv, v: lv * c[3], on: lv > 0 };
+    }
+    case "sigil": {
+      const t = at(list(A("CauldronP2W"))[4], 1 + 2 * c[1]);
+      const tier = t < -0.1 ? -1 : t < 0.5 ? 0 : t < 1.5 ? 1 : t < 2.5 ? 2 : t < 3.5 ? 3 : 4;
+      return { lv: tier + 1, v: tier < 0 ? 0 : c[2][tier], on: tier >= 0 };
+    }
+    case "chip": { const on = ch.chips.includes(c[1]); return { lv: null, v: c[2], on, note: on ? L.eq_yes : L.eq_not, who: 1 }; }
+    case "jewel": { const on = at(list(list(acct.A("Lab"))[14]), c[1]) === 1; return { lv: null, v: c[2], on, note: on ? L.fixed : "" }; }
+  }
+  return null;
+}
+// what kind of number the text gives: "%" (adds percent), "x" (multiplies) or "+" (flat)
+function unit(t){
+  if (/^%/.test(t)) return "%";
+  const m = t.match(/[{}]\s?(%|x|X)?|\d+(\.\d+)?\s?(%|x)?/);
+  if (!m) return "+";
+  const u = m[1] || m[3];
+  return u === "%" ? "%" : u === "x" || u === "X" ? "x" : "+";
+}
+// a "×" bonus as a multiplier: decayMulti formulas already give 1.x; the rest give a percent (the game uses 1 + v/100)
+function asMult(x, v){
+  const c = x[5], t = { tal: c[2], bub: c[3], vial: c[2], stamp: c[3], arc: c[2], guild: c[2] }[c[0]];
+  return t === "decayMulti" ? v : 1 + v / 100;
+}
+const num = v => {
+  if (v == null || !isFinite(v)) return "?";
+  const a = Math.abs(v);
+  if (a >= 1e6) return v.toLocaleString(loc(), { notation: "compact", maximumFractionDigits: 2 });
+  return v.toLocaleString(loc(), { maximumFractionDigits: a >= 100 ? 0 : a >= 10 ? 1 : 2 });
+};
+
+// ---------- the game's own bonus maps, rebuilt from the save (ported from N.js) ----------
+// Every function names the game function it copies. Parts the save cannot give (or not ported yet) return null,
+// and the formula table shows them as "not counted".
+const GM = D.g;
+const getLOG = v => Math.log(Math.max(v, 1)) / 2.30259;   // the game's getLOG (not exactly log10)
+const letter = i => GM.n2l[i] || "";
+function model(){
+  const ch = acct.chars[charN];
+  if (acct.model && acct.model.n === charN) return acct.model;
+  const A = acct.A, ola = A("OptLacc") || [], ci = list(A("CauldronInfo")).map(list);
+  const lv0 = n => list(A("Lv0_" + n)).map(Number);
+  const cls = n => Number(acct.A("CharacterClass_" + n)) || 0;
+  const M = { n: charN, ch, A, ola: i => at(ola, i) };
+  const compLv = {}; (A("companions") || []).forEach(c => { if (c && c.id != null) compLv[c.id] = Number(c.level) || 0; });
+  // Companions(id): CompanionDB[id][2] for owned companions ([11] = the upgraded value; when exactly is not clear)
+  M.comp = id => compLv[id] == null || !GM.comp[id] ? 0 : GM.comp[id][compLv[id] >= 2 && GM.comp[id][1] ? 1 : 0];
+  M.superBit = n => String(list(A("Gaming"))[12] || "").includes(letter(n)) ? 1 : 0;   // GamingStatType("SuperBitType")
+  M.pristine = t => at(list(A("Ninja"))[107], t) === 1 ? (GM.pristine[t] || 0) : 0;      // Ninja("PristineBon")
+  M.ach = e => at(A("AchieveReg"), e) !== -1 ? 0 : [4, 27, 37, 44, 107, 109, 117].includes(e) ? 5 : e === 108 ? 10 : [99, 104, 112].includes(e) ? 20 : 1;   // AchieveStatus
+  M.vault = t => {   // Summoning("VaultUpgBonus")
+    const v = at(A("UpgVault"), t), b = v * (GM.vault[t] || 0);
+    const plain = [32,1,6,7,8,9,13,33,36,40,42,43,44,49,51,52,53,57,61,89,64,70,73,74,76,79,85,86,88];
+    if (plain.includes(t)) return b;
+    if (t === 0) return (b + Math.max(0, v - 25) + Math.max(0, v - 50) + Math.max(0, v - 100)) * (1 + M.vault(32) / 100);
+    if (t < 32) return b * (1 + M.vault(32) / 100);
+    if (t < 61) return b * (1 + M.vault(61) / 100);
+    if (t < 89) return b * (1 + M.vault(89) / 100);
+    return 0;
+  };
+  M.grim = t => at(A("Grimoire"), t) * (GM.grim[t] || 0);   // GrimoireUpgBonus without its own x(1 + bonus 36) for most upgrades
+  M.dream = i => at(A("Dream"), i);
+  // talents: GetTalentNumber(which, t) of the chosen character, with AllTalentLV bonus levels (the parts the save gives)
+  const allTalLv = () => {
+    if (M._allTal != null) return M._allTal;
+    M._allTal = 0;   // stops recursion: the talents below are banned from bonus levels in the game
+    const v = M.tal(1, 149) + M.tal(1, 374) + M.tal(1, 539) + M.ach(291) + Math.floor(M.fam(68)) + M.comp(1) + M.dream(12) +
+      5 * Math.floor((97 + M.ola(232)) / 100) + M.grim(39) + M.set("KATTLEKRUK_SET") + Math.min(5, at(A("Arcane"), 57) * 1) + Math.max(0, Math.floor((lv0(charN)[0] - 500) / 100 * M.superBit(47)));
+    return (M._allTal = Math.floor(v));
+  };
+  M.tal = (w, t, n) => {
+    const c = n == null ? ch : acct.chars[n], lv = Number(c.sl[t]) || 0, p = GM.tal[t];
+    if (lv <= 0 || !p) return 0;
+    const banned = (t >= 49 && t <= 59) || [149, 374, 539, 505].includes(t);   // TalentBannedforAllLV also lists t > 614, but the in-game stats match only with star talents boosted
+    const bonus = n == null && M._allTal !== 0 && !banned ? allTalLv() : 0;
+    return w === 1 ? f5(p[2], p[0], p[1], lv + bonus) : f5(p[5], p[3], p[4], lv + bonus);
+  };
+  M.getbonus2 = t => Math.max(0, ...acct.chars.map(c => M.tal(1, t, c.n)));   // best of all characters
+  // family bonuses (TalentCalc -3): best value per class line over all characters
+  M.fam = k => {
+    if (!M._fam) {
+      const F = {};
+      acct.chars.forEach(c => {
+        const lv = lv0(c.n)[0] || 0, e = cls(c.n), line = [];
+        if (e < 6) { for (let i = 1; i <= e; i++) line.push(i); }
+        else {
+          const b = 12 * Math.floor((e - 6) / 12), d = e - 6 - b;
+          if (d > 7) line.push(6 + b, 6 + b + Math.ceil(d / 12), 6 + b + Math.ceil((d - 5) / 2), b + d - 4 + 6);
+          else if (d > 3) line.push(6 + b, 6 + b + Math.ceil(d / 12), 6 + b + Math.ceil((d - 1) / 2));
+          else if (d > 1) line.push(6 + b, 6 + b + Math.ceil(d / 12));
+          else if (d > 0) line.push(6 + b);
+          line.push(e);
+        }
+        line.forEach(cl => [0, 1].forEach(I => {
+          const p = GM.fam[cl]; if (!p) return;
+          const v = I === 0 ? f5(p[2], p[0], p[1], Math.max(0, Math.round(lv - GM.famLv[cl]))) : f5(p[5], p[3], p[4], Math.max(0, Math.round(lv - GM.famLv[cl])));
+          const key = 2 * cl + I;
+          if (v > (F[key] || 0)) F[key] = c.n === charN && M.tal(1, 144) > 0 ? v * (1 + M.tal(1, 144) / 100) : v;
+        }));
+      });
+      [24, 44].forEach(k => { if (F[k]) F[k] *= 1 + M.getbonus2(144) / 100; });
+      M._fam = F;
+    }
+    return M._fam[k] || 0;
+  };
+  // bubbles and vials by key (TalentCalc -2, CauldronStats); prisma bubbles not counted
+  const bub = {};
+  GM.bub.forEach((rows, c) => rows.forEach((r, i) => {
+    const lv = at(ci[c], i), key = r[3];
+    if (lv <= 0) return;
+    if (key.includes("ACTIVE") && !(M.comp(4) === 1 || ch.bubbles.includes(letter(c) + i))) return;
+    bub[key] = f5(r[0], r[1], r[2], lv);
+  }));
+  const C = cls(charN);
+  GM.bub.forEach((rows, c) => rows.forEach((r, i) => {
+    const k = r[3]; if (bub[k] == null || /passz|ACTIVE|AllCharz/.test(k)) return;
+    if (C > 6 && i !== 16 && i < 30) {
+      if (c === 0 && C < 18 && k !== "Construction") bub[k] *= Math.max(1, bub.Opassz || 0);
+      else if (c === 1 && C < 30 && C >= 18) bub[k] *= Math.max(1, bub.Gpassz || 0);
+      else if (c === 2 && C < 42 && C >= 30) bub[k] *= Math.max(1, bub.Ppassz || 0);
+    }
+  }));
+  GM.bub.forEach((rows, c) => rows.forEach((r, i) => {
+    const k = r[3]; if (bub[k] == null) return;
+    if (c === 0 && [0, 2, 4, 7, 14].includes(i)) bub[k] *= Math.max(1, bub.MultiOr || 0);
+    if (c === 1 && [0, 6, 9, 12, 14].includes(i)) bub[k] *= Math.max(1, bub.MultiGr || 0);
+    if (c === 2 && [0, 2, 6, 12, 14].includes(i)) bub[k] *= Math.max(1, bub.MultiPu || 0);
+  }));
+  const cardsFound = Math.floor(list(A("Cards1")).length / 100);
+  ["W2", "A2", "M2", "W4", "A4", "M4"].forEach(k => { if (bub[k] != null) bub[k] *= cardsFound; });
+  ["W8", "A9", "M9"].forEach(k => { if (bub[k] != null) bub[k] = null; });   // x GenInfo[84] (not in the save)
+  M.bubble = k => bub[k] == null ? (["W8", "A9", "M9"].includes(k) ? null : 0) : bub[k];
+  const maxedVials = list(ci[4]).filter(v => v >= 13).length, vialMult = 2 * (1 + ((at(A("Rift"), 0) > 34 ? 2 * maxedVials : 0) + M.vault(42)) / 100);   // MF10 (x2) taken as active
+  M.vial = k => { let s = 0; GM.vial.forEach((r, i) => { if (r[3] === k) s += f5(r[0], r[1], r[2], at(ci[4], i)); }); return s * vialMult; };
+  // stamps: StampBonusOfTypeX(key)
+  const stampLv = list(A("StampLv")).map(list), compass4 = list(list(A("Compass"))[4]).map(String);
+  M.stamp = key => {
+    let s = 0, cat0 = -1;
+    GM.stamps.forEach((rows, cat) => rows.forEach((dl, i) => {
+      if (!dl.includes(key)) return;
+      const f = dl.split(","), lv = at(stampLv[cat], i); if (lv <= 0) return;
+      cat0 = cat;
+      let n = lv;
+      if (Number(f[10]) > 0 && !String(list(A("Ninja"))[102] && list(A("Ninja"))[102][9] || "").includes(letter(5)) && Number(f[4]) > 1) {   // StampOverLevel: skill stamps scale with the skill level
+        const your = lv0(charN)[Number(f[10])] || 0, st = lv * (200 / (20 * Number(f[4]))), d = 3;
+        n = st > d ? (d + (st - d) * Math.pow(your / (st - d), .75)) * (20 * Number(f[4]) / 200) : st * (20 * Number(f[4]) / 200);
+      }
+      const ex = compass4.includes(letter(cat) + i) ? null : 1;   // exalted stamps: x(1 + StampDoubler/100), not counted
+      s += (ex || 1) * f5(f[1], Number(f[2]), Number(f[3]), Math.floor(n));
+    }));
+    if (key.includes("Eff")) s *= Math.max(M.tal(1, 625), 1);
+    if (cat0 >= 0 && cat0 < 2) s *= 2;   // Mainframe "Certified Stamp Book" taken as active
+    if (["BaseDmg", "BaseHP", "BaseAcc", "BaseDef"].includes(key)) s *= 1 + M.vault(16) / 100;
+    if (cat0 >= 0 && cat0 < 2) s *= 1 + M.pristine(17) / 100;
+    return s;
+  };
+  // equipped cards: CardBonusS (TalentCalc -4); chip "card1"/"card2" doubles slot 1/8
+  const chipKeys = ch.chips.filter(i => i >= 0).map(i => GM.chip[i] && GM.chip[i][0]);
+  M.chip = k => chipKeys.includes(k) ? 1 : 0;
+  M.chipVal = k => ch.chips.filter(i => i >= 0 && GM.chip[i] && GM.chip[i][0] === k).reduce((s, i) => s + GM.chip[i][1], 0);
+  const cardS = {};
+  ch.cards.slice(0, 10).forEach((id, r) => {
+    const c = GM.cards[id]; if (!c || id === "B") return;
+    const dbl = (r === 0 && M.chip("card1")) || (r === 7 && M.chip("card2")) ? 2 : 1;
+    cardS[c[0]] = (cardS[c[0]] || 0) + dbl * cardLv(id, c[2]) * c[1];
+  });
+  M.card = n => cardS[GM.idCard[n]] || 0;   // CardBonusREAL(n)
+  M.cardLv = id => GM.cards[id] ? cardLv(id, GM.cards[id][2]) : 0;
+  const cset = asArr(A("CSetEq_" + charN)) || {};
+  M.cardSet = n => Number(cset[GM.idCardSet[n]]) || 0;
+  // star signs: equipped + infinite ones (Rift >= 10); chip "star" doubles the equipped ones
+  const signs = {};
+  const inf = at(A("Rift"), 0) >= 10 ? 5 : 0, unlocked = asArr(A("StarSg")) || {};
+  const names = (D.src.filter(x => x[5] && x[5][0] === "sign"));
+  const eq = [...ch.sign];
+  for (let i = 0; i < inf; i++) { const nm = Object.keys(unlocked)[0] != null ? (names.find(x => x[5][1] === i) || [])[1] : null; if (nm && unlocked[nm.replace(/ /g, "_")] != null) eq.push(String(i)); }
+  const addSigns = list => list.forEach(s => (GM.signs[s] || []).forEach(([k, v]) => signs[k] = (signs[k] || 0) + v));
+  addSigns(eq);
+  if (M.chip("star") && !inf) addSigns(ch.sign);
+  M.sign = k => signs[k] || 0;
+  // gear: TotalStats equipment loop (16 gear + 8 tool slots) and obols (ScrollCircleINFO[43]); galleries not counted
+  const wornItems = (ids, ups) => ids.map((id, i) => [id, asArr(ups[i] != null ? ups[i] : ups[String(i)]) || {}]).filter(([id]) => id && id !== "Blank" && !String(id).startsWith("ObolLocked"));
+  const gear = [...wornItems(ch.worn[0][0].slice(0, 16), ch.worn[0][1]), ...wornItems(ch.worn[1][0].slice(0, 8), ch.worn[1][1])];
+  const obols = [...wornItems(ch.worn[2][0], ch.worn[2][1]), ...wornItems(acct.family[0], acct.family[1])];
+  const stat = (items, k) => items.reduce((s, [id, u]) => s + (Number((GM.gear[id] || {})[k]) || 0) + (Number(u[k]) || 0), 0);
+  M.gearStat = k => stat(gear, k);
+  M.obolStat = k => stat(obols, k);
+  const etc = {};
+  [[gear, true], [obols, false]].forEach(([items]) => items.forEach(([id, u], slot) => [1, 2].forEach(q => {
+    const d = GM.gear[id] || {}; let t = d["UQ" + q + "txt"], v = Number(d["UQ" + q + "val"]) || 0;
+    if (!t) { if (u["UQ" + q + "txt"] && Number(u["UQ" + q + "val"]) > 0) { t = u["UQ" + q + "txt"]; v = 0; } else return; }
+    v += Number(u["UQ" + q + "val"]) || 0;
+    const dbl = items === gear && ((slot === 3 && M.chip("pend")) || (slot === 9 && M.chip("key1")) || (slot === 10 && M.chip("troph"))) ? 2 : 1;
+    etc[t] = (etc[t] || 0) + dbl * v;
+  })));
+  M.etc = n => etc[GM.idEtc[n]] || 0;   // EtcBonuses(id)
+  M.guild = i => { const g = GM.guild[i]; return f5(g[0], g[1], g[2], at(list(A("Guild"))[0], i)); };
+  M.shrine = t => {   // Shrine(t): on its map (or anywhere with the Moai Head artifact)
+    const s = list(list(A("Shrine"))[t]), lv = at(s, 3), map = Number(A("CurrentMap_" + charN));
+    const here = at(list(list(A("Sailing"))[3]), 0) >= 1 || map === at(s, 0);
+    return here && lv > .5 ? (1 + 5 * M.cardLv("Boss3B") / 100) * ((lv - 1) * GM.shrine[t][1] + GM.shrine[t][0]) : 0;
+  };
+  M.prayer = (e, t) => ch.prayers.includes(e) ? Math.round(GM.prayer[e][t] * Math.max(1, 1 + (at(A("PrayOwned"), e) - 1) / 10)) : 0;
+  M.sigil = i => {   // without x(1 + artifact 16) and meritocracy
+    const t = at(list(A("CauldronP2W"))[4], 1 + 2 * i);
+    return t < -.1 ? 0 : GM.sigil[i][t < .5 ? 0 : t < 1.5 ? 1 : t < 2.5 ? 2 : t < 3.5 ? 3 : 4];
+  };
+  M.arcade = i => { const lv = at(A("ArcadeUpg"), i), r = GM.arcade[i]; let m = lv === 101 ? 2 : lv === 102 ? 6 : 1; if (M.comp(27) === 1) m *= 2; return m * f5(r[0], r[1], r[2], lv); };
+  M.meal = cat => GM.meals.reduce((s, m, i) => s + (m[1] === cat ? m[0] * at(list(A("Meals"))[0], i) : 0), 0);   // base x level (ribbons and meal multipliers not counted)
+  // StatueBonusGiven(t): level x [3], x class talents of the statue's group, x2 onyx (artifact 30 not counted), x1.5 zenith (market not counted)
+  M.statue = t => {
+    const lv = Number((ch.statue[t] || [])[0]) || 0, g = at(A("StuG"), t);
+    let v = lv * (GM.statue[t] || 0);
+    const tm = x => Math.max(1 + M.tal(1, x) / 100, 1);
+    if ([0, 2, 8, 7].includes(t)) { if (t !== 7) v *= tm(112); if (t !== 8) v *= tm(127); }
+    else if ([1, 11, 9, 14].includes(t)) { if (t !== 14) v *= tm(292); if (t !== 9) v *= tm(307); }
+    else if ([10, 6, 12, 13].includes(t)) { if (t !== 13) v *= tm(487); if (t !== 12) v *= tm(472); }
+    else if ([3, 5, 17].includes(t)) v *= tm(37);
+    if (g >= 2) v *= 2;
+    if (g >= 3) v *= 1.5;
+    return v;
+  };
+  M.salt = i => at(A("SaltLick"), i) > 0 ? at(A("SaltLick"), i) * GM.salt[i] : 0;
+  M.lv = lv0(charN)[0] || 0;
+  M.maxLv = Math.max(...acct.chars.map(c => lv0(c.n)[0] || 0));                                        // CalcTalentMAP[620]
+  M.maxBeginnerLv = Math.max(0, ...acct.chars.filter(c => cls(c.n) < 6).map(c => lv0(c.n)[0] || 0));   // CalcTalentMAP[616]
+  M.talentCalc = t => t === 620 ? Math.min(M.tal(1, 620), Math.floor(M.maxLv / 10)) : t === 616 ? Math.min(M.tal(1, 616), Math.floor(M.maxBeginnerLv / 10)) : null;
+  M.quests = () => {   // completed quests (each quest counted once over all characters)
+    const done = new Set();
+    acct.chars.forEach(c => Object.entries(asArr(A("QuestComplete_" + c.n)) || {}).forEach(([k, v]) => { if (Number(v) === 1) done.add(k); }));
+    return done.size;
+  };
+  M.owl = i => {   // Summoning("OwlBonuses", i): Orion's permanent bonuses (legend talent 26 not counted)
+    const mf = t => M.ola(262) > t ? (t === 9 ? M.ola(262) - 9 : 1) : 0;
+    const all = 100 * (mf(1) + mf(3) + mf(5) + mf(7) + Math.min(1, mf(9))) + 50 * Math.max(0, mf(9) - 1);
+    return [5, 10, 2, 4, 1, 2][i] * (1 + M.comp(51)) * (1 + all / 100) * Math.max(0, Math.ceil((M.ola(255) - i) / 6));
+  };
+  M.shimmer = i => M.ola(i);
+  // GoldFoodBonuses(effect): equipped golden foods (and Jade Emporium eternal ones); value grows with the stack size
+  const eqFood = list(list(A("EquipOrder_" + charN))[2]).map(String), eqQty = list(list(A("EquipQTY_" + charN))[2]).map(Number);
+  M.gfoodMult = () => (1 + (M.set("SECRET_SET") + 50 * M.comp(174)) / 100) * (Math.max(M.fam(66), 1) + (M.etc("8") + M.tal(1, 99) + M.stamp("GFood") + M.ach(37) + (M.bubble("GFoodz") || 0) + M.sigil(14) + M.meal("zGoldFood") + M.bribe(36) + M.pristine(14) + 2 * M.ach(380) + 3 * M.ach(383) + M.comp(48) + Math.min(4 * M.cardLv("cropfallEvent1"), 50) + Math.min(5 * M.cardLv("anni5Event1"), 50) + M.comp(155) + 1e4 * M.comp(174) + M.vault(86)) / 100);
+  M.gfood = eff => {
+    const mul = M.gfoodMult(), part = q => .05 * getLOG(1 + q) * (1 + getLOG(1 + q) / 2.14);
+    let v = 0;
+    eqFood.forEach((id, i) => { const g = GM.gfood[id]; if (g && g[0] === eff) v = g[1] * mul * part(eqQty[i] || 0); });
+    if (String(list(list(A("Ninja"))[102])[9] || "").includes(letter(1))) GM.gfoodEmp.forEach((id, i) => {
+      const g = GM.gfood[id], lv = at(list(list(A("Ninja"))[104]), i); if (g && g[0] === eff && lv > 0) v += g[1] * mul * part(1e3 * Math.pow(10, lv)); });
+    return v;   // percent; the game returns 1 + v/100 for the multiplier kinds
+  };
+  // CalcTalentMAP[42]/[43]: a Maestro (class 3-5) gives skill EXP / efficiency (talents 42 / 43 at the Maestro's level)
+  // to the other characters for every skill where they are below the Maestro (index r = skill Lv0[r+1])
+  const mae = acct.chars.filter(c => cls(c.n) >= 3 && cls(c.n) < 6).pop();
+  M.maestro = (which, r) => {
+    if (!mae || mae.n === charN || !((lv0(charN)[r + 1] || 0) < (lv0(mae.n)[r + 1] || 0))) return 0;
+    const t = which === 42 ? 42 : 43, p = GM.tal[t];
+    return f5(p[2], p[0], p[1], Number(mae.sl[t]) || 0);
+  };
+  // BoxRewards (PostOfficeINFO "BonusAmount"): box levels are POu_N; bonus 2 and 3 start after [13] / [14] levels
+  const pou = list(A("POu_" + charN)).map(Number), box = {};
+  GM.post.forEach((r, t) => [0, 1, 2].forEach(I => {
+    const lv = Math.round((pou[t] || 0) - (I === 1 ? r[3] : I === 2 ? r[4] : 0));
+    if (lv > 0) box[r[5][I]] = (box[r[5][I]] || 0) + f5(r[I][0], r[I][1], r[I][2], lv);
+  }));
+  M.box = k => box[k] || 0;
+  // Holes("MonumentROGbonuses", t, i): caverns monuments (t 0 Bravery, 1 Justice, 2 Wisdom); cosmos only counted for Bravery
+  const holes = list(A("Holes")).map(list), hv = (r, i) => at(holes[r], i);
+  const fount = t => { const m = at(list(holes[32])[t], 13); return Math.round((m === 0 ? 1 : 1.5 + .5 * m) * at(list(holes[31])[t], 13) * (GM.fount13[t] || 0)); };
+  const monRaw = (t, i, mul) => { const base = GM.mon[10 * t + i] || 0, lv = hv(15, 10 * t + i);
+    return base < 30 ? lv * base * Math.max(1, mul) : .1 * Math.ceil(lv / (250 + lv) * 10) * base * Math.max(1, mul); };
+  M.monument = (t, i) => {
+    if (!holes.length) return 0;
+    const f = 1 + fount(t) / 100;
+    if (i === 9) return monRaw(t, 9, f);
+    return monRaw(t, i, (1 + monRaw(t, 9, f) / 100 + (t === 0 ? Math.floor(GM.cosmo00 * hv(4, 0)) / 100 : 0)) * f);
+  };
+  // GetSetBonus(NAME,"Bonus"): sets unlocked for good are listed in OptLacc[379] (wearing every part also counts; not checked here)
+  M.set = name => String(list(A("OptLacc"))[379] || "").split(",").includes(name) ? (GM.sets[name] || 0) : 0;   // x AllShimmerBonuses = max(1, ...artifact 31), artifact not counted
+  M.skill = i => lv0(charN)[i] || 0;
+  M.bribe = i => at(A("BribeStatus"), i) === 1 ? GM.bribe[i] : 0;   // GetBribeBonus  M.lowest = acct.chars.every(c => c.n === charN || (lv0(c.n)[0] || 0) > M.lv);   // strictly the lowest class level
+  M.cloud = n => { const w = asArr(A("WeeklyBoss")) || {}; return Number(w["d_" + n]) === -1 ? 1 : 0; };
+  return (acct.model = M);
+}
+
+// ---------- exact stat formulas (TotalStats in N.js). A term is [EN, RU, value or null = not counted] ----------
+function statFormula(k){   // "STR" | "AGI" | "WIS" | "LUK"
+  const M = model(), T = (w, t) => M.tal(w, t);
+  const P = { STR: { pctTal: 96, pctStamp: "PctSTR", obolTal: 111, base: 10, g2: 51, stampB: "BaseSTR", etcB: "51", fam: 14, card: 9, sigil: 0, bub: "W4", arc: 19, tot: "TotalSTR", etcP: "57", pTal: 143, pris: 4, pSign: "pctSTR", pBub: "W8", box: null },
+             AGI: { pctTal: 276, pctStamp: "PctAGI", obolTal: 291, base: 11, g2: 52, stampB: "BaseAGI", etcB: "52", fam: 38, card: 7, sigil: 1, bub: "A4", arc: 20, tot: "TotalAGI", etcP: "25", pTal: 368, pris: 1, pSign: "pctAGI", pBub: "A9", box: null },
+             WIS: { pctTal: 456, pctStamp: "PctWIS", obolTal: 486, base: 12, g2: 53, stampB: "BaseWIS", etcB: "53", fam: 62, card: 5, sigil: 2, bub: "M4", arc: 21, tot: "TotalWIS", etcP: "58", pTal: 533, pris: 10, pSign: "pctWIS", pBub: "M9", box: null },
+             LUK: { pctTal: 21, pctStamp: "PctLUK", obolTal: 36, base: 13, g2: 54, stampB: "BaseLUK", etcB: "54", fam: 4, card: 2, sigil: 3, bub: "A4", arc: 22, tot: "TotalLUK", etcP: "17", pTal: null, pris: 5, pSign: "pctLUK", pBub: null, box: null } }[k];
+  const gearMul = 1 + (T(1, P.pctTal) + M.stamp(P.pctStamp)) / 100, obolMul = 1 + (T(1, P.obolTal) + 40 * M.superBit(2)) / 100;
+  const gear = M.gearStat(k) * gearMul, obol = M.obolStat(k) * obolMul;
+  const allStat = Math.floor(M.box("20a") + M.meal("Stat") + M.guild(1));   // + post office "20a" (not counted)
+  const allPct = .1 * Math.floor(10 * (M.vial("AllStatPCT") + M.stamp("AllStatPct") + M.card(82) + M.fam(72) + M.ach(309) + Math.min(15, getLOG(M.ola(172)) * T(1, 653)) + M.ach(362) + 10 * Math.floor((98 + M.ola(232)) / 100) + M.set("MARBIGLASS_SET") + M.gfood("AllStatz")));
+  const flat = [
+    ["Gear and tools" + ` (x${num(gearMul)})`, "Снаряжение и инструменты" + ` (×${num(gearMul)})`, gear],
+    ["Obols" + ` (x${num(obolMul)})`, "Оболы" + ` (×${num(obolMul)})`, obol],
+    ["Talent: base " + k, "Талант: базовый " + k, T(1, P.base)],
+    ["Talent of the best character", "Талант лучшего персонажа", M.getbonus2(P.g2)],
+    ["Stamps: base " + k, "Штампы: базовый " + k, M.stamp(P.stampB)],
+    ["Stamps: all stats", "Штампы: все характеристики", M.stamp("BaseAllStat")],
+    ["Gear unique stat", "Уникальный стат снаряжения", M.etc(P.etcB)],
+    ["Family bonus", "Семейный бонус", M.fam(P.fam)],
+    ["Star signs", "Знаки зодиака", M.sign(k)],
+    ["Cards", "Карты", M.card(P.card)],
+    ["Sigil", "Сигил", M.sigil(P.sigil)],
+    ["Bubble (x cards found / 100)", "Пузырь (× найдено карт / 100)", M.bubble(P.bub)],
+    ["Arcade", "Аркада", M.arcade(P.arc)],
+    ["All stats: meals + guild", "Все характеристики: блюда + гильдия", allStat],
+  ];
+  flat.push(["Talent 620 (max 1 per 10 levels of the best character)", "Талант 620 (не больше 1 за 10 ур. лучшего персонажа)", M.talentCalc(620)],
+    ["Shimmer (Equinox), artifact multiplier not counted", "Мерцание (равноденствие), без множителя артефакта", M.shimmer({ STR: 174, AGI: 175, WIS: 176, LUK: 177 }[k])]);
+  if (k === "LUK") flat.push(["Talent 23", "Талант 23", T(1, 23)], ["Talent 618 (up to quests done: " + M.quests() + ")", "Талант 618 (не больше выполненных квестов: " + M.quests() + ")", Math.min(M.quests(), T(1, 618))]);
+  if (k === "STR") flat.push(["Talents 98, 203", "Таланты 98, 203", T(1, 98) + T(1, 203)], ["Talent 142 (2nd)", "Талант 142 (2-й)", T(2, 142)]);
+  if (k === "AGI") flat.push(["Talents 278, 428", "Таланты 278, 428", T(1, 278) + T(1, 428)], ["Talent 367 (2nd)", "Талант 367 (2-й)", T(2, 367)]);
+  if (k === "WIS") flat.push(["Talents 459, 593", "Таланты 459, 593", T(1, 459) + T(1, 593)], ["Talent 532 (2nd)", "Талант 532 (2-й)", T(2, 532)]);
+  flat.push(["Post office boxes", "Почтовые ящики", M.box({ STR: "23b", AGI: "21b", WIS: "22b", LUK: "15c" }[k]) + (k === "LUK" ? M.box("LUK") : 0)], ["Shiny pets", "Сияющие питомцы", null], ["Orion owl", "Сова Орион", M.owl(5)]);
+  const pct = [
+    ["Gear: % " + k, "Снаряжение: % " + k, M.etc(P.etcP)],
+    ["Gear: % all stats", "Снаряжение: % ко всем", M.etc("46")],
+    ["All stats % (vials, stamps, cards, family, achievements…)", "% ко всем (флаконы, штампы, карты, семья, достижения…)", allPct],
+    ["Pristine charm", "Безупречный амулет", M.pristine(P.pris)],
+    ["Star signs %", "Знаки зодиака %", M.sign(P.pSign)],
+  ];
+  if (P.pTal != null) pct.push(["Talent " + P.pTal, "Талант " + P.pTal, T(1, P.pTal)]);
+  if (P.pBub) pct.push(["Bubble " + P.pBub, "Пузырь " + P.pBub, M.bubble(P.pBub)]);
+  const add = [["Bubble: total " + k, "Пузырь: итоговый " + k, M.bubble(P.tot)], ["Talent 652 + companion 8", "Талант 652 + компаньон 8", T(1, 652) + M.comp(8)]];
+  const sum = a => a.reduce((s, t) => s + (t[2] || 0), 0);
+  const F = sum(flat), Pp = sum(pct), total = Math.floor(sum(add) + (1 + Pp / 100) * F);
+  return { total, show: num(total), groups: [
+    { en: "Flat " + k, ru: "Плоский " + k, sum: "+" + num(F), terms: flat },
+    { en: "Percent (multiplies the flat part)", ru: "Проценты (умножают плоскую часть)", sum: "×" + num(1 + Pp / 100), terms: pct },
+    { en: "Added after", ru: "Добавляется после", sum: "+" + num(sum(add)), terms: add },
+  ], formula: "floor(" + "added + (1 + %/100) × flat)" };
+}
+function dropFormula(){
+  const M = model(), T = (w, t) => M.tal(w, t);
+  const luk = statFormula("LUK").total;
+  const lukDR = luk < 1e3 ? (Math.pow(luk + 1, .37) - 1) / 40 : (luk - 1e3) / (luk + 2500) * .5 + .297;
+  const cl = id => M.cardLv(id);
+  const t2 = [
+    ["Cards: Minichief, cave, anniversary, luck event", "Карты: миниглава, пещера, годовщина, удача", Math.min(1.5 * cl("mini5a"), 10) + Math.min(4 * cl("caveC") + 6 * cl("caveD"), 100) + Math.min(2 * cl("anni4Event1"), 20) + Math.min(3 * cl("luckEvent1"), 25)],
+    ["Achievements 377, 381", "Достижения 377, 381", 6 * M.ach(377) + 4 * M.ach(381)],
+    ["Grimoire: Skull of Major Droprate", "Гримуар: Skull of Major Droprate", M.grim(44)],
+    ["Upgrade vault: Drops for Days", "Хранилище: Drops for Days", M.vault(18)],
+    ["Companions 22, 158, 111", "Компаньоны 22, 158, 111", M.comp(22) + M.comp(158) + M.comp(111)],
+    ["Orion owl", "Сова Орион", M.owl(4)], ["Caverns monument", "Монумент пещер", M.monument(2, 6)], ["Efaunt set", "Сет Efaunt", M.set("EFAUNT_SET")],
+  ];
+  const t1 = [
+    ["Talent 279", "Талант 279", T(1, 279)], ["Talent 24", "Талант 24", T(1, 24)],
+    ["Talent 655 × account option 189", "Талант 655 × опция 189", T(1, 655) * M.ola(189)],
+    ["Gear and obols: % drop rate", "Снаряжение и оболы: % добычи", M.etc("2") + M.etc("102")],
+    ["Bubble DropRate", "Пузырь DropRate", M.bubble("DropRate")],
+    ["Cards", "Карты", M.card(10)], ["Card sets", "Наборы карт", M.cardSet(5) + M.cardSet(6)],
+    ["Star signs", "Знаки зодиака", M.sign("Drop")], ["Guild", "Гильдия", M.guild(10)],
+    ["Shrine (on its map)", "Святилище (на своей карте)", M.shrine(4)], ["Prayer Midas Minded", "Молитва Midas Minded", M.prayer(7, 0)],
+    ["Sigil Trove", "Сигил Trove", M.sigil(11)], ["Arcade", "Аркада", M.arcade(27)],
+    ["Companions 3, 50, 132", "Компаньоны 3, 50, 132", M.comp(3) + M.comp(50) + M.comp(132)],
+    ["Stamps", "Штампы", M.stamp("DropRate")], ["Equinox dream 10", "Сон равноденствия 10", 5 * M.dream(10)],
+    ["Cards and others (see below)", "Карты и прочее (ниже)", t2.reduce((s, t) => s + t[2], 0)],
+    ["Post office", "Почта", M.box("DropRate")], ["Shiny pets", "Сияющие питомцы", null], ["Summoning wins", "Победы в призыве", null],
+    ["Golden food", "Золотая еда", M.gfood("DropRatez")], ["Tome", "Том", null], ["Research grid", "Сетка исследований", null], ["Lank rank, voting, caverns, farming, emperor, sets, friends, legend, spelunking shop, Royal Guardian", "Lank, голосование, пещеры, фермерство, император, сеты, друзья, легенда, магазин спелеологии, Royal Guardian", null],
+  ];
+  const s1 = t1.reduce((s, t) => s + (t[2] || 0), 0);
+  let dr = 1.4 * lukDR + s1 / 100 + 1;
+  if (dr < 5) dr = Math.min(5, dr + M.chipVal("dr") / 100);
+  if (M.ola(232) >= 1) dr += .3;
+  const mults = [
+    ["Card: drop rate multi", "Карта: множитель добычи", 1 + M.card(101) / 100],
+    ["Family bonus 32", "Семейный бонус 32", 1 + M.fam(32) / 100],
+    ["Companion 168", "Компаньон 168", 1 + .3 * M.comp(168)],
+    ["Companion 132 (without its level part)", "Компаньон 132 (без части за уровень)", 1 + Math.min(.5, M.comp(132))],
+    ["Gear: drop rate multi (99, 91)", "Снаряжение: множитель добычи (99, 91)", (1 + M.etc("99") / 100) * (1 + M.etc("91") / 100)],
+    ["Weekly boss cloud 69", "Облако еженедельного босса 69", 1 + 5 * M.cloud(69) / 100],
+    ["Pristine charm 3", "Безупречный амулет 3", 1 + M.pristine(3) / 100],
+    ["Vial 7drMulto", "Флакон 7drMulto", 1 + M.vial("7drMulto") / 100],
+    ["Companions 26, 160, 50", "Компаньоны 26, 160, 50", Math.max(1, Math.min(1.3, 1 + M.comp(26)) * (1 + .5 * M.comp(160))) * Math.max(1, Math.min(1.01, 1 + M.comp(50) / 2500))],
+    ["Arcane map, Royal Guardian statue, menagerie, sushi, jelly, minehead, tome, bundles, workbench", "Тессеракт, статуя RG, менажерея, суши, желе, minehead, том, наборы, верстак", null],
+  ];
+  const mul = mults.reduce((s, t) => s * (t[2] == null ? 1 : t[2]), 1);
+  const total = dr * mul;
+  return { total, show: "×" + num(total), groups: [
+    { en: "From LUK (" + num(luk) + ")", ru: "От удачи (" + num(luk) + ")", sum: "+" + num(1.4 * lukDR * 100) + "%", terms: [["1.4 × LUK curve", "1.4 × кривая удачи", 1.4 * lukDR * 100]] },
+    { en: "Added (%)", ru: "Сумма (%)", sum: "+" + num(s1) + "%", terms: t1 },
+    { en: "In the line 'cards and others'", ru: "В строке «карты и прочее»", sum: "+" + num(t2.reduce((s, t) => s + t[2], 0)) + "%", terms: t2 },
+    { en: "Multipliers", ru: "Множители", sum: "×" + num(mul), terms: mults },
+  ] };
+}
+function expFormula(){   // ExpMulti(0): class EXP multiplier from monsters
+  const M = model(), T = (w, t) => M.tal(w, t), A = M.A;
+  const luk = statFormula("LUK").total;
+  const lukX = luk < 1e3 ? (Math.pow(luk + 1, .37) - 1) / 30 : (luk - 1e3) / (luk + 2500) * .8 + .3963;
+  const task = at(list(list(A("TaskZZ2"))[0]), 2), lv = M.lv, wb = asArr(A("WeeklyBoss")) || {};
+  let low = 0, l3 = 0;
+  if (task > 0 && M.lowest) { low = 3 * task + M.vault(12); if (M.superBit(19)) l3 = 50; }
+  const l2 = [
+    ["Lowest-level character: task bonus", "Самый низкий персонаж: бонус задания", low],
+    ["Below Lv 50: card set", "Ниже 50 ур.: набор карт", lv < 50 ? M.cardSet(0) : 0],
+    ["Below Lv 120: meals", "Ниже 120 ур.: блюда", lv < 120 ? M.meal("Clexp") : 0],
+    ["Weekly boss (max 150)", "Еженедельный босс (не больше 150)", wb.c != null ? Math.min(150, Number(wb.c) || 0) : 0],
+    ["Low level (below 10 / 30 / 50)", "Низкий уровень (до 10 / 30 / 50)", lv < 10 ? 150 : lv < 30 ? 100 : lv < 50 ? 50 : 0],
+    ["Card set: Dmg, Drop and EXP", "Набор карт: урон, добыча и опыт", M.cardSet(5)],
+    ["Divinity minor bonus", "Малый бонус божества", null],
+  ];
+  const l4 = [["Grimoire 24", "Гримуар 24", M.grim(24)], ["Vault 3", "Хранилище 3", M.vault(3)], ["Vault 35 × log(option 345)", "Хранилище 35 × log(опция 345)", M.vault(35) * getLOG(M.ola(345))],
+    ["Compass 51, caverns, Summoning win 23", "Компас 51, пещеры, победа в призыве 23", null]];
+  const sum = a => a.reduce((s, t) => s + (t[2] || 0), 0);
+  const l6 = [
+    ["Card Spring event × 2", "Карта весеннего ивента × 2", 2 * M.cardLv("springEvent1")],
+    ["Companions 3, 50, 47, 111, 128", "Компаньоны 3, 50, 47, 111, 128", M.comp(3) + M.comp(50) + M.comp(47) + M.comp(111) + M.comp(128)],
+    ["Grimoire, vault (see above)", "Гримуар, хранилище (выше)", sum(l4)],
+    ["Account option 421", "Опция аккаунта 421", M.ola(421)],
+    ["Stamps: class EXP", "Штампы: опыт класса", M.stamp("classxp")],
+    ["Orion owl", "Сова Орион", M.owl(0)], ["Caverns monument", "Монумент пещер", M.monument(1, 6)], ["Iron set", "Железный сет", M.set("IRON_SET")],
+    ["Golden food", "Золотая еда", M.gfood("ClassEXPz")], ["Voting, monument, sets, exotic, friends, shimmer, minehead", "Голосование, монумент, сеты, экзотика, друзья, мерцание, minehead", null],
+  ];
+  const adds = [
+    ["Gear and obols: % XP from monsters", "Снаряжение и оболы: % опыта с монстров", M.etc("4")],
+    ["Star signs", "Знаки зодиака", M.sign("MainXP")],
+    ["Vials MonsterEXP", "Флаконы MonsterEXP", M.vial("MonsterEXP")],
+    ["Bubble expACTIVE (equipped)", "Пузырь expACTIVE (если надет)", M.bubble("expACTIVE")],
+    ["Cards", "Карты", M.card(44)],
+    ["Level and task bonuses (see below)", "За уровень и задания (ниже)", sum(l2)],
+    ["Statue EXP", "Статуя опыта", M.statue(10)],
+    ["Talent 632", "Талант 632", T(1, 632)],
+    ["Shrine (on its map)", "Святилище (на своей карте)", M.shrine(5)],
+    ["Salt lick 3", "Солонец 3", M.salt(3)],
+    ["Prayers (minus curse of 9)", "Молитвы (минус проклятие 9)", M.prayer(0, 0) + M.prayer(2, 0) - M.prayer(9, 1)],
+    ["Achievements 57, 357, 61, 124, 188, 286", "Достижения 57, 357, 61, 124, 188, 286", M.ach(57) + 20 * M.ach(357) + 3 * M.ach(61) + 2 * M.ach(124) + 5 * M.ach(188) + 25 * M.ach(286)],
+    ["Arcade 12", "Аркада 12", M.arcade(12)],
+    ["Sigil 8", "Сигил 8", M.sigil(8)],
+    ["Talent of the best character (55)", "Талант лучшего персонажа (55)", M.getbonus2(55)],
+    ["Other account bonuses (see below)", "Прочие бонусы аккаунта (ниже)", sum(l6)],
+    ["Post office", "Почта", M.box("monsterExp")], ["Boost food, flurbo shop, shiny pets, MSA", "Еда-бустер, магазин флурбо, сияющие питомцы, MSA", null],
+  ];
+  const lukPart = lukX * (1 + T(1, 35) / 100) / 1.8 * 100;
+  const base = lukPart / 100 + sum(adds) / 100 + 1;
+  const cm = (1 + 9 * M.comp(37)) * (1 + M.comp(33)) * (1 + 4 * M.comp(160)) * (1 + M.comp(32)) * (1 + .4 * M.comp(168)) * (1 + M.comp(34)) * (1 + M.comp(145)) * (1 + Math.min(.5, M.comp(128))) * (1 + .1 * M.superBit(63)) * Math.max(1, Math.min(1.01, 1 + M.comp(50) / 2500));
+  const spel = Math.max(1, Math.pow(1.03, list(list(A("Spelunk"))[6]).length) * M.superBit(24));
+  const mults = [
+    ["Task super bit 19 (+50%)", "Супербит 19 для задания (+50%)", 1 + l3 / 100],
+    ["Companions 37, 33, 160, 32, 168, 34, 145, 128, 50 and super bit 63", "Компаньоны 37, 33, 160, 32, 168, 34, 145, 128, 50 и супербит 63", Math.max(1, cm)],
+    ["Gear: class EXP multi (84) and (78)", "Снаряжение: множитель опыта класса (84) и (78)", (1 + M.etc("84") / 100) * (1 + M.etc("78") / 100)],
+    ["Card: class EXP multi", "Карта: множитель опыта класса", 1 + M.card(100) / 100],
+    ["Arcade 60", "Аркада 60", 1 + M.arcade(60) / 100],
+    ["Vial 7classexp", "Флакон 7classexp", 1 + M.vial("7classexp") / 100],
+    ["Card set: class EXP multi", "Набор карт: множитель опыта класса", 1 + M.cardSet(12) / 100],
+    ["Weekly boss cloud 70", "Облако еженедельного босса 70", 1 + 5 * M.cloud(70) / 100],
+    ["Spelunking lore (super bit 24)", "Книга спелеологии (супербит 24)", spel],
+    ["Crucible, menagerie, jelly, research grid, stickers, zenith, titan kills, arcane map, big fish, coral, bubba, sushi, fountain, RG statue, workbench", "Тигель, менажерея, желе, сетка исследований, наклейки, зенит, убийства титанов, тессеракт, большая рыба, кораллы, бубба, суши, фонтан, статуя RG, верстак", null],
+  ];
+  const mul = mults.reduce((s, t) => s * (t[2] == null ? 1 : t[2]), 1);
+  const total = base * mul;
+  return { total, show: "×" + num(total), groups: [
+    { en: "From LUK (" + num(luk) + ")", ru: "От удачи (" + num(luk) + ")", sum: "+" + num(lukPart) + "%", terms: [["LUK curve × (1 + talent 35) / 1.8", "Кривая удачи × (1 + талант 35) / 1.8", lukPart]] },
+    { en: "Added (%)", ru: "Сумма (%)", sum: "+" + num(sum(adds)) + "%", terms: adds },
+    { en: "In 'level and task bonuses'", ru: "В строке «за уровень и задания»", sum: "+" + num(sum(l2)) + "%", terms: l2 },
+    { en: "In 'other account bonuses'", ru: "В строке «прочие бонусы аккаунта»", sum: "+" + num(sum(l6)) + "%", terms: l6 },
+    { en: "Multipliers", ru: "Множители", sum: "×" + num(mul), terms: mults },
+  ] };
+}
+function defFormula(){   // TotalStats("Defence")
+  const M = model(), T = (w, t) => M.tal(w, t);
+  const gear = M.gearStat("Defence") + M.obolStat("Defence");   // obols x ObolMISCmulti (menagerie, not counted)
+  const pctIn = M.bubble("DefPct") + M.vault(46) + M.card(15) + M.comp(21) + 3 * M.cardLv("w6a2");
+  const flat = [
+    ["Cards", "Карты", M.card(26)],
+    ["Bubble DefPct (up to class level)", "Пузырь DefPct (не больше уровня класса)", Math.min(M.lv, M.bubble("DefPct"))],
+    ["Stamps: base defence", "Штампы: базовая защита", M.stamp("BaseDef")],
+    ["Gear unique stat", "Уникальный стат снаряжения", M.etc("50")],
+    ["Arcade 1", "Аркада 1", M.arcade(1)],
+    ["Statue 7", "Статуя 7", M.statue(7)],
+    [`Gear and obols × (1 + ${num(pctIn)}%: bubble, vault, cards, companion)`, `Снаряжение и оболы × (1 + ${num(pctIn)}%: пузырь, хранилище, карты, компаньон)`, gear * (1 + pctIn / 100)],
+    ["Meals", "Блюда", M.meal("Def")],
+    ["Talent 122 (2nd)", "Талант 122 (2-й)", T(2, 122)],
+    ["Post office", "Почта", M.box("def")],
+  ];
+  const sum = a => a.reduce((s, t) => s + (t[2] || 0), 0);
+  const pct = [["Talent 9", "Талант 9", T(1, 9)], ["Gear %", "Снаряжение %", M.etc("7")], ["Star signs", "Знаки зодиака", M.sign("DefPct")],
+    ["Golden food", "Золотая еда", M.gfood("Defence")], ["Card set", "Набор карт", M.cardSet(4)], ["Chip", "Чип", M.chipVal("def")], ["Amarok set", "Сет Amarok", M.set("AMAROK_SET")], ["Buffs, flurbo shop", "Баффы, флурбо", null]];
+  const mults = [
+    ["Shrine + bribe", "Святилище + взятка", 1 + (M.shrine(1) + M.bribe(22)) / 100],
+    ["Prayer curses 15, 16", "Проклятия молитв 15, 16", Math.max(.05, 1 - (M.prayer(15, 1) + M.prayer(16, 1)) / 100)],
+    ["Percent bonuses (below)", "Процентные бонусы (ниже)", 1 + sum(pct) / 100],
+    ["Divinity, voting", "Божество, голосование", null],
+  ];
+  const after = [["Vault 5", "Хранилище 5", M.vault(5)], ["Roo bonus", "Бонус Ру", null]];
+  const F = Math.floor(sum(flat)), mul = mults.reduce((s, t) => s * (t[2] == null ? 1 : t[2]), 1);
+  const total = F * mul + sum(after);
+  return { total, show: num(total), groups: [
+    { en: "Flat (floored)", ru: "Плоская часть (округл. вниз)", sum: num(F), terms: flat },
+    { en: "Multipliers", ru: "Множители", sum: "×" + num(mul), terms: mults },
+    { en: "In 'percent bonuses'", ru: "В строке «процентные бонусы»", sum: "+" + num(sum(pct)) + "%", terms: pct },
+    { en: "Added after", ru: "Добавляется после", sum: "+" + num(sum(after)), terms: after },
+  ] };
+}
+function accFormula(){   // TotalStats("Accuracy")
+  const M = model();
+  const terms = [["Base", "База", 2], ["Vials baseACC", "Флаконы baseACC", M.vial("baseACC")], ["Cards", "Карты", M.card(23)], ["Gear unique stat", "Уникальный стат снаряжения", M.etc("28")],
+    ["Stamps", "Штампы", M.stamp("BaseAcc")], ["Vault 4", "Хранилище 4", M.vault(4)], ["Gear and obols", "Снаряжение и оболы", M.gearStat("Accuracy") + M.obolStat("Accuracy")],
+    ["Post office", "Почта", M.box("acc")], ["Golden food", "Золотая еда", M.gfood("BaseAcc")]];
+  const base = terms.reduce((s, t) => s + (t[2] || 0), 0);
+  // PlayerAccTot: the class's second stat (beginner LUK, warrior WIS, archer STR, mage AGI) drives the shown accuracy
+  const cls = Number(M.A("CharacterClass_" + charN)) || 0, first = cls < 6 ? 1 : 6 + 12 * Math.floor((cls - 6) / 12);
+  const k2 = ({ 1: "LUK", 6: "WIS", 18: "STR", 30: "AGI" })[first] || "STR", T = (w, t) => M.tal(w, t);
+  const mulA = [["Bubble AccPct", "Пузырь AccPct", 1 + (M.bubble("AccPct") || 0) / 100],
+    ["Cards, star signs, statue 14, arcade 2, bribe 21, companion 23", "Карты, знаки, статуя 14, аркада 2, взятка 21, компаньон 23", 1 + (M.card(17) + M.sign("AccPct") + M.statue(14) + M.arcade(2) + M.bribe(21) + M.comp(23)) / 100],
+    ["Talent 641 (2nd) at 200% speed", "Талант 641 (2-й) при скорости 200%", moveFormula().total > 1.99 ? 1 + T(2, 641) / 100 : 1]];
+  const acc = statFormula(k2).total * prodT(mulA);
+  const mulB = [["(1 + (that + 2 × card set) / 200)", "(1 + (это + 2 × набор карт) / 200)", 1 + (acc + 2 * M.cardSet(4)) / 200],
+    ["Prayers 6, curses 15, 16", "Молитвы 6, проклятия 15, 16", Math.max(.1, 1 + (M.prayer(6, 0) - M.prayer(15, 1) - M.prayer(16, 1)) / 100)],
+    ["Chip, meals", "Чип, блюда", 1 + (M.chipVal("acc") + M.meal("TotAcc") + M.set("AMAROK_SET")) / 100],
+    ["Roo, voting, divinity, buffs, flurbo shop", "Ру, голосование, божество, баффы, флурбо", null]];
+  const total = (Math.pow(acc / 4, 1.4) + acc + base) * prodT(mulB);
+  return { total, show: num(total), groups: [
+    { en: `${k2} part`, ru: `Часть от ${k2}`, sum: num(acc), terms: [[k2, k2, statFormula(k2).total], ...mulA] },
+    { en: "Base accuracy", ru: "Базовая точность", sum: "+" + num(base), terms },
+    { en: "Total = ((part/4)^1.4 + part + base) × multipliers", ru: "Итог = ((часть/4)^1.4 + часть + база) × множители", sum: "×" + num(prodT(mulB)), terms: mulB }] };
+}
+function wpFormula(){   // TotalStats("Weapon_Power")
+  const M = model(), T = (w, t) => M.tal(w, t), S = M.skill;
+  const pctIn = M.chipVal("weppow") + (M.bubble("W1") || 0) + (M.bubble("A1") || 0) + (M.bubble("M1") || 0);
+  const gear = M.gearStat("Weapon_Power") + M.obolStat("Weapon_Power");
+  const terms = [
+    ["Base", "База", 5],
+    ["Cards (+ card w5b2 level)", "Карты (+ уровень карты w5b2)", M.card(18) + M.cardLv("w5b2")],
+    ["Guild 3", "Гильдия 3", M.guild(3)], ["Sigil 17", "Сигил 17", M.sigil(17)],
+    [`Gear and obols × (1 + ${num(pctIn)}%: chip, bubbles W1/A1/M1)`, `Снаряжение и оболы × (1 + ${num(pctIn)}%: чип, пузыри W1/A1/M1)`, gear * (1 + pctIn / 100)],
+    ["Vials WeaponPOW", "Флаконы WeaponPOW", M.vial("WeaponPOW")], ["Family bonus 16", "Семейный бонус 16", M.fam(16)],
+    ["Star signs", "Знаки зодиака", M.sign("WepPow")], ["Arcade 17", "Аркада 17", M.arcade(17)],
+    ["Talents per 10 skill levels (140, 170, 320, 500, 530)", "Таланты за каждые 10 ур. навыков (140, 170, 320, 500, 530)",
+      T(1, 140) * Math.floor(S(10) / 10) + T(1, 170) * Math.floor(S(15) / 10) + T(1, 320) * Math.floor(S(13) / 10) + T(1, 500) * Math.floor(S(14) / 10) + T(1, 530) * Math.floor(S(12) / 10)],
+    ["Talent 365 × log(pets stored)", "Талант 365 × log(питомцев в хранилище)", T(1, 365) * getLOG(at(list(list(M.A("PetsStored"))[0]), 2))],
+    ["Post office", "Почта", M.box("12a")], ["Talent 616 (max 1 per 10 levels of the best beginner)", "Талант 616 (не больше 1 за 10 ур. лучшего новичка)", M.talentCalc(616)], ["Flurbo shop, boost food", "Флурбо, еда-бустер", null],
+  ];
+  const total = terms.reduce((s, t) => s + (t[2] || 0), 0);
+  return { total, show: num(total), groups: [{ en: "Sum", ru: "Сумма", sum: num(total), terms }] };
+}
+const sumT = a => a.reduce((s, t) => s + (t[2] || 0), 0);
+const prodT = a => a.reduce((s, t) => s * (t[2] == null ? 1 : t[2]), 1);
+function hpFormula(){   // PlayerHPmax
+  const M = model(), T = (w, t) => M.tal(w, t), str = statFormula("STR").total;
+  const base = [["Base", "База", 15], ["Cards", "Карты", M.card(1)], ["Bubble BaseHP", "Пузырь BaseHP", M.bubble("BaseHP")], ["Stamps", "Штампы", M.stamp("BaseHP")],
+    ["Statue 4", "Статуя 4", M.statue(4)], ["Talents 0, 642", "Таланты 0, 642", T(1, 0) + T(1, 642)],
+    [`STR (${num(str)}) × talent 95, ^1.05`, `Сила (${num(str)}) × талант 95, ^1.05`, Math.pow(str * (1 + T(1, 95) / 100), 1.05)],
+    ["Post office", "Почта", M.box("baseHP")], ["Boost food", "Еда-бустер", null]];
+  const mults = [["Talents 92, 272 + gear %", "Таланты 92, 272 + снаряжение %", 1 + (T(1, 92) + T(1, 272) + M.etc("15")) / 100],
+    ["Shrine (on its map)", "Святилище (на своей карте)", 1 + M.shrine(1) / 100],
+    ["Family bonus 18 + cards", "Семейный бонус 18 + карты", 1 + (M.fam(18) + M.card(8)) / 100],
+    ["Star signs", "Знаки зодиака", 1 + M.sign("TotalHP") / 100], ["Post office", "Почта", 1 + M.box("pctHP") / 100],
+    ["Golden food", "Золотая еда", 1 + M.gfood("MaxHPpct") / 100], ["Buffs", "Баффы", null]];
+  const total = sumT(base) * prodT(mults);
+  return { total, show: num(total), groups: [{ en: "Base HP", ru: "Базовое HP", sum: num(sumT(base)), terms: base }, { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mults)), terms: mults }] };
+}
+function mpFormula(){   // PlayerMPmax
+  const M = model(), T = (w, t) => M.tal(w, t), wis = statFormula("WIS").total;
+  const base = [["Base", "База", 10], ["Cards", "Карты", M.card(3)], ["Bubble BaseMP", "Пузырь BaseMP", M.bubble("BaseMP")], ["Stamps", "Штампы", M.stamp("BaseMP")],
+    ["Talent 1", "Талант 1", T(1, 1)], ["WIS", "Мудрость (WIS)", wis], ["Post office", "Почта", M.box("baseMP")]];
+  const mults = [["Talents 452, 272", "Таланты 452, 272", 1 + (T(1, 452) + T(1, 272)) / 100], ["Cards + post office", "Карты + почта", 1 + (M.card(29) + M.box("pctMP")) / 100]];
+  const total = sumT(base) * prodT(mults);
+  return { total, show: num(total), groups: [{ en: "Base MP", ru: "Базовое MP", sum: num(sumT(base)), terms: base }, { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mults)), terms: mults }] };
+}
+const statCurve = (v, hi) => v < 1e3 ? (Math.pow(v + 1, .37) - 1) / 40 : (v - 1e3) / (v + 2500) * .5 + hi;
+function critcFormula(){   // CritChance
+  const M = model(), T = (w, t) => M.tal(w, t), agi = statFormula("AGI").total;
+  const terms = [["Base", "База", 5], [`From AGI (${num(agi)})`, `От ловкости (${num(agi)})`, statCurve(agi, .255) / 2.3 * 100],
+    ["Card set", "Набор карт", M.cardSet(9)], ["Cards (+ card w4c3)", "Карты (+ карта w4c3)", M.card(13) + Math.min(1.5 * M.cardLv("w4c3"), 50)],
+    ["Talents 640, 267, 447", "Таланты 640, 267, 447", T(1, 640) + T(1, 267) + T(1, 447)], ["Gear unique stat", "Уникальный стат снаряжения", M.etc("23")],
+    ["Prayer 11", "Молитва 11", M.prayer(11, 0)], ["Meals", "Блюда", M.meal("Crit")], ["Statue 13", "Статуя 13", M.statue(13)],
+    ["Star signs", "Знаки зодиака", M.sign("CritChance")], ["Achievement 184", "Достижение 184", 5 * M.ach(184)],
+    ["Bubble CritChance", "Пузырь CritChance", M.bubble("CritChance")], ["Post office", "Почта", M.box("critchance")], ["Talent 645", "Талант 645", null]];
+  const total = sumT(terms);
+  return { total, show: num(total) + "%", groups: [{ en: "Sum (%)", ru: "Сумма (%)", sum: num(total) + "%", terms }] };
+}
+function critdFormula(){   // CritDamage
+  const M = model(), T = (w, t) => M.tal(w, t), str = statFormula("STR").total;
+  const terms = [["Base", "База", 120], [`From STR (${num(str)})`, `От силы (${num(str)})`, 100 * statCurve(str, .255) / 1.8],
+    ["Talents 87, 76, 447 (2nd)", "Таланты 87, 76, 447 (2-й)", T(1, 87) + T(1, 76) + T(2, 447)], ["Statue 5", "Статуя 5", M.statue(5)],
+    ["Stamps", "Штампы", M.stamp("CritDmg")], ["Bubble critDMG", "Пузырь critDMG", M.bubble("critDMG")], ["Cards", "Карты", M.card(19)],
+    ["Prayer 11 curse", "Проклятие молитвы 11", -M.prayer(11, 1)], ["Gear unique stat", "Уникальный стат снаряжения", M.etc("22")], ["Buffs", "Баффы", null]];
+  const total = sumT(terms);
+  return { total, show: "×" + num(total / 100), groups: [{ en: "Sum (%)", ru: "Сумма (%)", sum: num(total) + "%", terms }] };
+}
+function moveFormula(){   // PlayerSpeedBonus
+  const M = model(), T = (w, t) => M.tal(w, t), agi = statFormula("AGI").total;
+  const agiC = agi < 1e3 ? (Math.pow(agi + 1, .4) - 1) / 40 : (agi - 1e3) / (agi + 2500) * .5 + .371;
+  const pct = [["Talents 266, 77", "Таланты 266, 77", T(1, 266) + T(1, 77)], ["Stamps", "Штампы", M.stamp("PctMoveSpd")], ["Account option 438", "Опция аккаунта 438", M.ola(438)],
+    ["Statue 1", "Статуя 1", M.statue(1)], ["Star signs", "Знаки зодиака", M.sign("MoveSpd")], ["Gear unique stat", "Уникальный стат снаряжения", M.etc("1")],
+    ["Cards", "Карты", M.card(6)], ["Speed food, buffs", "Еда скорости, баффы", null]];
+  let v = sumT(pct) / 100 + agiC / 2.2 + 1;
+  const cap = [["Talent 641", "Талант 641", T(1, 641)], ["Salt lick 7, chip, sigil 13 (only up to 175%)", "Солонец 7, чип, сигил 13 (только до 175%)", M.salt(7) + M.chipVal("move") + M.sigil(13)]];
+  if (v <= 2) v = v > 1.75 ? Math.min(2, Math.floor(100 * (v + cap[0][2] / 100)) / 100) : Math.min(1.75, Math.floor(100 * (v + (cap[0][2] + cap[1][2]) / 100)) / 100);
+  const total = Math.floor(100 * v) / 100;
+  return { total, show: num(total * 100) + "%", groups: [
+    { en: `From AGI (${num(agi)})`, ru: `От ловкости (${num(agi)})`, sum: "+" + num(agiC / 2.2 * 100) + "%", terms: [["AGI curve / 2.2", "Кривая ловкости / 2.2", agiC / 2.2 * 100]] },
+    { en: "Bonuses (%)", ru: "Бонусы (%)", sum: "+" + num(sumT(pct)) + "%", terms: pct },
+    { en: "Up to the 175% / 200% caps", ru: "До потолков 175% / 200%", sum: "", terms: cap }] };
+}
+function skillEffFormula(){   // SkillStats("AllEfficiencies") (multiplies every skill's efficiency) and "AllBaseSkillEff"
+  const M = model(), T = (w, t) => M.tal(w, t);
+  const base = [["Stamps", "Штампы", M.stamp("BaseAllEff")], ["Chip", "Чип", M.chipVal("eff")], ["Talent 636", "Талант 636", T(1, 636)],
+    ["Shiny pets, divinity blessing, post office, lab jewel 112", "Сияющие питомцы, благословение, почта, самоцвет 112", null]];
+  const mults = [
+    ["Family 42, gear, vials, talent 617", "Семья 42, снаряжение, флаконы, талант 617", 1 + (M.fam(42) + M.etc("48") + M.vial("6SkillEff") + T(1, 617)) / 100],
+    ["Meals, talent 646, chip, card Crystal4, account option 422", "Блюда, талант 646, чип, карта Crystal4, опция 422", 1 + (M.meal("Seff") + T(1, 646) + M.chipVal("toteff") + 3 * M.cardLv("Crystal4") + M.ola(422)) / 100],
+    ["Cards + companion 5", "Карты + компаньон 5", 1 + (M.card(84) + M.comp(5)) / 100],
+    ["Guild, card set, prayer", "Гильдия, набор карт, молитва", 1 + (M.guild(6) + M.cardSet(2) + M.prayer(1, 0)) / 100],
+    ["Prayer 17 curse", "Проклятие молитвы 17", Math.max(1 - M.prayer(17, 1) / 100, .01)],
+    ["Artifact 15, tome, palette, friends, rift, caverns, shimmer, Summoning wins, buffs", "Артефакт 15, том, палитра, друзья, рифт, пещеры, мерцание, победы в призыве, баффы", null]];
+  const total = prodT(mults);
+  return { total, show: "×" + num(total), groups: [{ en: "Efficiency multiplier (all skills)", ru: "Множитель эффективности (все навыки)", sum: "×" + num(total), terms: mults },
+    { en: "Base efficiency added to every skill", ru: "Базовая эффективность ко всем навыкам", sum: "+" + num(sumT(base)), terms: base }] };
+}
+function skillExpFormula(){   // SkillStats("AllSkillxpz") (+% to every skill's EXP) and "AllSkillxpMULTI"
+  const M = model();
+  const terms = [["Star signs", "Знаки зодиака", M.sign("SkillEXP")], ["Cards (+ cards springEvent2, w5a4)", "Карты (+ карты springEvent2, w5a4)", M.card(50) + 2 * M.cardLv("springEvent2") + 5 * M.cardLv("w5a4")],
+    ["Arcade 18", "Аркада 18", M.arcade(18)], ["Card set", "Набор карт", M.cardSet(3)], ["Shrine (on its map)", "Святилище (на своей карте)", M.shrine(5)],
+    ["Statue 17", "Статуя 17", M.statue(17)], ["Prayers (minus curses 1, 9)", "Молитвы (минус проклятия 1, 9)", M.prayer(2, 0) + M.prayer(17, 0) - M.prayer(1, 1) - M.prayer(9, 1)],
+    ["Gear unique stat", "Уникальный стат снаряжения", M.etc("27")], ["Salt lick 3", "Солонец 3", M.salt(3)],
+    ["Achievements 283, 284, 294, 359", "Достижения 283, 284, 294, 359", 10 * M.ach(283) + 25 * M.ach(284) + 10 * M.ach(294) + 15 * M.ach(359)],
+    ["Companion 9", "Компаньон 9", M.comp(9)], ["Guild 14", "Гильдия 14", M.guild(14)], ["Orion owl", "Сова Орион", M.owl(3)], ["Chizoar set", "Сет Chizoar", M.set("CHIZOAR_SET")],
+    ["Golden food", "Золотая еда", M.gfood("SkillExp")], ["Bubonic, talent 35 enhancement, post office, divinity, rift, shiny, MSA, Summoning wins, owl, caverns, sets, friends", "Бубонный, усиление таланта 35, почта, божество, рифт, сияющие, MSA, победы, сова, пещеры, сеты, друзья", null]];
+  const mult = [["Companion 32", "Компаньон 32", 1 + M.comp(32)], ["Meritocracy, legend talent 20", "Меритократия, легендарный талант 20", null]];
+  const total = sumT(terms);
+  return { total, show: "+" + num(total) + "%", groups: [{ en: "Added to every skill's EXP (%)", ru: "Прибавка к опыту каждого навыка (%)", sum: "+" + num(total) + "%", terms },
+    { en: "Multiplier of the skill part", ru: "Множитель навыковой части", sum: "×" + num(prodT(mult)), terms: mult }] };
+}
+function coinsFormula(){   // ArbitraryCode("MonsterCash"): multiplier of coins dropped by monsters
+  const M = model(), T = (w, t) => M.tal(w, t), A = M.A;
+  const ev = n => String(list(A("OptLacc"))[311] || "").includes(letter(n)) ? 1 : 0;   // EventShopOwned
+  const st = k => statFormula(k).total;
+  const add = [["Talents 657, 22", "Таланты 657, 22", T(1, 657) + T(1, 22)], ["Vials MonsterCash", "Флаконы MonsterCash", M.vial("MonsterCash")],
+    ["Gear unique stat", "Уникальный стат снаряжения", M.etc("3")], ["Cards (+ card w5b1)", "Карты (+ карта w5b1)", M.card(11) + 7 * M.cardLv("w5b1")],
+    ["Arcade 10, 11", "Аркада 10, 11", M.arcade(10) + M.arcade(11)],
+    ["Guild 8 × (1 + world of the map)", "Гильдия 8 × (1 + мир карты)", M.guild(8) * (1 + Math.floor(Number(A("CurrentMap_" + charN)) / 50))],
+    ["Vault 17 × log(option 340), vault 2", "Хранилище 17 × log(опция 340), хранилище 2", M.vault(17) * getLOG(M.ola(340)) + M.vault(2)],
+    ["Achievements 235, 350, 376", "Достижения 235, 350, 376", 5 * M.ach(235) + 10 * M.ach(350) + 20 * M.ach(376)],
+    ["Account option 420", "Опция аккаунта 420", M.ola(420)], ["Vault 70 × cards collected", "Хранилище 70 × собрано карт", M.vault(70) * list(A("Cards1")).length],
+    ["Golden food", "Золотая еда", M.gfood("MonsterCash")], ["Flurbo shop, post office, talents 643/644, vault kill bonuses", "Флурбо, почта, таланты 643/644, бонусы хранилища за убийства", null]];
+  const bubStat = (M.bubble("CashSTR") || 0) * Math.floor(st("STR") / 250) + (M.bubble("CashAGI") || 0) * Math.floor(st("AGI") / 250) + (M.bubble("CashWIS") || 0) * Math.floor(st("WIS") / 250);
+  const mults = [["Bubbles per 250 STR/AGI/WIS", "Пузыри за каждые 250 STR/AGI/WIS", 1 + bubStat / 100],
+    ["Companions 24, 45, 159", "Компаньоны 24, 45, 159", (1 + Math.min(4, M.comp(24))) * (1 + Math.min(4, M.comp(45))) * (1 + Math.min(4, M.comp(159)))],
+    ["Event shop 9, 20", "Магазин ивентов 9, 20", (1 + .5 * ev(9)) * (1 + .6 * ev(20))],
+    ["Gear: coin multi (77, 100)", "Снаряжение: множитель монет (77, 100)", (1 + M.etc("77") / 100) * (1 + M.etc("100") / 100)],
+    ["Best talent 433 × log(option 362)", "Лучший талант 433 × log(опция 362)", 1 + Math.max(1, M.getbonus2(433)) * getLOG(M.ola(362)) / 100],
+    ["Gold set", "Золотой сет", 1 + M.set("GOLD_SET") / 100],
+    ["Meals", "Блюда", 1 + M.meal("Cash") / 100], ["Statue 19", "Статуя 19", 1 + M.statue(19) / 100],
+    ["Pristine charm 16", "Безупречный амулет 16", 1 + M.pristine(16) / 100], ["Prayer 8", "Молитва 8", 1 + M.prayer(8, 0) / 100],
+    ["Added bonuses (below)", "Суммарные бонусы (ниже)", 1 + sumT(add) / 100],
+    ["Coin drop multi, sushi, research grid, gold set, gambit, artifact 1, pet arena, lab 9, divinity, crops", "Множитель монет, суши, сетка, золотой сет, гамбит, артефакт 1, арена питомцев, лаборатория 9, божество, урожай", null]];
+  const total = prodT(mults);
+  return { total, show: "×" + num(total), groups: [{ en: "Multipliers", ru: "Множители", sum: "×" + num(total), terms: mults },
+    { en: "In 'added bonuses'", ru: "В строке «суммарные бонусы»", sum: "+" + num(sumT(add)) + "%", terms: add }] };
+}
+function fightAfkFormula(){   // AFKgainrates("Fighting")
+  const M = model(), T = (w, t) => M.tal(w, t), A = M.A;
+  const ev = n => String(list(A("OptLacc"))[311] || "").includes(letter(n)) ? 1 : 0;
+  const all = [["Task (first characters)", "Задание (первые персонажи)", at(list(list(A("TaskZZ2"))[1]), 2) > charN ? 2 : 0], ["Arcade 6", "Аркада 6", M.arcade(6)],
+    ["Companions 6, 25", "Компаньоны 6, 25", M.comp(6) + M.comp(25)], ["Shrine (on its map)", "Святилище (на своей карте)", M.shrine(8)],
+    ["Card w6d3", "Карта w6d3", 1.5 * M.cardLv("w6d3")], ["Event shop 5", "Магазин ивентов 5", 20 * ev(5)], ["Vault 23", "Хранилище 23", M.vault(23)], ["Void set", "Сет Void", M.set("VOID_SET")],
+    ["Golden food", "Золотая еда", M.gfood("AllAFK")], ["Compass 57, sets, flurbo, divinity, talent 650, Summoning wins, Roo, voting", "Компас 57, сеты, флурбо, божество, талант 650, победы, Ру, голосование", null]];
+  const terms = [["Base", "База", 40], ["Family bonus 8", "Семейный бонус 8", M.fam(8)], ["Talents 88, 268, 448, 621, 79", "Таланты 88, 268, 448, 621, 79", T(1, 88) + T(1, 268) + T(1, 448) + T(1, 621) + T(1, 79)],
+    ["Bribe 3", "Взятка 3", M.bribe(3)], ["Card set", "Набор карт", M.cardSet(10)], ["All-activity AFK (below)", "AFK всех занятий (ниже)", sumT(all)],
+    ["Cards (+ card w6d1)", "Карты (+ карта w6d1)", M.card(43) + M.cardLv("w6d1")], ["Gear unique stats", "Уникальные статы снаряжения", M.etc("20") + M.etc("59")],
+    ["Star signs", "Знаки зодиака", M.sign("FightAFK")], ["Guild 4", "Гильдия 4", M.guild(4)], ["Prayers (minus curse 12)", "Молитвы (минус проклятие 12)", M.prayer(4, 0) - M.prayer(12, 1)],
+    ["Chip", "Чип", M.chipVal("fafk")], ["Post office", "Почта", M.box("fightAFK")]];
+  const mult = [["Gear: AFK multi (92)", "Снаряжение: множитель AFK (92)", 1 + M.etc("92") / 100], ["Arcane map", "Тессеракт", null]];
+  const total = Math.max(.01, sumT(terms) / 100 * prodT(mult));
+  return { total, show: num(total * 100) + "%", groups: [{ en: "Sum (%)", ru: "Сумма (%)", sum: num(sumT(terms)) + "%", terms },
+    { en: "In 'all-activity AFK'", ru: "В строке «AFK всех занятий»", sum: "+" + num(sumT(all)) + "%", terms: all },
+    { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mult)), terms: mult }] };
+}
+// SkillStats("<Skill>Efficiency" / "<Skill>EXPmulti") for the four tool skills
+function ownedItem(id){
+  let n = 0; const A = acct.A;
+  const add = (o, q) => list(o).forEach((x, i) => { if (x === id) n += Number(list(q)[i]) || 0; });
+  add(A("ChestOrder"), A("ChestQuantity"));
+  acct.chars.forEach(c => add(A("InventoryOrder_" + c.n), A("ItemQTY_" + c.n)));
+  return n;
+}
+const atomBonus = i => { const r = D.src.find(x => x[5] && x[5][0] === "lv" && x[5][1] === "Atoms" && x[5][2] === i); return at(acct.A("Atoms"), i) * (r ? r[5][3] : 0); };
+function toolSkill(sk){
+  const M = model(), T = (w, t) => M.tal(w, t);
+  const cfg = { Mining: { slot: 0, lv: 1, add: 4, bub: "ToolW" }, Choppin: { slot: 1, lv: 3, add: 4, bub: "ToolM" }, Fishing: { slot: 2, lv: 4, add: 3, bub: "ToolW" }, Catching: { slot: 3, lv: 6, add: 3, bub: "ToolA" } }[sk];
+  const ch = M.ch, id = ch.worn[1][0][cfg.slot], up = asArr(ch.worn[1][1][cfg.slot] != null ? ch.worn[1][1][cfg.slot] : ch.worn[1][1][String(cfg.slot)]) || {};
+  let tool = id && id !== "Blank" ? (Number((GM.gear[id] || {}).Weapon_Power) || 0) + (Number(up.Weapon_Power) || 0) : 0;
+  const lv = M.skill(cfg.lv);
+  if (sk === "Mining") tool *= (1 + T(1, 103) * (lv / 10) / 100) * (1 + (M.bubble("ToolW") || 0) / 100);
+  else tool *= 1 + (M.bubble(cfg.bub) || 0) / 100;
+  tool += cfg.add;   // + TotalStats("<Skill>_Power") of gear (not counted)
+  return { M, T, lv, tool };
+}
+function effFormula(sk){
+  const { M, T, lv, tool } = toolSkill(sk), all = skillEffFormula(), allBase = sumT(all.groups[1].terms);
+  const st = k => statFormula(k).total;
+  let base, mults;
+  if (sk === "Mining") {
+    const s = st("STR"), t142 = 1 + T(1, 142) / 100;
+    base = [["Base", "База", 12], ["Tool power^1.3", "Сила инструмента^1.3", Math.pow(tool, 1.3)], [`STR (${num(s)})^0.6`, `Сила (${num(s)})^0.6`, Math.pow(s + 1, .6) * t142], ["Stamps", "Штампы", M.stamp("BaseMinEff")], ["All skills base", "База всех навыков", allBase]];
+    mults = [["Mining level / 200", "Уровень добычи / 200", 1 + lv / 200], ["Post office + Maestro", "Почта + Маэстро", 1 + (M.box("MinEffPct") + M.maestro(43, 0)) / 100], ["Golden food", "Золотая еда", 1 + M.gfood("MiningEff") / 100], ["STR curve", "Кривая силы", 1 + Math.pow(s / 100, .35) * t142],
+      ["Talent 85 + gear", "Талант 85 + снаряжение", 1 + (T(1, 85) + M.etc("10") + M.set("COPPER_SET")) / 100], ["Cards, star signs, vials", "Карты, знаки, флаконы", 1 + (M.card(24) + M.sign("MiningEff") + M.vial("MinEff") + M.monument(0, 0)) / 100],
+      ["Tool power %", "Сила инструмента %", 1 + tool / 100], ["Bubble MinEff × log(max HP)", "Пузырь MinEff × log(макс. HP)", 1 + (M.bubble("MinEff") || 0) * getLOG(hpFormula().total) / 100],
+      ["Talent 101 × (atom + log copper)", "Талант 101 × (атом + log меди)", 1 + T(1, 101) * (atomBonus(1) + getLOG(ownedItem("Copper"))) / 100]];
+  } else if (sk === "Choppin") {
+    const w = st("WIS"), a = 1 + T(1, 462) / 100, b = 1 + T(1, 532) / 100;
+    base = [["Base", "База", 8], ["Tool power^1.3", "Сила инструмента^1.3", Math.pow(tool, 1.3)], [`WIS (${num(w)})^0.6`, `Мудрость (${num(w)})^0.6`, Math.pow((w + 2) * a * b, .6)], ["Stamps", "Штампы", M.stamp("BaseChopEff")], ["All skills base", "База всех навыков", allBase]];
+    mults = [["Choppin level / 200", "Уровень рубки / 200", 1 + lv / 200], ["Post office + Maestro", "Почта + Маэстро", 1 + (M.box("ChopEffPct") + M.maestro(43, 2) + M.sign("ChopEff")) / 100], ["Bubble ChopEff × log(max MP) + monument", "Пузырь ChopEff × log(макс. MP) + монумент", 1 + ((M.bubble("ChopEff") || 0) * getLOG(mpFormula().total) + M.monument(2, 0)) / 100],
+      ["WIS curve", "Кривая мудрости", 1 + Math.pow(w * a / 100, .35) * b], ["Talent 445 + gear", "Талант 445 + снаряжение", 1 + (T(1, 445) + M.etc("11") + M.set("COPPER_SET")) / 100],
+      ["Cards, vials, achievement 352", "Карты, флаконы, достижение 352", 1 + (M.card(27) + M.vial("ChopEff") + 10 * M.ach(352)) / 100], ["Tool power %", "Сила инструмента %", 1 + tool / 100],
+      ["Talent 461 × log leaves", "Талант 461 × log листьев", 1 + T(1, 461) * getLOG(ownedItem("Leaf1")) / 100]];
+  } else if (sk === "Fishing") {
+    const s = st("STR"), t142 = 1 + T(1, 142) / 100;
+    base = [["Tool power^1.3", "Сила инструмента^1.3", Math.pow(tool, 1.3)], [`STR (${num(s)})^0.6`, `Сила (${num(s)})^0.6`, Math.pow(s, .6) * t142], ["Stamps", "Штампы", M.stamp("BaseFishEff")], ["All skills base", "База всех навыков", allBase]];
+    mults = [["Fishing level / 200", "Уровень рыбалки / 200", 1 + lv / 200], ["Post office + Maestro", "Почта + Маэстро", 1 + (M.box("FishEffPct") + M.maestro(43, 3)) / 100], ["Golden food", "Золотая еда", 1 + M.gfood("FishingEff") / 100],
+      ["STR curve (talent 142, bribe 29, stamp per level)", "Кривая силы (талант 142, взятка 29, штамп за уровень)", 1 + Math.pow(s / 100, .35) * (1 + (T(1, 142) + 15 * M.bribe(29) + M.stamp("FishEffPerLv") * lv + M.set("PLATINUM_SET")) / 100)],
+      ["Tool power %", "Сила инструмента %", 1 + tool / 100], ["Cards, vials, gear", "Карты, флаконы, снаряжение", 1 + (M.card(30) + M.vial("FishEff") + M.etc("19")) / 100],
+      ["Talent 85", "Талант 85", 1 + T(1, 85) / 100], ["Star signs", "Знаки зодиака", 1 + M.sign("FishEff") / 100]];
+  } else {
+    const a = st("AGI"), t = 1 + T(1, 296) / 100, t2 = 1 + T(1, 367) / 100;
+    base = [["Tool power^1.3", "Сила инструмента^1.3", Math.pow(tool, 1.3)], [`AGI (${num(a)})^0.6`, `Ловкость (${num(a)})^0.6`, Math.pow(a * t, .6) * t2], ["Stamps", "Штампы", M.stamp("BaseCatchEff")], ["All skills base", "База всех навыков", allBase]];
+    mults = [["Catching level / 200", "Уровень ловли / 200", 1 + lv / 200], ["Post office + Maestro + star signs", "Почта + Маэстро + знаки", 1 + (M.box("CatchEffPct") + M.maestro(43, 5) + M.sign("CatchingEff")) / 100], ["AGI curve", "Кривая ловкости", 1 + Math.pow(a * t / 100, .35) * t2],
+      ["Cards, vials, gear, achievement 351", "Карты, флаконы, снаряжение, достижение 351", 1 + (M.card(32) + M.vial("CatchEff") + M.etc("18") + 10 * M.ach(351) + M.set("PLATINUM_SET") + M.monument(1, 0)) / 100],
+      ["Talent 295 × (atom + log oak logs)", "Талант 295 × (атом + log дуба)", 1 + T(1, 295) * (atomBonus(1) + getLOG(ownedItem("OakTree"))) / 100],
+      ["Tool power % + achievement 74", "Сила инструмента % + достижение 74", 1 + (tool + Math.min(5, 5 * M.ach(74))) / 100], ["Talent 263", "Талант 263", 1 + T(1, 263) / 100]];
+  }
+  mults.push(["All skills multiplier", "Множитель всех навыков", all.total], ["Gear power stats, post office, star talents, monument, rift, voting, golden food", "Силы снаряжения, почта, звёздные таланты, монумент, рифт, голосование, золотая еда", null]);
+  const total = sumT(base) * prodT(mults);
+  return { total, show: num(total), groups: [{ en: "Base", ru: "База", sum: num(sumT(base)), terms: base }, { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mults)), terms: mults }] };
+}
+function sexpFormula(sk){
+  const { M, T, lv } = toolSkill(sk), all = skillExpFormula().total;
+  const mf = M.bubble("MinFishEXP") || 0;
+  const terms = {
+    Mining: [["Talents 104, 75", "Таланты 104, 75", T(1, 104) + T(1, 75)], ["Stamps", "Штампы", M.stamp("MinExp")], ["Cards", "Карты", M.card(25)], ["Bubble (x2 if below fishing)", "Пузырь (×2 если ниже рыбалки)", M.skill(1) < M.skill(4) ? 2 * mf : mf], ["Arcade 3", "Аркада 3", M.arcade(3)], ["Achievement 27", "Достижение 27", M.ach(27)], ["Gear", "Снаряжение", M.etc("55")]],
+    Choppin: [["Talents 464, 75", "Таланты 464, 75", T(1, 464) + T(1, 75)], ["Stamps", "Штампы", M.stamp("ChopExp")], ["Bubble ChopAlchEXP", "Пузырь ChopAlchEXP", M.bubble("ChopAlchEXP")], ["Cards", "Карты", M.card(28)], ["Achievement 4", "Достижение 4", M.ach(4)]],
+    Fishing: [["Talents 117, 104, 75", "Таланты 117, 104, 75", T(1, 117) + T(1, 104) + T(1, 75)], ["Bubble (x2 if below mining)", "Пузырь (×2 если ниже добычи)", M.skill(4) < M.skill(1) ? 2 * mf : mf], ["Cards", "Карты", M.card(31)], ["Stamps", "Штампы", M.stamp("FishExp")], ["Arcade 4", "Аркада 4", M.arcade(4)], ["Achievement 117", "Достижение 117", M.ach(117)], ["Gear", "Снаряжение", M.etc("49")], ["Bribe 29", "Взятка 29", 25 * M.bribe(29)], ["Vault 30", "Хранилище 30", M.vault(30)], ["Fishing toolkit", "Набор рыбака", null]],
+    Catching: [["Talents 265, 297, 75", "Таланты 265, 297, 75", T(1, 265) + T(1, 297) + T(1, 75)], ["Cards", "Карты", M.card(40)], ["Stamps", "Штампы", M.stamp("CatchExp")], ["Arcade 9", "Аркада 9", M.arcade(9)], ["Achievement 107", "Достижение 107", M.ach(107)], ["Vault 29", "Хранилище 29", M.vault(29)]],
+  }[sk];
+  terms.push(["Rift, voting, Roo, star talents", "Рифт, голосование, Ру, звёздные таланты", null]);
+  const mult = 1 + M.comp(32);
+  const mae = M.maestro(42, { Mining: 0, Choppin: 2, Fishing: 3, Catching: 5 }[sk]);
+  const total = Math.max(.1, mult * (1 + sumT(terms) / 100) + (all + mae) / 100);
+  return { total, show: "×" + num(total), groups: [{ en: "Skill bonuses (× companion 32)", ru: "Бонусы навыка (× компаньон 32)", sum: "+" + num(sumT(terms)) + "%", terms },
+    { en: "All skills EXP", ru: "Опыт всех навыков", sum: "+" + num(all + mae) + "%", terms: [["See 'Skill EXP'", "См. «Опыт навыков»", all], ["Maestro (talent 42)", "Маэстро (талант 42)", mae]] }] };
+}
+function slotPower(slot){
+  const ch = model().ch, id = ch.worn[1][0][slot], up = asArr(ch.worn[1][1][slot] != null ? ch.worn[1][1][slot] : ch.worn[1][1][String(slot)]) || {};
+  return id && id !== "Blank" ? (Number((GM.gear[id] || {}).Weapon_Power) || 0) + (Number(up.Weapon_Power) || 0) : 0;
+}
+function trapEffFormula(){
+  const M = model(), T = (w, t) => M.tal(w, t), all = skillEffFormula(), a = statFormula("AGI").total, tool = slotPower(4);
+  const base = [["Base", "База", 10], ["Trap power^1.3", "Сила ловушек^1.3", Math.pow(tool, 1.3)], [`AGI (${num(a)})^0.6 × talent 367`, `Ловкость (${num(a)})^0.6 × талант 367`, Math.pow(a + 1, .6) * (1 + T(1, 367) / 100)],
+    ["Stamps", "Штампы", M.stamp("TrappingEff")], ["All skills base", "База всех навыков", sumT(all.groups[1].terms)]];
+  const mults = [["Trapping level / 100", "Уровень ловушек / 100", 1 + M.skill(7) / 100], ["All skills multiplier", "Множитель всех навыков", all.total],
+    ["Bubble TrapACTIVE", "Пузырь TrapACTIVE", 1 + (M.bubble("TrapACTIVE") || 0) / 100], ["Talent 311 × (atom + log critters)", "Талант 311 × (атом + log зверьков)", 1 + T(1, 311) * (atomBonus(1) + getLOG(ownedItem("Critter1"))) / 100],
+    ["Talent 263, cards, star signs", "Талант 263, карты, знаки", 1 + (T(1, 263) + M.card(57) + M.sign("TrapEff")) / 100],
+    ["Post office, trap minigame, star talents, rift", "Почта, мини-игра ловушек, звёздные таланты, рифт", null]];
+  const total = sumT(base) * prodT(mults);
+  return { total, show: num(total), groups: [{ en: "Base", ru: "База", sum: num(sumT(base)), terms: base }, { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mults)), terms: mults }] };
+}
+function xpOf(terms, extra, multTerms){
+  const all = skillExpFormula().total, mult = multTerms ? prodT(multTerms) : 1 + model().comp(32);
+  const total = Math.max(.1, mult * (1 + sumT(terms) / 100) + (extra == null ? all : extra) / 100);
+  return { total, show: "×" + num(total), groups: [{ en: "Skill bonuses", ru: "Бонусы навыка", sum: "+" + num(sumT(terms)) + "%", terms },
+    { en: "All skills EXP", ru: "Опыт всех навыков", sum: "+" + num(all) + "%", terms: [["See 'Skill EXP'", "См. «Опыт навыков»", all]] }] };
+}
+function trapExpFormula(){
+  const M = model(), T = (w, t) => M.tal(w, t);
+  return xpOf([["Talents 312, 265, 75", "Таланты 312, 265, 75", T(1, 312) + T(1, 265) + T(1, 75)], ["Stamps", "Штампы", M.stamp("TrappingExp")], ["Cards", "Карты", M.card(58)],
+    ["Arcade 14", "Аркада 14", M.arcade(14)], ["Post office, trap minigame, rift, voting", "Почта, мини-игра ловушек, рифт, голосование", null]]);
+}
+function worshipFormula(){
+  const M = model(), T = (w, t) => M.tal(w, t), all = skillEffFormula(), w = statFormula("WIS").total;
+  const tool = slotPower(5) * (1 + (M.bubble("ToolM") || 0) / 100) + 4;
+  const base = [["Base", "База", 10], ["Skull power^1.3", "Сила черепа^1.3", Math.pow(tool, 1.3)], [`WIS (${num(w)})^0.6 × talent 532`, `Мудрость (${num(w)})^0.6 × талант 532`, Math.pow(w + 1, .6) * (1 + T(1, 532) / 100)],
+    ["Stamps", "Штампы", M.stamp("WorshipEff")], ["All skills base", "База всех навыков", sumT(all.groups[1].terms)]];
+  const mults = [["Worship level / 200", "Уровень поклонения / 200", 1 + M.skill(9) / 200], ["Star signs", "Знаки зодиака", 1 + M.sign("WorshEff") / 100],
+    ["All skills multiplier", "Множитель всех навыков", all.total], ["Talent 476 × (atom + log souls)", "Талант 476 × (атом + log душ)", 1 + T(1, 476) * (atomBonus(1) + getLOG(ownedItem("Soul1"))) / 100],
+    ["Post office, star talents, rift", "Почта, звёздные таланты, рифт", null]];
+  const total = sumT(base) * prodT(mults);
+  return { total, show: num(total), groups: [{ en: "Worship efficiency: base", ru: "Эффективность поклонения: база", sum: num(sumT(base)), terms: base }, { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mults)), terms: mults }] };
+}
+function labExpFormula(){   // LaboratoryEXPmulti: bonus part (the game also scales by lab efficiency vs. the lab's defence)
+  const M = model(), T = (w, t) => M.tal(w, t);
+  const terms = [["Cards", "Карты", M.card(79)], ["Chip", "Чип", M.chipVal("labexp")], ["Talent 538", "Талант 538", T(1, 538)], ["Meals", "Блюда", M.meal("Lexp")],
+    ["Stamps", "Штампы", M.stamp("LabExp")], ["Vials LabXP", "Флаконы LabXP", M.vial("LabXP")], ["Bubble LabXpACTIVE", "Пузырь LabXpACTIVE", M.bubble("LabXpACTIVE")],
+    ["Gear", "Снаряжение", M.etc("65")], ["Sigil 19", "Сигил 19", M.sigil(19)], ["Arcade 29", "Аркада 29", M.arcade(29)], ["Vault 55", "Хранилище 55", M.vault(55)],
+    ["Post office, bubonic, line width part, lab jewel 102, star sign 60, rift, voting, lamp, sets, palette", "Почта, бубонный, часть за ширину линии, самоцвет 102, знак 60, рифт, голосование, лампа, сеты, палитра", null]];
+  const mult = [["Companion 16", "Компаньон 16", 1 + M.comp(16)], ["Companion 32", "Компаньон 32", 1 + M.comp(32)], ["Legend talent 15, sushi, lab efficiency vs. defence", "Легендарный талант 15, суши, эффективность против защиты", null]];
+  const total = prodT(mult) * (1 + sumT(terms) / 100);
+  return { total, show: "×" + num(total), groups: [{ en: "Bonuses (%)", ru: "Бонусы (%)", sum: "+" + num(sumT(terms)) + "%", terms }, { en: "Multipliers", ru: "Множители", sum: "×" + num(prodT(mult)), terms: mult }] };
+}
+function multiFormula(sk){   // SkillStats("MiningMultiOre" / "ChoppinMultiOre")
+  const { M, T, lv, tool } = toolSkill(sk), r = Math.sqrt(tool);
+  const act = M.bubble(sk === "Mining" ? "MiningACTIVE" : "MultiLogACTIVE") || 0;
+  const terms = sk === "Mining" ? [["Stamps", "Штампы", M.stamp("DoubleMin")], ["Tool power", "Сила инструмента", 100 * r / (10 * r + 50)], ["Mining level", "Уровень добычи", 100 * .1 * lv / (lv + 40)],
+      ["Talent 102", "Талант 102", T(1, 102)], ["Bubble MiningACTIVE (equipped)", "Пузырь MiningACTIVE (если надет)", act], ["Star signs", "Знаки зодиака", M.sign("MultiOre")]]
+    : [["Stamps", "Штампы", M.stamp("DoubleChop")], ["Gear", "Снаряжение", M.etc("6")], ["Tool power", "Сила инструмента", 100 * r / (4 * r + 50)], ["Choppin level", "Уровень рубки", 100 * .15 * lv / (lv + 40)],
+      ["Bubble MultiLogACTIVE (equipped)", "Пузырь MultiLogACTIVE (если надет)", act], ["Star signs", "Знаки зодиака", M.sign("MultiLog")]];
+  const cap = act < 20 ? 100 : 300, total = Math.min(cap, sumT(terms));
+  return { total, show: num(total) + "%", groups: [{ en: `Sum (cap ${cap}% + caverns cosmos, not counted)`, ru: `Сумма (потолок ${cap}% + космос пещер, не считается)`, sum: num(sumT(terms)) + "%", terms }] };
+}
+function dmgFormula(){   // DamageDealed("Max"): max damage = base × percent part × total multipliers
+  const M = model(), T = (w, t) => M.tal(w, t), A = M.A, ach = M.ach;
+  const cls = Number(A("CharacterClass_" + charN)) || 0, first = cls < 6 ? 1 : 6 + 12 * Math.floor((cls - 6) / 12);
+  const mainK = ({ 1: "LUK", 6: "STR", 18: "AGI", 30: "WIS" })[first] || "STR";
+  const mainStat = statFormula(mainK).total * (1 + (T(1, 95) + T(1, 455) + T(1, 20) + (M.bubble("W6") || 0) + (M.bubble("A6") || 0) + (M.bubble("M6") || 0)) / 100);
+  const wp = wpFormula().total, hp = hpFormula().total, mp = mpFormula().total, spd = moveFormula().total;
+  const b0 = [
+    ["(Weapon power × talents 97/277/457 + talent 5) / 3, squared", "(Сила оружия × таланты 97/277/457 + талант 5) / 3, в квадрате", Math.pow((wp * (1 + (T(1, 97) + T(1, 277) + T(1, 457)) / 100) + T(1, 5)) / 3, 2)],
+    [`Main stat ${mainK} × talents 95/455/20 and bubbles`, `Главный стат ${mainK} × таланты 95/455/20 и пузыри`, mainStat],
+    ["2 × weapon power + main stat (max 150)", "2 × сила оружия + главный стат (не больше 150)", Math.min(150, 2 * wp + mainStat)],
+    ["Arcade 0, vault 0", "Аркада 0, хранилище 0", M.arcade(0) + M.vault(0)],
+    ["Stamps, gear, statue 0", "Штампы, снаряжение, статуя 0", M.stamp("BaseDmg") + M.etc("16") + M.statue(0)],
+    ["Bubbles from HP, speed, MP", "Пузыри от HP, скорости, MP", (M.bubble("bdmgHP") || 0) * getLOG(Math.max(hp - 250, 1)) + (M.bubble("bdmgSPD") || 0) * (Math.log2(Math.max(spd - .1, 0) || 1e-9) / .25 > 0 ? Math.log2(Math.max(spd - .1, 0)) / .25 : 0) + (M.bubble("bdmgMP") || 0) * getLOG(Math.max(mp - 150, 1))],
+    ["Cards, sigil 4, card fallEvent2", "Карты, сигил 4, карта fallEvent2", M.card(4) + M.sigil(4) + M.cardLv("fallEvent2")],
+    ["Golden food", "Золотая еда", M.gfood("BaseDamage")], ["Vault kills, damage food", "Убийства хранилища, еда урона", null]];
+  let L0 = sumT(b0);
+  if (L0 > 4e3) { L0 = 4e3 + Math.pow(L0 - 4e3, .91); if (L0 > 15e3) L0 = 15e3 + Math.pow(L0 - 15e3, .84); }
+  const p1 = [
+    ["Main stat^0.7", "Главный стат^0.7", Math.pow(mainStat, .7)], ["Vault 15 × option 338, vault 10", "Хранилище 15 × опция 338, хранилище 10", M.vault(15) * M.ola(338) + .4 * M.vault(10)],
+    ["Bribes 30, 20", "Взятки 30, 20", M.bribe(30) + M.bribe(20)], ["Stamps, statue 22, talent 113", "Штампы, статуя 22, талант 113", M.stamp("PctDmg") + M.statue(22) + T(1, 113)],
+    ["log HP × talent 86, log MP × talent 446", "log HP × талант 86, log MP × талант 446", getLOG(hp) * T(1, 86) + getLOG(mp) * T(1, 446)], ["Vault 80", "Хранилище 80", M.vault(80)], ["Orion owl", "Сова Орион", M.owl(1)],
+    ["Lank rank, Owl, Roo, Bubba, spelunking shop, vault kills", "Lank, сова, Ру, бубба, магазин спелеологии, убийства хранилища", null]];
+  const p1b = [
+    ["Talent 284 × combat level", "Талант 284 × уровень боя", 1 + T(1, 284) * (Math.min(100, M.skill(2)) / 10) / 100],
+    ["Bubbles W12/A12/M12, talents 290, 649, 638, 658", "Пузыри W12/A12/M12, таланты 290, 649, 638, 658", 1 + ((M.bubble("W12") || 0) + (M.bubble("A12") || 0) + (M.bubble("M12") || 0) + T(1, 290) * Math.floor(Math.min(spd - 1, 10) / .15) + getLOG(M.ola(161)) * T(1, 649) + getLOG(M.ola(71)) * T(1, 638)) / 100],
+    ["Golden food", "Золотая еда", 1 + M.gfood("Damage") / 100], ["Summoning win 0, talents 31/110/125/485/305/470/656/463, divinity, caverns", "Победа 0, таланты 31/110/125/485/305/470/656/463, божество, пещеры", null]];
+  let L1 = (1 + sumT(p1) / 100) * prodT(p1b);
+  const m2 = [
+    ["Vial 7dmg", "Флакон 7dmg", 1 + M.vial("7dmg") / 100], ["Equinox dream 6", "Сон равноденствия 6", 1 + M.dream(6) / 10], ["Pristine charm 0", "Безупречный амулет 0", 1 + M.pristine(0) / 100],
+    ["Star signs, best talents 507/50", "Знаки, лучшие таланты 507/50", 1 + (M.sign("PctDmg") + Math.max(0, at(A("Divinity"), 25) - 10) * M.getbonus2(507) + Math.floor(Math.max(0, M.lv - 200) / 50) * M.getbonus2(50)) / 100],
+    ["Grimoire 35, shrine, family 20, vault 41", "Гримуар 35, святилище, семья 20, хранилище 41", 1 + (M.grim(35) + M.shrine(0) + M.monument(0, 6) + M.fam(20) + M.vault(41) * getLOG(M.ola(346))) / 100],
+    ["Bubbles pctDmg and per 250 stats", "Пузыри pctDmg и за каждые 250 статов", 1 + ((M.bubble("pctDmg1") || 0) + (M.bubble("pctDmg2") || 0) + (M.bubble("pctDmg3") || 0) + (M.bubble("W5") || 0) * Math.floor(Math.max(statFormula("STR").total, statFormula("LUK").total) / 250) + (M.bubble("A5") || 0) * Math.floor(statFormula("AGI").total / 250) + (M.bubble("M5") || 0) * Math.floor(statFormula("WIS").total / 250) + M.ola(419)) / 100],
+    ["Talent 6, salt lick 9, gear, prayer 15, arcade 46, option 435", "Талант 6, солонец 9, снаряжение, молитва 15, аркада 46, опция 435", 1 + (T(1, 6) + M.salt(9) + M.etc("45") + M.prayer(15, 0) + M.arcade(46) + M.ola(435)) / 100],
+    ["Companions 10, 156, cards, card set", "Компаньоны 10, 156, карты, набор карт", 1 + (M.comp(10) + M.comp(156) + M.card(42) + M.cardSet(5)) / 100],
+    ["Chip, meals, achievements", "Чип, блюда, достижения", 1 + (M.chipVal("dmg") + M.meal("TotDmg") + 2 * ach(58) + 3 * ach(59) + 5 * ach(60) + 5 * ach(62) + 2 * ach(119) + 3 * ach(120) + 5 * ach(121) + 4 * ach(189) + 2 * ach(185) + 3 * ach(186) + 5 * ach(187) + ach(240) + ach(280) + 3 * ach(297) + 2 * ach(303) + 2 * ach(364) + 4 * ach(354) + 3 * ach(375)) / 100],
+    ["Talent 24 and prayer curses 6, 13", "Талант 24 и проклятия молитв 6, 13", Math.max((1 - T(1, 24) / 100) * Math.max(.01, 1 - (M.prayer(6, 1) + M.prayer(13, 1)) / 100), .05)],
+    ["Weekly boss (max 150%)", "Еженедельный босс (не больше 150%)", (asArr(A("WeeklyBoss")) || {}).g != null ? 1 + Math.min(150, Number(asArr(A("WeeklyBoss")).g) || 0) / 100 : 1],
+    ["Gear damage multis (72, 75, 104), card, achievements 371/384, option 232", "Множители урона снаряжения (72, 75, 104), карта, достижения 371/384, опция 232", (1 + M.etc("72") / 100) * (1 + M.etc("75") / 100) * (1 + M.etc("104") / 100) * (1 + M.card(96) / 100) * (1 + (ach(371) + ach(384)) / 100) * (1 + 10 * Math.floor((96 + M.ola(232)) / 100) / 100)],
+    ["Companions 12, 33, 160, 168, 170, card Crystal6, family 80", "Компаньоны 12, 33, 160, 168, 170, карта Crystal6, семья 80", Math.max(1, (1 + M.comp(12)) * (1 + M.comp(33)) * (1 + 2 * M.comp(160)) * (1 + .5 * M.comp(168)) * (1 + M.comp(170))) * (1 + Math.min(1.5 * M.cardLv("Crystal6"), 15) / 100) * (1 + M.fam(80) / 100)],
+    ["Rift skulls, palette, Summoning upgrades, caverns, artifacts, atoms, shiny, MSA, tome, compass, minehead, jelly, RG statue, voting, sushi, super bit, stickers, Killroy, meritocracy, research grid, bundles, reliquarium", "Рифт, палитра, улучшения призыва, пещеры, артефакты, атомы, сияющие, MSA, том, компас, minehead, желе, статуя RG, голосование, суши, супербит, наклейки, Killroy, меритократия, сетка, наборы, реликварий", null]];
+  const soft = (v, steps) => { for (const [lim, p, add] of steps) if (v > lim) v = add ? lim + Math.pow(v - lim, p) : lim * Math.pow(v / lim, p); return v; };
+  L1 = soft(L1, [[100, .86, 1], [2e6, .5], [1e8, .3]]);
+  // the first ten multipliers are softened (above x100, x2e7, ...) before the last ones apply
+  const L2 = soft(prodT(m2.slice(0, 10)), [[100, .86, 1], [2e7, .8], [5e8, .6], [2e9, .45], [15e9, .36], [6e10, .28]]) * prodT(m2.slice(10));
+  const total = L0 * L1 * L2;
+  return { total, show: num(total), groups: [
+    { en: "Base damage", ru: "Базовый урон", sum: num(L0), terms: b0 },
+    { en: "Percent part (%)", ru: "Процентная часть (%)", sum: "×" + num(L1), terms: [...p1, ...p1b] },
+    { en: "Total multipliers", ru: "Итоговые множители", sum: "×" + num(L2), terms: m2 }] };
+}
+const FORMULAS = { dmg: dmgFormula, multiore: () => multiFormula("Mining"), multilog: () => multiFormula("Choppin"), trapeff: trapEffFormula, trapexp: trapExpFormula, worship: worshipFormula, labexp: labExpFormula, mineff: () => effFormula("Mining"), chopeff: () => effFormula("Choppin"), fisheff: () => effFormula("Fishing"), catcheff: () => effFormula("Catching"),
+  minexp: () => sexpFormula("Mining"), chopexp: () => sexpFormula("Choppin"), fishexp: () => sexpFormula("Fishing"), catchexp: () => sexpFormula("Catching"),
+  coins: coinsFormula, fightafk: fightAfkFormula, skilleff: skillEffFormula, skillexp: skillExpFormula, move: moveFormula, hp: hpFormula, mp: mpFormula, critc: critcFormula, critd: critdFormula, def: defFormula, acc: accFormula, wp: wpFormula, classexp: expFormula, luk: () => statFormula("LUK"), str: () => statFormula("STR"), agi: () => statFormula("AGI"), wis: () => statFormula("WIS"), drop: dropFormula };
+const COOK_IDS = ["cookspd", "recipe", "mealbonus", "kitchen"];
+function formulaHtml(id){
+  if (COOK_IDS.includes(id)) return `<div class="card formula"><div class="res-head"><h2>${L.f_title}</h2></div><p class="hint">${L.f_cook}</p></div>`;
+  if (!acct || !FORMULAS[id]) return "";
+  let f;
+  try { f = FORMULAS[id](); } catch (e) { return `<p class="hint">${esc(e.message)}</p>`; }
+  const missing = f.groups.reduce((s, g) => s + g.terms.filter(t => t[2] == null).length, 0);
+  return `<div class="card formula"><div class="res-head"><h2>${L.f_title}</h2><b class="ftot">${f.show}</b><span class="n">${L.f_char(acct.chars[charN].name)}</span></div>` +
+    f.groups.map(g => `<div class="fg"><div class="fgh"><span>${esc(g[lang])}</span><b>${g.sum}</b></div>${g.terms.map(t =>
+      `<div class="ft${t[2] == null ? " nc" : !t[2] ? " off" : ""}"><span>${esc(lang === "ru" ? t[1] : t[0])}</span><b>${t[2] == null ? L.f_nc : num(t[2])}</b></div>`).join("")}</div>`).join("") +
+    `<p class="hint">${L.f_note(missing)}</p></div>`;
+}
+
+// ---------- page ----------
+// texts keep the game's placeholders: { } $ ^ ~ are numbers the game fills in; with a save, { and } get the value
+const fmt = (s, hl, val, x) => {
+  let h = esc(s);
+  if (hl) h = h.replace(hl, m => "<mark>" + m + "</mark>");
+  const only2 = !s.includes("{");   // a text with only } shows the main value there ("}x Cooking Speed")
+  return h.replace(/[{}$^~](x?)/g, (m, xx) => {
+    const ch = m[0];
+    if (val && (val.lv > 0 || (val.lv == null && val.on))) {
+      if (ch === "{" && val.v != null) return '<i class="v">' + num(val.v) + "</i>" + xx;
+      if (ch === "}" && val.v2 != null) return '<i class="v">' + num(val.v2) + "</i>" + xx;
+      if (ch === "}" && only2 && val.v != null) return '<i class="v">' + num(xx ? asMult(x, val.v) : val.v) + "</i>" + xx;
+    }
+    return '<i class="n">#</i>' + xx;
+  });
+};
+const name = x => lang === "ru" ? (x[2] || x[1]) : x[1];
+const text = x => lang === "ru" ? (x[4] || x[3]) : x[3];
+const other = x => lang === "ru" ? (x[4] ? x[3] : "") : (x[4] || "");
+
+function renderCats(){
+  $("#cats").innerHTML = D.cats.map(c => `<div class="cat"><h3>${esc(c[lang])}</h3><div class="chips">${
+    c.stats.map(s => `<button type="button" class="chip" data-stat="${s.id}" aria-pressed="${s.id === stat && !query}">${esc(s[lang])}<b>${s.hits.length}</b></button>`).join("")
+  }</div></div>`).join("");
+}
+
+function rowHtml(x, val, hl){
+  const alt = showAlt && other(x) ? `<div class="alt">${fmt(other(x), hl, val, x)}</div>` : "";
+  const head = `<div class="nm">${fmt(name(x), hl)}</div><div class="txw"><div class="tx">${fmt(text(x), hl, val, x)}</div>${alt}</div>`;
+  if (!acct) return `<div class="row">${head}</div>`;
+  if (!val) return `<div class="row off">${head}<div class="lv"></div><div class="val"><small>${L.unread}</small></div></div>`;
+  const u = unit(x[3]), shown = val.v == null ? "" : u === "x" ? "×" + num(asMult(x, val.v)) : "+" + num(val.v) + (u === "%" ? "%" : "");
+  return `<div class="row${val.on ? "" : " off"}">${head}<div class="lv">${val.lv != null ? L.lvl + " " + num(val.lv) : ""}</div>` +
+    `<div class="val">${val.on || val.v ? shown : "0"}${val.note ? `<small>${esc(val.note)}</small>` : ""}</div></div>`;
+}
+
+function renderOut(){
+  let hits, title, hl = null;
+  if (query) {
+    if (query.length < 3) { $("#out").innerHTML = `<p class="empty">${L.short}</p>`; return; }
+    const q = query.toLowerCase();
+    hits = D.src.map((x, i) => i).filter(i => { const x = D.src[i]; return (x[3] + "\n" + (x[4] || "") + "\n" + x[1] + "\n" + (x[2] || "")).toLowerCase().includes(q); });
+    title = L.searchTitle(query);
+    hl = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  } else if (STATS[stat]) {
+    hits = STATS[stat].hits; title = STATS[stat][lang];
+  } else { $("#out").innerHTML = `<p class="empty">${L.pick}</p>`; return; }
+
+  const vals = new Map(); hits.forEach(i => vals.set(i, value(D.src[i])));
+  let shownHits = hits;
+  if (acct && onlyOn) shownHits = hits.filter(i => vals.get(i) && vals.get(i).on);
+  const by = new Map();
+  shownHits.forEach(i => { const s = D.src[i][0]; if (!by.has(s)) by.set(s, []); by.get(s).push(i); });
+  // inside a system: working bonuses first (biggest value first), then the rest in game order
+  const rank = i => { const v = vals.get(i); return v && v.on ? 2 : v ? 1 : 0; };
+  by.forEach(arr => arr.sort((a, b) => rank(b) - rank(a) || (rank(a) === 2 ? (vals.get(b).v || 0) - (vals.get(a).v || 0) : 0) || a - b));
+  const onCount = s => by.get(s).filter(i => vals.get(i) && vals.get(i).on).length;
+  const order = [...by.keys()].sort((a, b) => (acct ? onCount(b) - onCount(a) : 0) || by.get(b).length - by.get(a).length || a - b);
+  const many = shownHits.length > 60;
+
+  let tot = "";
+  if (acct) {
+    let pct = 0, flat = 0, mult = 1, nOn = 0, nRead = 0, hasMult = false;
+    hits.forEach(i => {
+      const v = vals.get(i); if (!v) return; nRead++;
+      if (!v.on || !v.v) return; nOn++;
+      const u = unit(D.src[i][3]);
+      if (u === "%") pct += v.v; else if (u === "x") { mult *= Math.max(asMult(D.src[i], v.v), 0) || 1; hasMult = true; } else flat += v.v;
+    });
+    const charPick = `<label>${L.char} <select id="charSel">${acct.chars.map(c => `<option value="${c.n}"${c.n === charN ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`;
+    tot = `<div class="totals">${pct ? `<div class="tot"><b>+${num(pct)}%</b><span>${L.t_pct}</span></div>` : ""}${flat ? `<div class="tot"><b>+${num(flat)}</b><span>${L.t_flat}</span></div>` : ""}${hasMult ? `<div class="tot"><b>×${num(mult)}</b><span>${L.t_mult}</span></div>` : ""}<div class="tot"><b>${nOn}</b><span>${L.t_count(nOn, nRead)}</span></div></div>
+      <div class="tools">${charPick}<label><input type="checkbox" id="onlyOn"${onlyOn ? " checked" : ""}> ${L.only_on}</label></div>
+      <p class="hint">${L.tot_note}</p>`;
+  } else tot = `<p class="hint">${L.nosave}</p>`;
+
+  $("#out").innerHTML = `<div class="res-head"><h2>${esc(title)}</h2><span class="n">${L.found(hits.length)} ${L.systems(new Set(hits.map(i => D.src[i][0])).size)}</span></div>` +
+    (!query ? formulaHtml(stat) : "") + tot +
+    `<div class="tools"><button type="button" class="lnk" id="openAll">${L.open_all}</button><button type="button" class="lnk" id="closeAll">${L.close_all}</button>
+    <label><input type="checkbox" id="alt"${showAlt ? " checked" : ""}> ${L.alt}</label></div>` +
+    (shownHits.length ? order.map(s => {
+      const on = acct ? onCount(s) : 0;
+      return `<details class="sys"${many ? "" : " open"}><summary>${esc(D.systems[s][lang])} <span class="c">${by.get(s).length}</span>${acct && on ? `<span class="sv">✓ ${on}</span>` : ""}</summary><div class="rows${acct ? "" : " nosave"}">${
+        by.get(s).map(i => rowHtml(D.src[i], vals.get(i), hl)).join("")
+      }</div></details>`;
+    }).join("") : `<p class="empty">${L.none}</p>`);
+}
+
+function applyLang(){
+  L = T[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = typeof L[e.dataset.i] === "string" ? L[e.dataset.i] : "");
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+  $("#q").placeholder = L.search; $("#nick").placeholder = "IdleOn nick"; $("#save").placeholder = "{ … }";
+  $("#build").textContent = D.build ? L.build(D.build) : "";
+  renderCats(); renderOut();
+}
+let lastMsg = null;
+function showMsg(kind, key, arg){
+  lastMsg = [kind, key, arg];
+  const v = L[key]; $("#msg").className = "msg " + (kind === "ok" ? "ok" : "err");
+  $("#msg").textContent = typeof v === "function" ? v(arg) : v || "";
+}
+
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { lang = b.dataset.lang; store.set("sf-lang", lang); applyLang(); if (lastMsg) showMsg(...lastMsg); });
+$("#cats").addEventListener("click", e => {
+  const b = e.target.closest("[data-stat]"); if (!b) return;
+  stat = b.dataset.stat; query = ""; $("#q").value = ""; store.set("sf-stat", stat);
+  renderCats(); renderOut();
+});
+let tmr;
+$("#q").addEventListener("input", e => { clearTimeout(tmr); tmr = setTimeout(() => { query = e.target.value.trim(); renderCats(); renderOut(); }, 150); });
+$("#out").addEventListener("click", e => {
+  if (e.target.id === "openAll" || e.target.id === "closeAll") document.querySelectorAll("details.sys").forEach(d => d.open = e.target.id === "openAll");
+});
+$("#out").addEventListener("change", e => {
+  if (e.target.id === "alt") { showAlt = e.target.checked; store.set("sf-alt", showAlt ? "1" : "0"); }
+  else if (e.target.id === "onlyOn") { onlyOn = e.target.checked; store.set("sf-on", onlyOn ? "1" : "0"); }
+  else if (e.target.id === "charSel") { charN = Number(e.target.value); store.set("sf-char", charN); }
+  else return;
+  renderOut();
+});
+
+function load(text, key, arg){
+  try { setAccount(parseSave(text)); showMsg("ok", key || "ok", arg); return true; }
+  catch (e) { showMsg("err", e.message === "nokey" ? "e_nokey" : null, e.message); if (e.message !== "nokey") $("#msg").textContent = e.message; return false; }
+}
+const isNick = s => /^[A-Za-z0-9_\-]{2,30}$/.test(s.trim());
+async function loadNick(nm){
+  nm = nm.trim(); if (!isNick(nm)) return;
+  $("#nick").value = nm;
+  const btn = $("#nickBtn"); btn.disabled = true;
+  showMsg("ok", "nick_loading", nm);
+  try {
+    const r = await fetch(`https://cdn.idleonefficiency.com/profiles/${encodeURIComponent(nm.toLowerCase())}.json?t=${Date.now()}`, { cache: "no-store" });  // the CDN keeps profiles up to 30 min; the query skips stale copies
+    if (!r.ok) { showMsg("err", "e_nick", { name: nm, status: r.status }); return; }
+    const lm = Date.parse(r.headers.get("last-modified") || ""), when = isNaN(lm) ? "" : new Date(lm).toLocaleString(loc(), { dateStyle: "short", timeStyle: "short" });
+    if (load(await r.text(), "ok_nick", { name: nm, when })) { store.set("sf-nick", nm); store.set("sf-src", "nick"); store.del("sf-save"); }
+  } catch (e) { showMsg("err", "e_nickfail", { name: nm, err: e.message }); }
+  finally { btn.disabled = false; }
+}
+$("#nickForm").addEventListener("submit", e => { e.preventDefault(); loadNick($("#nick").value); });
+$("#go").addEventListener("click", () => {
+  const t = $("#save").value;
+  if (isNick(t)) { loadNick(t); return; }
+  if (load(t)) { store.set("sf-save", t); store.set("sf-src", "raw"); $("#save").value = ""; }
+});
+$("#save").addEventListener("paste", () => setTimeout(() => $("#go").click(), 0));
+$("#file").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#save").value = t; $("#go").click(); }); e.target.value = ""; });
+$("#forget").addEventListener("click", () => {
+  for (const k of ["sf-save", "sf-src", "sf-nick"]) store.del(k);
+  $("#nick").value = ""; try { history.replaceState(null, "", location.pathname); } catch(e){}
+  setAccount(null); showMsg("ok", "forgot");
+});
+
+// #stat-id opens a stat; #Nick loads a profile (the miniToolBox passes the nick this way)
+const h = decodeURIComponent(location.hash.slice(1));
+if (STATS[h]) stat = h;
+applyLang();
+if (!STATS[h] && isNick(h)) loadNick(h);
+else if (store.get("sf-src") === "nick" && store.get("sf-nick")) loadNick(store.get("sf-nick"));
+else { const s = store.get("sf-save"); if (s) load(s, "ok_saved"); }
+</script>
+</body>
+</html>
