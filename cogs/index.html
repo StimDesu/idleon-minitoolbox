@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="style.css?v=14" />
     <script type="text/javascript" src="i18n.js?v=18"></script>
     <script type="text/javascript" src="Solver.js?v=7"></script>
+    <script type="text/javascript" src="FastSolver.js?v=2"></script>
     <script type="text/javascript" src="CogInventory.js?v=8"></script>
     <script type="text/javascript" src="BoardRenderer.js?v=11"></script>
     <script type="text/javascript" src="StarData.js?v=8"></script>
@@ -133,6 +134,14 @@
             <input type="number" id="flagSpeed" value="0" step="0.1" style="width:6ch"></input>
           </p>
           <p>
+            <label for="method" data-i18n="Method" data-i18n-title="Search: random search (simulated annealing) for the set time, works for any board. Fast layout: Bolero-fk's step-by-step layout for two characters in the middle of the board with Yang cogs around them; takes a moment, but only suits that layout. Compare: runs both and keeps the better board." title="Search: random search (simulated annealing) for the set time, works for any board. Fast layout: Bolero-fk's step-by-step layout for two characters in the middle of the board with Yang cogs around them; takes a moment, but only suits that layout. Compare: runs both and keeps the better board.">Method</label><br />
+            <select id="method">
+              <option value="search" data-i18n="Search (random)">Search (random)</option>
+              <option value="fast" data-i18n="Fast layout (Bolero-fk)">Fast layout (Bolero-fk)</option>
+              <option value="compare" data-i18n="Compare both">Compare both</option>
+            </select>
+          </p>
+          <p id="solveTimeRow">
             <label for="solveTime" data-i18n="Solve times (ms)">Solve times (ms)</label><br />
             <input type="number" id="solveTime" value="2500" style="width:10ch"></input>
           </p>
@@ -292,6 +301,7 @@
       window.smallLeftRenderer = new BoardRenderer(12, 1, "smallLeft", 12);
       window.smallRightRenderer = new BoardRenderer(12, 1, "smallRight", 12);
       window.solver = new Solver();
+      window.fastSolver = new FastSolver(window.solver);
       window.cogInvetory = new CogInventory();
 
       window.sparePage = new Paginator("sparepage", window.spareRenderer._pageCount, 1);
@@ -365,6 +375,24 @@
           { n: limit.limit, kept: limit.kept.toFixed(1), full: limit.fullSwaps }) +
           "\n" + t("Without the limit:") + " " + describeScore(limit.fullScore);
       };
+
+      // Both methods side by side ("Compare both").
+      const compareElem = createElem("p");
+      compareElem.id = "comparenote";
+      compareElem.style.display = "none";
+      boardElem.insertBefore(compareElem, guideElem);
+      f.printCompareNote = () => {
+        const c = lastRun && lastRun.compare;
+        compareElem.style.display = c ? "" : "none";
+        if (!c) return;
+        compareElem.innerText = t("Fast layout ({ms} ms):", { ms: Math.round(c.fastMs) }) + " " + describeScore(c.fast) + "\n"
+          + t("Search ({ms} ms):", { ms: Math.round(c.searchMs) }) + " " + describeScore(c.search) + "\n"
+          + (c.winner === "fast" ? t("Kept the fast layout.") : t("Kept the search result."));
+      };
+      function applyMethod() {
+        document.getElementById("solveTimeRow").style.display = document.getElementById("method").value === "fast" ? "none" : "";
+      }
+      document.getElementById("method").addEventListener("change", applyMethod);
 
       window.addEventListener("keyup", (ev) => {
         if (ev.key == "ArrowLeft") {
@@ -682,13 +710,14 @@
         stepsPage._updatePage();
         showScore(initScore);
 
-        for (let oneOption of ["goal", ...OPTIMIZABLE, "solveTime", "maxSwaps"]) {
+        for (let oneOption of ["goal", ...OPTIMIZABLE, "solveTime", "maxSwaps", "method"]) {
           const val = localStorage.getItem(oneOption);
           if (val) {
             document.getElementById(oneOption).value = val;
           }
         }
         applyGoal();
+        applyMethod();
 
 
         openCogTab();
@@ -816,8 +845,32 @@
         // A new goal must not reuse the best board found for a previous one.
         if (JSON.stringify(weights) !== JSON.stringify(solver.weights)) g.best = null;
         solver.setWeights(weights);
+        const method = document.getElementById("method").value;
+        localStorage.setItem("method", method);
+        let solved;
+        lastRun.compare = null;
+        if (method === "fast") {
+          solver.base = cogInvetory.score;
+          solved = await fastSolver.solve(cogInvetory);
+        } else if (method === "compare") {
+          solver.base = cogInvetory.score;
+          const t0 = performance.now();
+          const fast = await fastSolver.solve(cogInvetory);
+          const fastMs = performance.now() - t0;
+          g.best = null;   // the random search starts fresh, not from an earlier best board
+          const t1 = performance.now();
+          const search = await solver.solve(cogInvetory, solveTime);
+          const searchMs = performance.now() - t1;
+          const startSum = solver.getScoreSum(start.score);
+          const gain = (b) => solver.getScoreSum(b.score) - startSum;
+          lastRun.compare = { fast: fast.score, fastMs, search: search.score, searchMs,
+            winner: gain(fast) > gain(search) ? "fast" : "search" };
+          solved = lastRun.compare.winner === "fast" ? fast : search;
+        } else {
+          solved = await solver.solve(cogInvetory, solveTime);
+        }
         // Same board, but with identical cogs and spare slots chosen to need fewer drags.
-        const full = solver.planMoves(cogInvetory, await solver.solve(cogInvetory, solveTime));
+        const full = solver.planMoves(cogInvetory, solved);
         let best = full;
         const maxSwaps = Math.max(0, Math.floor(getInput("maxSwaps") || 0));
         localStorage.setItem("maxSwaps", maxSwaps);
@@ -835,6 +888,7 @@
           };
         }
         f.printLimitNote();
+        f.printCompareNote();
         lastRun.end = best.score;
         document.getElementById("end").innerText = t("Final") + " " + describeScore(best.score);
 

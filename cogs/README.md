@@ -15,6 +15,9 @@ Changes in this fork:
   (boost shapes, build rate, flaggy rate, player construct EXP, flag speed).
 - "Optimize for" setting: balanced, build rate, player EXP, flaggy rate, flag speed or custom weights.
 - Improved solver and fewer useless moves.
+- "Method" setting: random search (default), the fast step-by-step layout from
+  [Bolero-fk/my_cogtimizer](https://github.com/Bolero-fk/my_cogtimizer) (`FastSolver.js`, made for two characters in the
+  middle with Yang cogs around them), or "Compare both", which runs both and keeps the better board.
 - Construction checklist read from the save: Redox Rates / Sharper Saws talent levels,
   characters off the board or in cog makers, construction levels, Carpenter / Call Me Bob bubbles,
   construction vials, Seesaw statue, Sawsaw Salala star sign, post office box, gem shop and achievement bonuses.
