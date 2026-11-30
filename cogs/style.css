@@ -1,0 +1,855 @@
+@font-face {
+    font-family: 'PressStart';
+    src:
+        url('assets/press-start.k.ttf') format('truetype');
+}
+
+body {
+    max-height: 100vh;
+}
+
+.inputarea {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 2em;
+    padding-left: 10px;
+    padding-top: 10px;
+}
+
+.inputarea textarea {
+    margin-bottom: 1em;
+}
+
+.inputarea button {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: 10px;
+    padding: 10px;
+    margin-right: 6px;
+    box-shadow: 5px 5px 1px black;
+    border: 1px solid #c0d9e3;
+    border-radius: 5px;
+
+    background: linear-gradient(top, transparent 49%, rgba(1,1,1,0.4) 51%);
+    background: -moz-linear-gradient(top, transparent 49%, rgba(1,1,1,0.4) 51%);
+    background: -webkit-linear-gradient(top, transparent 49%, rgba(1,1,1,0.4) 51%);
+    background-color: #608ba7;
+}
+
+.inputarea button:not(:disabled) {
+    cursor: pointer;
+}
+
+.inputarea button:not(:disabled):hover {
+    background-color: #2c485a;
+}
+
+.options {
+    display: flex;
+}
+
+.options > button {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: 10px;
+    line-height: 12px;
+    color: white;
+    text-shadow: 1px 1px 0 black, -1px 1px 0 black, 1px -1px 0 black, -1px -1px 0 black;
+    border: none;
+    /* btn_bg.png is only the dark top/bottom edge; the colour shows through. */
+    background-color: #8a5d36;
+    background-image: url("assets/btn_bg.png");
+    height: 37px;
+    padding: 2px 0;
+    margin-top: auto;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    margin-right: 5px;
+    white-space: nowrap;
+}
+
+/* Middle part: text (and the slider) centred inside the button. */
+.options > button > div:nth-child(2) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 8px;
+}
+
+.options > button:not(:disabled):hover {
+    background-color: #6f4a29;
+}
+
+.options > button:disabled {
+    cursor: default;
+    opacity: .7;
+}
+
+/* Wide enough for "Optimizing..." / "Fitting limit..." so the button doesn't jump while solving. */
+#solvetext {
+    min-width: 16ch;
+}
+
+.options > button:not(:disabled) {
+    cursor: pointer;
+}
+
+.options > button > div:nth-child(1),
+.options > button > div:nth-child(3) {
+    width: 5px;
+    height: 37px;
+    background-image: url("assets/btn_border.png");
+    background-position: left;
+    position: relative;
+    top: -2px;
+}
+
+.options > button > div:nth-child(3) {
+    transform: scale(-1, 1);
+}
+
+.options div.checkbox {
+    width: 35px;
+    height: 15px;
+    background-image: url("assets/slider_off.png");
+}
+
+.options div.checkbox.active {
+    background-image: url("assets/slider_on.png");
+}
+.options div.checkbox:after {
+    content: "";
+    display: block;
+    position: relative;
+    background-image: url("assets/slider.png");
+    width: 11px;
+    height: 11px;
+    top: 2px;
+    left: 2px;
+    background-size: contain;
+}
+
+.options div.checkbox.active:after {
+    left: 22px;
+}
+
+#solve {
+    background-color: #486c13;
+}
+
+#solve:not(:disabled):hover {
+    background-color: #3f6306;
+}
+
+.paginator {
+    display: flex;
+    flex-direction: row;
+}
+
+.paginator > div:nth-child(1),
+.paginator > div:nth-child(3) {
+    background: 10;
+    height: 18px;
+    width: 19px;
+    background-image: url("assets/arrows.png");
+    background-repeat: no-repeat;
+    background-position: 0px center;
+}
+.paginator > div:nth-child(1){
+    transform: rotate(180deg);
+}
+.paginator > div:nth-child(1).hasMore,
+.paginator > div:nth-child(3).hasMore {
+    background-position: -19px center;
+    cursor: pointer;
+}
+
+.paginator > div:nth-child(2) {
+    flex-grow: 1;
+    text-align: center;
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .7em;
+    vertical-align: middle;
+    top: 3px;
+    position: relative;
+}
+
+.menucontainer {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+
+    background-image: -webkit-linear-gradient(left, #ad784a, transparent), url("assets/tabbg.png");
+    border-top: 2px solid #42260a;
+    border-bottom: 2px solid #42260a;
+}
+
+ul.menu {
+    display: flex;
+    flex-direction: row;
+    margin: 0;
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .6em;
+}
+
+ul.menu > li {
+    /* display: inline-block; */
+    list-style-type: none;
+    margin-right: 10px;
+    margin-top: auto;
+
+    text-shadow: 1px 1px 0px black,
+                 1px -1px 0px black,
+                 -1px -1px 0px black,
+                 -1px 1px 0px black;
+
+    border: 1px solid black;
+    border-radius: 10px 10px 0 0;
+    border-bottom: none;
+    
+    background-color: rgba(66, 38, 10, 0.5);
+    
+    color: #f4fcff;
+    display: flex;
+}
+
+ul.menu > li > div {
+    border: 1px solid #ffb789;
+    border-radius: 9px 9px 0 0;
+    border-bottom: none;
+    display: flex;
+}
+
+ul.menu > li > div > div {
+    border: 1px solid #db9f7a;
+    border: 1px solid -webkit-linear-gradient(top, 49% #db9f7a, 50% #bd8764);
+    border-radius: 8px 8px 0 0;
+    border-bottom: none;
+    display: flex;
+}
+
+ul.menu > li > div > div > div {
+    border: 1px solid #402716;
+    border-radius: 7px 7px 0 0;
+    border-bottom: none;
+    padding: 30px 15px 3px;
+}
+
+ul.menu > li:hover {
+    cursor: pointer;
+    background-color: #7d563d;
+}
+
+ul.menu > li.active {
+    background-color: #7d563d;
+}
+
+ul.menu > li#loaderbtn {
+    background-image: url("assets/cpu.png");
+    background-repeat: no-repeat;
+    background-position: top;
+    background-size: 40%;
+}
+
+ul.menu > li#cogbtn {
+    background-image: url("assets/cogboard_tab_bg.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 70%;
+}
+
+.spacer {
+    flex-grow: 2;
+}
+
+.content {
+    border: 4px solid #b47848;
+    color: #f4fcff;
+    display: flex;
+    flex-direction: column;
+    background: url("assets/wooden.png");
+}
+
+.content > div {
+    display: flex;
+}
+
+#result {
+    display: none;
+    flex-direction: row;
+    /* Scroll sideways on narrow windows instead of squeezing the board. */
+    overflow-x: auto;
+}
+
+#result > * {
+    flex-shrink: 0;
+}
+
+#result > #steps {
+    flex-shrink: 1;
+    min-width: 14em;
+}
+
+/* Keep every board row on one line; inline-block cells used to wrap. */
+table.cogboard tr {
+    display: flex;
+    flex-wrap: nowrap;
+}
+
+#advice {
+    padding: 1em;
+    border-top: 4px solid #b47848;
+    background: url("assets/wooden_light.png");
+}
+
+#advice h3 {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .8em;
+}
+
+#advice h4 {
+    font-size: .65em;
+    margin: 1.2em 0 .5em 0;
+}
+
+.advice-hint {
+    margin: .4em 0 0 0;
+    font-size: .9em;
+    opacity: .85;
+}
+
+.advice-group {
+    max-width: 60em;
+}
+
+.advice-item {
+    display: flex;
+    gap: .6em;
+    align-items: flex-start;
+    padding: .35em .5em;
+    margin-bottom: .3em;
+    background: rgba(0, 0, 0, 0.25);
+    border-left: 4px solid transparent;
+}
+
+.advice-item.advice-warn { border-left-color: #ff7567; }
+.advice-item.advice-tip  { border-left-color: #f6cfa7; }
+.advice-item.advice-ok   { border-left-color: #86c870; opacity: .8; }
+
+.advice-mark {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .7em;
+    width: 1.4em;
+    flex: 0 0 auto;
+    padding-top: .2em;
+}
+
+.advice-detail {
+    white-space: pre-line;
+    font-size: .9em;
+    opacity: .85;
+    margin-top: .15em;
+}
+
+.panel-title {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .55em;
+    margin: 0 0 .6em 0;
+}
+
+/* Hidden until the account unlocks at least one tiny-cog slot (World 7). */
+.board-with-sides.no-tiny > table.cogboard:first-child,
+.board-with-sides.no-tiny > table.cogboard:last-child {
+    display: none;
+}
+
+#steps {
+    overflow: auto;
+    min-height: 100px;
+    padding-left: .5em;
+    max-height: 426px;
+}
+
+#steps > p > span {
+    background-position: center;
+    background-size: contain;
+    height: 30px;
+    width: 30px;
+    display: inline-block;
+    position: relative;
+    top: 10px;
+}
+
+table.cogboard tr > td,
+table.cogboard tr > td > div {
+    /* background-size: contain; */
+    background-repeat: no-repeat;
+}
+
+table.cogboard tr > td {
+    position: relative;
+    display: inline-block;
+    height: 45px;
+    width: 45px;
+    max-width: 45px;
+
+    margin: 0 7px 6px 0;
+    border: 1px solid black;
+    border-bottom-width: 2px;
+
+    background-image: url("assets/cog_blank.png");
+}
+
+.info table.cogboard tr > td {
+    background-image: url("assets/cog_bg.png");
+}
+
+.toMove:after {
+    position: absolute;
+    content: '';
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(27, 255, 0, 1);
+    opacity: 0.2;
+}
+
+.info {
+    background: url("assets/wooden_light.png") top right;
+    padding: 1em 1em 0 1em;
+    z-index: 2;
+}
+
+#settings {
+    background-image: url("assets/settingsbg.png");
+    padding: 1em;
+    border-right: 2px solid black;
+    width: 14em;
+}
+
+#currentBoard {
+    padding: 1em 0 0 1em;
+    border-right: 4px solid #b47848;
+}
+
+.board-with-sides {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+/* Tiny-cog side strips sit flush against the main board. */
+.board-with-sides > table.cogboard:first-child,
+.board-with-sides > table.cogboard:last-child {
+    flex: 0 0 auto;
+}
+
+/* Tiny cogs are smaller than regular cogs in-game; shrink both the box and
+   the icon to ~80% of a regular cog slot. */
+.board-with-sides > table.cogboard:first-child tr > td,
+.board-with-sides > table.cogboard:last-child tr > td {
+    height: 27px;
+    width: 27px;
+    max-width: 27px;
+}
+.board-with-sides > table.cogboard:first-child tr > td > div,
+.board-with-sides > table.cogboard:last-child tr > td > div {
+    background-size: contain;
+}
+
+.border {
+    background: url("assets/wooden_border.png") top left repeat-y;
+    width: 30px;
+    z-index: 2;
+}
+
+.stats {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .6em;
+    letter-spacing: -1.5px;background: rgba(0, 0, 0, 0.2);
+    border: 2px solid rgba(0,0,0,0.25);
+    padding: 2px;
+    margin: 1em 0;
+}
+
+h3, h4 {
+    padding: 0;
+    margin: 0;
+}
+
+h4 {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+}
+
+hr {
+    border-top: 2px solid #f4fcff;
+    border-bottom: 2px solid #c0d9e3;
+}
+
+.stats > span * {
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.stats > span > p {
+    font-size: 1.2em;
+}
+
+.stats > .buildrate * {
+    color: #f4fcff;
+    background-image: -webkit-linear-gradient(top, #f4fcff 0%, #f4fcff 51%, #c0d9e3 51%);
+}
+
+.stats > .xpbonus * {
+    color: #f6cfa7;
+    background-image: -webkit-linear-gradient(top, #f6cfa7 0%, #f6cfa7 51%, #d6a17b 51%);
+}
+
+.stats > .flaggyrate * {
+    color: #ffa18d;
+    background-image: -webkit-linear-gradient(top, #ffa18d 0%, #ffa18d 51%, #ff7567 51%);
+}
+
+.stats > .flagspeed * {
+    color: #b8f0a0;
+    background-image: -webkit-linear-gradient(top, #b8f0a0 0%, #b8f0a0 51%, #86c870 51%);
+}
+
+@media (prefers-color-scheme: dark) {
+    body {
+        color: #eee;
+        background: #121212;
+    }
+}
+
+.crow {
+    display: inline-block;
+    width: 40px;
+    height: 58px;
+    background: url("assets/crow.png") top left;
+    animation: crow 1s steps(8) infinite;
+    transform: scale(-1, 1);
+    position: relative;
+    top: 6px;
+}
+
+@keyframes crow {
+    100% { background-position: -320px 0; }
+}
+
+.dice {
+    display: inline-block;
+    width: 70px;
+    height: 70px;
+    background: url("assets/diceroll.png") top left;
+    animation: dice 1s steps(15) infinite;
+    transform: scale(-1, 1);
+    position: relative;
+    top: 6px;
+}
+
+@keyframes dice {
+    100% { background-position: -1050px 0; }
+}
+
+.heart {
+    display: inline-block;
+    width: 38px;
+    height: 66px;
+    background: url("assets/heart.png") top left;
+    animation: heart 1s steps(10) infinite;
+    transform: scale(-1, 1);
+    position: relative;
+    top: -10px;
+}
+
+@keyframes heart {
+    100% { background-position: -390px 0; }
+}
+
+#notify {
+    position: absolute;
+    display: block;
+    text-align: center;
+    width: 100%;
+    left: 0;
+    top: 25vh;
+    text-align: center;
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: 4em;
+    z-index: 1;
+    animation: blink 1s ease-in-out alternate infinite;
+}
+
+#notify > span {
+    color: #f4fcff;
+    background-image: -webkit-linear-gradient(top, #f4fcff 0%, #f4fcff 51%, #c0d9e3 51%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+@keyframes blink {
+    from { opacity: 0%; }
+    to { opacity: 100%; }
+}
+
+.switch {
+    position: absolute;
+    display: block;
+    content: "";
+    z-index: 1000;
+    transition: all 1s ease-in-out;
+    background-repeat: no-repeat;
+    background-repeat: center;
+    left: -1000px;
+    top: -1000px;
+    opacity: 0;
+}
+
+/* Notification Banner */
+.notification-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #5c3d2e 0%, #8b5a3c 50%, #5c3d2e 100%);
+    border-bottom: 3px solid #42260a;
+    padding: 10px 40px 10px 20px;
+    position: relative;
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: 0.6em;
+    color: #f4fcff;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.notification-banner.hidden {
+    display: none;
+}
+
+.notification-text {
+    text-align: center;
+}
+
+.notification-text a {
+    color: #ffd700;
+    text-decoration: none;
+}
+
+.notification-text a:hover {
+    text-decoration: underline;
+}
+
+.notification-close {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #f4fcff;
+    font-size: 1.5em;
+    cursor: pointer;
+    padding: 0 8px;
+    line-height: 1;
+    opacity: 0.8;
+}
+
+.notification-close:hover {
+    opacity: 1;
+    color: #ffd700;
+}
+
+/* Language switch in the top menu */
+.lang-select {
+    font-family: 'PressStart', 'Press Start 2P', monospace;
+    font-size: .55em;
+    color: #f4fcff;
+    display: flex;
+    align-items: center;
+    gap: .6em;
+    margin-right: 1em;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.lang-select select {
+    font-size: 1.6em;
+}
+
+/* Step-by-step guide under the board. */
+#stepguide {
+    color: white;
+    font-size: 11px;
+    line-height: 1.9;
+    max-width: 640px;
+    margin: .4em 0 .8em;
+}
+
+#stepguide .guide-text {
+    margin: 0 0 .5em;
+}
+
+#stepguide .guide-text b {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+    border-radius: 50%;
+    background: #ffeb3b;
+    color: black;
+    text-align: center;
+}
+
+#stepguide .cogicon {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    vertical-align: middle;
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+}
+
+#stepguide .cogicon.empty {
+    background-image: url("assets/cog_bg.png");
+}
+
+.guide-btn {
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    margin: 0 .5em .4em 0;
+    padding: .5em .9em;
+    color: #ffeb3b;
+    background: #3b2a17;
+    border: 2px solid black;
+}
+
+.guide-btn:hover {
+    background: #5a4123;
+}
+
+/* The two slots of the current swap: pulsing outline and a 1 / 2 badge. */
+table.cogboard tr > td.toMove {
+    outline: 3px solid #ffeb3b;
+    outline-offset: 1px;
+    z-index: 1;
+    animation: guide-pulse .8s ease-in-out infinite alternate;
+}
+
+@keyframes guide-pulse {
+    from { outline-color: #ffeb3b; }
+    to { outline-color: #ff5722; }
+}
+
+td.toMove[data-mark]::before {
+    content: attr(data-mark);
+    position: absolute;
+    top: -9px;
+    left: -9px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+    border-radius: 50%;
+    background: #ffeb3b;
+    color: black;
+    font-size: 11px;
+    text-align: center;
+    z-index: 3;
+}
+
+#steps > p.current {
+    background: rgba(255, 235, 59, .25);
+}
+
+#limitnote {
+    color: #ffeb3b;
+    font-size: 11px;
+    line-height: 1.7;
+    white-space: pre-line;
+    max-width: 640px;
+    margin: .4em 0 0;
+}
+
+/* "Show cog stats?": short colored numbers on top of each cog. */
+.cogstats {
+    position: absolute;
+    left: 1px;
+    bottom: 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    pointer-events: none;
+    font: bold 9px/9px Arial, sans-serif;
+    text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+    z-index: 2;
+}
+
+.cogstats i {
+    font-style: normal;
+}
+
+.cogstats .s-build { color: #ffe066; }
+.cogstats .s-flaggy { color: #ff8fb1; }
+.cogstats .s-exp { color: #7fd4ff; }
+.cogstats .s-flag { color: #8dff7a; }
+
+/* Game-style number in the bottom-right corner of a cog (Build / Flaggy / EXP view). */
+.gamenumber {
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    pointer-events: none;
+    color: white;
+    font: 8px/8px 'PressStart', 'Press Start 2P', monospace;
+    text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+    z-index: 2;
+}
+
+/* Player head + hat: 65px canvas drawn 1:1, centered on the 45px tile and
+   allowed to overhang it like in the game. */
+table.cogboard tr > td > div.player-icon {
+    position: absolute;
+    left: -10px;
+    top: -10px;
+    width: 65px !important;
+    height: 65px !important;
+    background-size: 65px 65px;
+    image-rendering: pixelated;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.player-icon .cogstats {
+    left: 11px;
+    bottom: 11px;
+}
+
+.player-icon .gamenumber {
+    right: 12px;
+    bottom: 11px;
+}
+
+/* Banner above a placed flag ("collected/needed"), like the game's red label. */
+.flaglabel {
+    position: absolute;
+    left: 50%;
+    top: -11px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    pointer-events: none;
+    padding: 3px 6px 2px;
+    color: white;
+    background: #b8282f;
+    border: 2px solid #5a1015;
+    border-radius: 6px;
+    font: 8px/8px 'PressStart', 'Press Start 2P', monospace;
+    text-shadow: 1px 1px 0 #000;
+    z-index: 3;
+}
+
+body.hide-flag-labels .flaglabel {
+    display: none;
+}

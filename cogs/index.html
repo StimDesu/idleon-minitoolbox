@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+
+    <!-- Same pixel font with Cyrillic glyphs, used where the bundled PressStart has none -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+    <link rel="stylesheet" href="style.css?v=14" />
+    <script type="text/javascript" src="i18n.js?v=18"></script>
+    <script type="text/javascript" src="Solver.js?v=7"></script>
+    <script type="text/javascript" src="CogInventory.js?v=8"></script>
+    <script type="text/javascript" src="BoardRenderer.js?v=11"></script>
+    <script type="text/javascript" src="StarData.js?v=8"></script>
+    <script type="text/javascript" src="Advisor.js?v=10"></script>
+    <script type="text/javascript" src="HatData.js"></script>
+    <script type="text/javascript" src="FlagData.js"></script>
+    <script type="text/javascript" src="PlayerRenderer.js?v=6"></script>
+    <script type="text/javascript" src="Paginator.js?v=5"></script>
+    
+    <title>Cogtimizer</title>
+  </head>
+  <body>
+    <div id="notification-banner" class="notification-banner">
+      <span class="notification-text" data-i18n-html="banner"></span>
+      <button class="notification-close" onclick="dismissNotification()">&times;</button>
+    </div>
+    <div class="menucontainer">
+      <ul class="menu">
+        <li id="loaderbtn" class="active"><div><div><div data-i18n="Loader">Loader</div></div></div></li>
+        <li id="cogbtn"><div><div><div data-i18n="Cogs">Cogs</div></div></div></li>
+      </ul>
+      <div class="options">
+        <button id="settingsbtn">
+          <div></div>
+          <div>
+            <span data-i18n="Settings">Settings</span>
+            <div class="checkbox"></div>
+          </div>
+          <div></div>
+        </button>
+        <button id="solve" >
+          <div></div>
+          <div id="solvetext" data-i18n="Solve">Solve</div>
+          <div></div>
+        </button>
+      </div>
+      <div class="spacer"></div>
+      <label class="lang-select"><span data-i18n="Language">Language</span>
+        <select id="lang">
+          <option value="en">English</option>
+          <option value="ru">Русский</option>
+        </select>
+      </label>
+      <div class="crow"></div>
+    </div>
+    <div class="content">
+      <div id="loader">
+      <div class="inputarea">
+        <div style="margin-bottom: 8px;" data-i18n="loaderHelp"></div>
+        <textarea type="textarea" id="input" rows="10" cols="100"></textarea>
+        <div>
+          <button id="load" style="max-width: 15ch;" data-i18n="Load">Load</button>
+        </div>
+      </div>
+    </div>
+      <div id="result">
+        <div id="notify">
+          <span data-i18n="Please">Please</span>
+          <span data-i18n="load">load</span>
+          <span data-i18n="a">a</span>
+          <span data-i18n="savegame">savegame</span>
+        </div>
+        <div class="info">
+          <p class="panel-title" data-i18n="Spare cogs" data-i18n-title="Cogs in your spare inventory (not on the board). The solver can move them onto the board.">Spare cogs</p>
+          <div id="spare">---Placeholder---</div>
+          <div id="sparepage"></div>
+          <div class="stats">
+            <span class="buildrate">
+              <h3 data-i18n="Total Build Rate">Total Build Rate</h3>
+              <p id="buildrate">N/A</p>
+            </span>
+            <span class="xpbonus">
+              <h3 data-i18n="Player Construct EXP">Player Construct EXP</h3>
+              <p id="xpbonus">N/A</p>
+            </span>
+            <span class="flaggyrate">
+              <h3 data-i18n="Flaggy Rate" data-i18n-title="The same number as Flaggy Rate in the game." title="The same number as Flaggy Rate in the game.">Flaggy Rate</h3>
+              <p id="flaggyrate">N/A</p>
+            </span>
+            <span class="flagspeed" data-i18n-title="Not shown in the game. How much flaggy all placed flags get per hour together: each flag fills at the Flaggy Rate, faster if a cog with a flag speed bonus covers it. Without such cogs it is just Flaggy Rate times the number of flags." title="Not shown in the game. How much flaggy all placed flags get per hour together: each flag fills at the Flaggy Rate, faster if a cog with a flag speed bonus covers it. Without such cogs it is just Flaggy Rate times the number of flags.">
+              <h3 data-i18n="Flag Speed">Flag Speed</h3>
+              <p id="flagspeed">N/A</p>
+            </span>
+          </div>
+        </div>
+        <div class="border" id="border"></div>
+        <div id="settings" style="display: none;">
+          <p>
+            <label for="flaggyShop" data-i18n="Gem Shop Flaggy upgrades">Gem Shop Flaggy upgrades</label><br />
+            <input type="number" id="flaggyShop" value="0" style="width:6ch" disabled=true></input>
+          </p>
+          <p>
+            <label for="goal" data-i18n="Optimize for">Optimize for</label><br />
+            <select id="goal">
+              <option value="balanced" data-i18n="Balanced (build + EXP + flaggy)">Balanced (build + EXP + flaggy)</option>
+              <option value="buildRate" data-i18n="Build rate only">Build rate only</option>
+              <option value="playerXp" data-i18n="Player construct EXP only">Player construct EXP only</option>
+              <option value="flaggy" data-i18n="Flaggy rate only">Flaggy rate only</option>
+              <option value="flagSpeed" data-i18n="Flag speed only" data-i18n-title="Not shown in the game. How much flaggy all placed flags get per hour together: each flag fills at the Flaggy Rate, faster if a cog with a flag speed bonus covers it. Without such cogs it is just Flaggy Rate times the number of flags." title="Not shown in the game. How much flaggy all placed flags get per hour together: each flag fills at the Flaggy Rate, faster if a cog with a flag speed bonus covers it. Without such cogs it is just Flaggy Rate times the number of flags.">Flag speed only</option>
+              <option value="custom" data-i18n="Custom weights">Custom weights</option>
+            </select>
+          </p>
+          <p class="weights" data-i18n="Weights are relative: 1 for build and 2 for flaggy means +1% flaggy is worth +2% build.">Weights are relative: 1 for build and 2 for flaggy means +1% flaggy is worth +2% build.</p>
+          <p class="weights">
+            <label for="buildRate" data-i18n="Build rate weight">Build rate weight</label><br />
+            <input type="number" id="buildRate" value="1" step="0.1" style="width:6ch"></input>
+          </p>
+          <p class="weights">
+            <label for="playerXp" data-i18n="Player EXP weight">Player EXP weight</label><br />
+            <input type="number" id="playerXp" value="1" step="0.1" style="width:6ch"></input>
+          </p>
+          <p class="weights">
+            <label for="flaggy" data-i18n="Flaggy rate weight">Flaggy rate weight</label><br />
+            <input type="number" id="flaggy" value="1" step="0.1" style="width:6ch"></input>
+          </p>
+          <p class="weights">
+            <label for="flagSpeed" data-i18n="Flag speed weight" data-i18n-title="Not shown in the game. How much flaggy all placed flags get per hour together: each flag fills at the Flaggy Rate, faster if a cog with a flag speed bonus covers it. Without such cogs it is just Flaggy Rate times the number of flags." title="Not shown in the game. How much flaggy all placed flags get per hour together: each flag fills at the Flaggy Rate, faster if a cog with a flag speed bonus covers it. Without such cogs it is just Flaggy Rate times the number of flags.">Flag speed weight</label><br />
+            <input type="number" id="flagSpeed" value="0" step="0.1" style="width:6ch"></input>
+          </p>
+          <p>
+            <label for="solveTime" data-i18n="Solve times (ms)">Solve times (ms)</label><br />
+            <input type="number" id="solveTime" value="2500" style="width:10ch"></input>
+          </p>
+          <p>
+            <label for="maxSwaps" data-i18n="Max swaps (0 = no limit)" data-i18n-title="Find the best board you can reach with at most this many drags in the game.">Max swaps (0 = no limit)</label><br />
+            <input type="number" id="maxSwaps" value="0" min="0" style="width:10ch"></input>
+          </p>
+          <h4 data-i18n="Misc.">Misc.</h4>
+          <hr />
+          <p>
+            <label for="cogNumbers" data-i18n="Numbers on cogs" data-i18n-title="Build / Flaggy / EXP: the same number the game shows on each cog in that board view, with boosts from the cogs around it and the game's rounding. All stats: every stat in color. Hover a cog for details." title="Build / Flaggy / EXP: the same number the game shows on each cog in that board view, with boosts from the cogs around it and the game's rounding. All stats: every stat in color. Hover a cog for details.">Numbers on cogs</label><br />
+            <select id="cogNumbers">
+              <option value="off" data-i18n="None">None</option>
+              <option value="build" data-i18n="Build (as in game)">Build (as in game)</option>
+              <option value="flaggy" data-i18n="Flaggy (as in game)">Flaggy (as in game)</option>
+              <option value="exp" data-i18n="EXP (as in game)">EXP (as in game)</option>
+              <option value="all" data-i18n="All stats" data-i18n-title="Numbers on the cogs: yellow = build rate, pink = flaggy, blue = construct EXP; +N% = boost to the cogs around it (green = flag speed). Hover a cog for details." title="Numbers on the cogs: yellow = build rate, pink = flaggy, blue = construct EXP; +N% = boost to the cogs around it (green = flag speed). Hover a cog for details.">All stats</option>
+            </select>
+          </p>
+          <p>
+            <label for="flagLabels" data-i18n="Show flag progress" data-i18n-title="The red collected/needed banner above each placed flag, as in the game." title="The red collected/needed banner above each placed flag, as in the game.">Show flag progress</label>
+            <input type="checkbox" id="flagLabels" checked />
+          </p>
+          <p>
+            <label for="showSolved" data-i18n="Directly show solved board">Directly show solved board</label>
+            <input type="checkbox" id="showSolved" />
+          </p>
+        </div>
+        <div id="currentBoard">
+        </div>
+        <div id="steps"></div>
+      </div>
+      <div id="advice" style="display: none;"></div>
+    </div>
+    <p id="start"></p>
+    <p id="end"></p>
+    <script type="text/javascript">
+      applyI18n();
+      document.getElementById("lang").value = LANG;
+      document.getElementById("lang").addEventListener("change", (ev) => setLang(ev.target.value));
+
+      function dismissNotification() {
+        document.getElementById('notification-banner').classList.add('hidden');
+        localStorage.setItem('notificationDismissed', 'true');
+      }
+
+      // Check if notification was previously dismissed
+      if (localStorage.getItem('notificationDismissed') === 'true') {
+        document.getElementById('notification-banner').classList.add('hidden');
+      }
+
+      function createSwitchAnimation() {
+        let fromDiv,
+            timerID;
+
+        fromDiv = document.createElement("div");
+        document.body.appendChild(fromDiv);
+
+        return function animateSwitch(fromElem, targetBoundingRect) {
+          fromDiv.className = "";
+
+          Object.values(fromElem.style)
+            .filter((v) => !(v in ["height", "width", "position"]))
+            .forEach((key) => {
+              let value = fromElem.style[key];
+              fromDiv.style[key] = value;
+            });
+
+          const bounds = fromElem.getBoundingClientRect();
+          fromDiv.style.width = bounds.width + "px";
+          fromDiv.style.height = bounds.height + "px";
+          fromDiv.style.top = bounds.top + "px";
+          fromDiv.style.left = bounds.left + "px";
+          
+          clearTimeout(timerID);
+          timerID = setTimeout(() => {
+            fromDiv.className = "switch";
+
+            const bounds = targetBoundingRect;
+            fromDiv.style.width = bounds.width + "px";
+            fromDiv.style.height = bounds.height + "px";
+            fromDiv.style.top = bounds.top + "px";
+            fromDiv.style.left = bounds.left + "px";
+          }, 10);
+        }
+      }
+
+      const animateSwitchFrom = createSwitchAnimation();
+      const animateSwitchTo = createSwitchAnimation();
+
+      const player = new PlayerRenderer();
+      window.player = player;
+
+      const ROWS = 8;
+      const COLUMNS = 12;
+      const OPTIMIZABLE = ["buildRate", "playerXp", "flaggy", "flagSpeed"];
+      const GOAL_PRESETS = {
+        balanced: { buildRate: 1, playerXp: 1, flaggy: 1, flagSpeed: 0 },
+        // The small weights keep the other stats from dropping when it gains nothing.
+        buildRate: { buildRate: 1, playerXp: 0.01, flaggy: 0.01, flagSpeed: 0 },
+        playerXp: { buildRate: 0.01, playerXp: 1, flaggy: 0.01, flagSpeed: 0 },
+        flaggy: { buildRate: 0.01, playerXp: 0.01, flaggy: 1, flagSpeed: 0 },
+        flagSpeed: { buildRate: 0.01, playerXp: 0.01, flaggy: 0, flagSpeed: 1 },
+      };
+
+      const getInput = (id) => Number.parseFloat(document.getElementById(id).value);
+
+      function applyGoal() {
+        const goal = document.getElementById("goal").value;
+        const preset = GOAL_PRESETS[goal];
+        for (const elem of document.querySelectorAll("#settings .weights")) {
+          elem.style.display = preset ? "none" : "";
+        }
+        if (preset) {
+          for (const key of OPTIMIZABLE) document.getElementById(key).value = preset[key];
+        }
+      }
+      document.getElementById("goal").addEventListener("change", applyGoal);
+
+      function showScore(score, start) {
+        const diff = (key) => start ? mmoifyNumber(score[key] - start[key]) : mmoifyNumber(score[key], false);
+        const pct = (key) => start && start[key] ? ` (${(100 * (score[key] / start[key] - 1)).toFixed(1)}%)` : "";
+        const hr = t("/HR");
+        document.getElementById("buildrate").innerText = `${diff("buildRate")}${hr}${pct("buildRate")}`;
+        document.getElementById("xpbonus").innerText = `${diff("playerXp")}${hr}${pct("playerXp")}, ${t("bonus")} ${mmoifyNumber(score.expBonus, false)}%`;
+        document.getElementById("flaggyrate").innerText = `${diff("flaggy")}${hr}${pct("flaggy")}`;
+        document.getElementById("flagspeed").innerText = `${diff("flagSpeed")}${hr}${pct("flagSpeed")}`;
+        lastScores = [score, start];
+      }
+      let lastScores = null;
+
+      function describeScore(score) {
+        return t("BuildRate: {build}/HR, Player EXP: {xp}/HR (+{bonus}%), Flaggy: {flaggy}/HR, Flag speed: {flag}/HR", {
+          build: mmoifyNumber(score.buildRate, false), xp: mmoifyNumber(score.playerXp, false), bonus: score.expBonus,
+          flaggy: mmoifyNumber(score.flaggy, false), flag: mmoifyNumber(score.flagSpeed, false) });
+      }
+      const getFlaggyShop = getInput.bind(null, "flaggyShop");
+
+      const createElem = function createElem(tagName, style=undefined) {
+        const elem = document.createElement(tagName);
+        if (style) {
+          elem.style = style;
+        }
+        return elem;
+      }
+      
+      window.g = {
+        cogs: {},
+        board: [],
+        best: null
+      };
+      window.f = {};
+
+      window.boardRenderer = new BoardRenderer(ROWS, COLUMNS, "board");
+      window.spareRenderer = new BoardRenderer(40, 3, "spare", 5);
+      // W7 tiny-cog side strips: 12 slots each, flanking the main board.
+      window.smallLeftRenderer = new BoardRenderer(12, 1, "smallLeft", 12);
+      window.smallRightRenderer = new BoardRenderer(12, 1, "smallRight", 12);
+      window.solver = new Solver();
+      window.cogInvetory = new CogInventory();
+
+      window.sparePage = new Paginator("sparepage", window.spareRenderer._pageCount, 1);
+      window.sparePage.addEventListener("change", (ev) => {
+        window.spareRenderer.showPage(ev.page);
+      });
+
+      const boardElem = document.getElementById("currentBoard");
+      boardElem.innerHTML = "";
+      // boardElem.appendChild(table);
+      const boardRow = createElem("div");
+      boardRow.className = "board-with-sides";
+      for (const renderer of [window.smallLeftRenderer, window.boardRenderer, window.smallRightRenderer]) {
+        const table = renderer.createHTMLElement();
+        if (renderer !== window.boardRenderer) {
+          table.dataset.i18nTitle = "Tiny cog slot (World 7). Tiny cogs give a global bonus and are not moved by the solver.";
+        }
+        boardRow.appendChild(table);
+      }
+      applyI18n(boardRow);
+      boardElem.appendChild(boardRow);
+
+      const stepContainer = createElem("div");
+      stepContainer.id = "stepspage";
+      boardElem.appendChild(stepContainer);
+      const stepsPage = new Paginator("stepspage", 0, 0, "Step");
+      stepsPage.addEventListener("change", stepsChangeHandler);
+
+      // Step-by-step guide: one swap at a time, the two slots are highlighted on the board.
+      const guideElem = createElem("div");
+      guideElem.id = "stepguide";
+      boardElem.appendChild(guideElem);
+      const guide = { active: false, done: false };
+
+      // "Numbers on cogs": game-style or full stats on the cogs and in the step list, redrawn right away.
+      const numbersSelect = document.getElementById("cogNumbers");
+      numbersSelect.value = localStorage.getItem("cogNumbers") || (localStorage.getItem("showStats") === "1" ? "all" : "off");
+      BoardRenderer.numbers = numbersSelect.value;
+      numbersSelect.addEventListener("change", () => {
+        BoardRenderer.numbers = numbersSelect.value;
+        localStorage.setItem("cogNumbers", numbersSelect.value);
+        for (const renderer of [window.boardRenderer, window.spareRenderer, window.smallLeftRenderer, window.smallRightRenderer]) {
+          renderer.rerender();
+        }
+        if (optimalSteps && optimalSteps.length) {
+          f.printOptimalSteps(optimalSteps);
+          if (guide.done) f.finishGuide();
+          else stepsPage.goto(stepsPage.pageIndex);
+        }
+      });
+
+      // "Show flag progress": hides the banners above flags with a class on <body>.
+      const flagLabelsBox = document.getElementById("flagLabels");
+      flagLabelsBox.checked = localStorage.getItem("flagLabels") !== "0";
+      document.body.classList.toggle("hide-flag-labels", !flagLabelsBox.checked);
+      flagLabelsBox.addEventListener("change", () => {
+        localStorage.setItem("flagLabels", flagLabelsBox.checked ? "1" : "0");
+        document.body.classList.toggle("hide-flag-labels", !flagLabelsBox.checked);
+      });
+
+      // What the swap limit costs compared with the unlimited solution.
+      const limitElem = createElem("p");
+      limitElem.id = "limitnote";
+      limitElem.style.display = "none";
+      boardElem.insertBefore(limitElem, guideElem);
+      f.printLimitNote = () => {
+        const limit = lastRun && lastRun.limit;
+        limitElem.style.display = limit ? "" : "none";
+        if (!limit) return;
+        limitElem.innerText = t("Swap limit {n}: {kept}% of the possible gain kept ({full} swaps without the limit).",
+          { n: limit.limit, kept: limit.kept.toFixed(1), full: limit.fullSwaps }) +
+          "\n" + t("Without the limit:") + " " + describeScore(limit.fullScore);
+      };
+
+      window.addEventListener("keyup", (ev) => {
+        if (ev.key == "ArrowLeft") {
+          if (guide.done) stepsPage.goto(stepsPage.pageIndex);
+          else stepsPage.prev(ev);
+        } else if (ev.key == "ArrowRight") {
+          if (guide.active && !guide.done && stepsPage.pageIndex === stepsPage.pageCount - 1) f.finishGuide();
+          else stepsPage.next(ev);
+        }
+      }, true);
+
+      const spareElem = document.getElementById("spare");
+      const spareParent = spareElem.parentNode;
+      spareParent.insertBefore(window.spareRenderer.createHTMLElement(), spareElem);
+      spareParent.removeChild(spareElem);
+
+      const settingsBtn = document.getElementById("settingsbtn");
+      const slider = settingsBtn.querySelector(".checkbox");
+      const settingsPage = document.getElementById("settings");
+      const borderElem = document.getElementById("border");
+      settingsBtn.addEventListener("click", () => {
+        const active = slider.classList.contains("active");
+        if (active) {
+          slider.classList.remove("active");
+          settingsPage.style.display = "none";
+        } else {
+          openCogTab();
+
+          slider.classList.add("active");
+          settingsPage.style.display = "";
+        }
+      })
+      
+      f.verifyBoardIntegrity = (board) => {
+        for (let y = 0; y < board.length; y++) {
+          for (let x = 0; x < board[y].length; x++) {
+            if (board[y][x].blocked) continue;
+            const tempPos = board[y][x].position();
+            if (tempPos.x !== x || tempPos.y !== y) {
+              debugger;
+            }
+          }
+        }
+      }
+      
+      f.printBoard = (board, cord1={},cord2={}) => {
+        // Boosts from surrounding cogs, for the game-style numbers on the board.
+        const grid = board.inventory._bonusGrid();
+        for (let key = 0; key < grid.length; key++) {
+          const cog = board.inventory.cogs[key];
+          if (cog) cog.boost = grid[key];
+        }
+        for (let i = 0; i < board.length; i++) {
+          const row = createElem("tr");
+
+          for (let j = 0; j < board[i].length; j++) {
+            window.boardRenderer.set(i, j, board[i][j]);
+          }
+        }
+
+        console.log("Board updated");
+      }
+
+      f.printSmallCogs = (inventory) => {
+        // Left strip = slots 228-239 (t=0-11), right strip = 240-251 (t=12-23).
+        // Locked slots (FlagUnlock[96+t] !== -11) render like blocked board cells.
+        const locked = { blocked: true, fixed: true };
+        // Only show the side strips once at least one tiny-cog slot is unlocked.
+        boardRow.classList.toggle("no-tiny", !inventory.smallSlotUnlocked.some(Boolean));
+        for (let row = 0; row < 12; row++) {
+          window.smallLeftRenderer.set(row, 0,
+            inventory.smallSlotUnlocked[row] ? inventory.smallCogs[228 + row] : locked);
+          window.smallRightRenderer.set(row, 0,
+            inventory.smallSlotUnlocked[12 + row] ? inventory.smallCogs[240 + row] : locked);
+        }
+      }
+
+      f.printSpare = (inventory) => {
+        for (let i = 108; i < 228; i++) {
+          const cog = inventory.cogs[i] || inventory.smallCogs[i];
+          if (cog) cog.boost = null;
+          const index = (i - 108);
+          const row = Math.floor(index / 3);
+          const col = index % 3;
+          window.spareRenderer.set(row, col, cog);
+        }
+      }
+      
+      function yield() {
+        return new Promise(r=>setTimeout(r,1));
+      }
+      
+      f.printMove = (stepNumber, board, cog1, cog2, pos1, pos2, showStats = false) => {
+        const toAdd = createElem("p");
+
+        let text = t("Switch {from} [{fx}|{fy}]", { from: t(pos1.location), fx: pos1.x + 1, fy: pos1.y + 1 });
+        if (showStats) {
+          text += ` (${cog1.buildRate || 0}:${cog1.expBonus || 0}:${cog1.flaggy || 0})`;
+        }
+        text += ` <span style="background-image: url('${(cog1.icon && cog1.icon.path) || "assets/cog_bg.png"}')"></span> ` + t("with {to} [{tx}|{ty}]", { to: t(pos2.location), tx: pos2.x + 1, ty: pos2.y + 1 });
+        if (showStats) {
+          text += ` (${cog2.buildRate || 0}:${cog2.expBonus || 0}:${cog2.flaggy || 0})`;
+        }
+        text += ` <span style="background-image: url('${(cog2.icon && cog2.icon.path) || "assets/cog_bg.png"}')"></span>`;
+
+        toAdd.innerHTML = text;
+
+        toAdd.onclick = () => {
+          stepsPage.goto(stepNumber);
+        }
+        document.getElementById("steps").appendChild(toAdd);
+      }
+      
+      f.getOptimalSteps = (board, cogs) => {
+        const steps = [];
+        
+        const cogsToMove = Object.values(cogs)
+          .map(c=>{return new Cog(c)})
+          .filter((c) => c.key !== c.initialKey);
+
+        const interimCogs = {};
+        for (const cog of cogsToMove) {
+          interimCogs[cog.initialKey] = cog;
+        }
+
+        // Multi-step movements
+        let tuple;
+        while (tuple = Object.entries(interimCogs)[0]) {
+          const [key, cog] = tuple;
+          const targetCog = interimCogs[cog.key] || { icon: "Blank", key, position: cog.position.bind(cog) };
+          if (targetCog === cog) {
+            delete interimCogs[key];
+            continue;
+          }
+          interimCogs[key] = targetCog;
+          steps.push({
+            board,
+            cog,
+            targetCog,
+            keyFrom: Number.parseInt(key),
+            keyTo: Number.parseInt(cog.key)
+          });
+          delete interimCogs[cog.key];
+        }
+
+        return steps;
+      }
+
+      // "board, row 2, column 5" / "spare, page 1, row 3, column 2" — the spare panel shows 5 rows per page.
+      const describePlace = (pos) => {
+        if (pos.location === "spare") {
+          const rows = window.spareRenderer._visibleRows;
+          return t("spare: page {p}, row {r}, column {c}", { p: Math.floor(pos.y / rows) + 1, r: pos.y % rows + 1, c: pos.x + 1 });
+        }
+        return t("board: row {r}, column {c}", { r: pos.y + 1, c: pos.x + 1 });
+      };
+      const cogIcon = (cog) => cog && cog.icon && cog.icon.path
+        ? `<span class="cogicon" style="background-image: url('${cog.icon.path}')"></span>`
+        : `<span class="cogicon empty"></span>`;
+      const guideButton = (label, onclick) => {
+        const btn = createElem("button");
+        btn.className = "guide-btn";
+        btn.innerText = label;
+        btn.onclick = onclick;
+        guideElem.appendChild(btn);
+      };
+
+      f.renderGuide = (page) => {
+        guideElem.innerHTML = "";
+        if (!optimalSteps || optimalSteps.length === 0) return;
+        const total = optimalSteps.length;
+        if (!guide.active) {
+          guideButton(t("Step by step ({n} swaps)", { n: total }), () => {
+            guide.active = true;
+            stepsPage.goto(0);
+          });
+          return;
+        }
+        const text = createElem("p");
+        text.className = "guide-text";
+        if (guide.done) {
+          text.innerText = t("All {n} swaps done. The board now matches the optimized layout.", { n: total });
+        } else {
+          const step = optimalSteps[page];
+          const pos1 = step.cog.position(step.keyFrom), pos2 = step.targetCog.position(step.keyTo);
+          const target = step.targetCog.icon && step.targetCog.icon.path ? cogIcon(step.targetCog) : t("the empty slot");
+          text.innerHTML = t("Step {n} of {total}", { n: page + 1, total }) + ": " +
+            t("drag {cog} ({from}) onto {target} ({to})", {
+              cog: cogIcon(step.cog), from: `<b>1</b> ${describePlace(pos1)}`,
+              target, to: `<b>2</b> ${describePlace(pos2)}`,
+            });
+        }
+        guideElem.appendChild(text);
+        guideButton("◀ " + t("Back"), () => guide.done ? stepsPage.goto(stepsPage.pageIndex) : stepsPage.prev(new Event("click")));
+        if (!guide.done) {
+          guideButton(t("Done, next") + " ▶", () => page === total - 1 ? f.finishGuide() : stepsPage.next(new Event("click")));
+        }
+        guideButton(t("Close"), () => {
+          guide.active = false;
+          guide.done = false;
+          stepsPage.goto(0);
+        });
+      };
+
+      // After the last swap: show the finished board without highlights.
+      f.finishGuide = () => {
+        const clone = cogInvetory.clone();
+        for (const step of optimalSteps) clone.move(step.keyFrom, step.keyTo);
+        f.printBoard(clone.board);
+        f.printSpare(clone);
+        guide.done = true;
+        f.renderGuide(optimalSteps.length - 1);
+      };
+
+      f.printOptimalSteps = (steps) => {
+        document.getElementById("steps").innerHTML = "";
+        const showStats = BoardRenderer.numbers !== "off";
+
+        for (let i = 0; i < steps.length; i++) {
+          const step = steps[i];
+          f.printMove(
+            i,
+            step.board,
+            step.cog,
+            step.targetCog,
+            step.cog.position(step.keyFrom),
+            step.targetCog.position(step.keyTo),
+            showStats);
+        }
+      }
+
+      function mmoifyNumber(num, addSign = true) {
+        let str = num;
+        //Fix from https://github.com/Monoblos/cogtimizer/pull/7/files, thanks https://github.com/Xythium
+        const abs = Math.abs(num);
+
+        if (abs >= 1_000_000_000_000) {
+            str = (Math.ceil(num / 10_000_000_000) / 100) + "T";
+        } else if (abs >= 1_000_000_000) {
+            str = (Math.ceil(num / 10_000_000) / 100) + "B";
+        } else if (abs >= 1_000_000) {
+            str = (Math.ceil(num / 10_000) / 100) + "M";
+        } else if (abs >= 1000) {
+            str = (Math.ceil(num / 10) / 100) + "K";
+        } else if (abs >= 10) {
+            str = Math.round(num);
+        } else {
+            // Exact board totals are fractional; keep one decimal for small values.
+            str = Math.round(num * 10) / 10;
+        }
+
+        if (addSign && num >= 0) {
+          str = "+" + str;
+        }
+
+        return str.toString();
+      }
+
+      function showLoadError(msg) {
+        let el = document.getElementById("loadError");
+        if (!el) {
+          el = createElem("p");
+          el.id = "loadError";
+          el.style.color = "#ff8a8a";
+          el.style.maxWidth = "90ch";
+          document.querySelector(".inputarea").appendChild(el);
+        }
+        el.textContent = msg || "";
+        el.style.display = msg ? "" : "none";
+      }
+
+      function load(save) {
+        try {
+          cogInvetory.load(save);
+        } catch (e) {
+          console.error("Failed to load save:", e);
+          showLoadError((e && e.message) || t("Could not read the save data."));
+          openLoaderTab();
+          return;
+        }
+        console.log("Loading");
+        // A valid save that has no cogs / no unlocked slots can't be optimized.
+        if (cogInvetory.cogKeys.length === 0 || cogInvetory.availableSlotKeys.length === 0) {
+          showLoadError(t("Loaded, but the cog board looks empty (no cogs or no unlocked slots). Have you used the Construction cog board in-game and refreshed your profile on idleonefficiency.com?"));
+        } else {
+          showLoadError("");
+        }
+        // Fetch Gem-Shop flaggy upgrades
+        document.getElementById("flaggyShop").value = cogInvetory.flaggyShopUpgrades;
+        sparePage.goto(0);
+        // Every spare slot is redrawn, empty ones included, so cogs from a
+        // previously loaded save can't stay behind.
+        f.printSpare(cogInvetory);
+        // The best board found for the previous save must not be reused.
+        g.best = null;
+        lastRun = null;
+        document.getElementById("start").innerText = "";
+        document.getElementById("end").innerText = "";
+
+        const initScore = cogInvetory.score;
+        f.printBoard(cogInvetory.board);
+        f.printSmallCogs(cogInvetory);
+        lastSave = save;
+        f.printAdvice(save);
+
+        document.getElementById("solve").disabled = "";
+        document.getElementById("steps").innerHTML = "";
+        optimalSteps = undefined;
+        guide.active = false;
+        guide.done = false;
+        f.renderGuide(0);
+        f.printLimitNote();
+        stepsPage.pageCount = 0;
+        stepsPage.pageIndex = -1;
+        stepsPage._updatePage();
+        showScore(initScore);
+
+        for (let oneOption of ["goal", ...OPTIMIZABLE, "solveTime", "maxSwaps"]) {
+          const val = localStorage.getItem(oneOption);
+          if (val) {
+            document.getElementById(oneOption).value = val;
+          }
+        }
+        applyGoal();
+
+
+        openCogTab();
+      }
+      
+      function fetchAndLoadConfig(username) {
+        console.log("Trying to fetch", username);
+        if (username.trim().length === 0) {
+          showLoadError(t("Enter your username, or paste the \"Raw Data\" from idleonefficiency.com."));
+          return;
+        }
+        const headers = {
+          "Content-Type": "text/json",
+          method: "GET"
+        };
+        fetch(`https://cdn.idleonefficiency.com/profiles/${username.toLowerCase()}.json`, headers)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(t("No profile found for \"{name}\" ({status}). Check the username or paste the Raw Data instead.", { name: username, status: response.status }));
+          }
+          return response.json();
+        }).then((json) => {
+          load(json);
+        }).catch((reason) => {
+          console.error(reason);
+          showLoadError((reason && reason.message) || t("Couldn't load \"{name}\".", { name: username }));
+        });
+      }
+
+      document.getElementById("load").addEventListener("click", () => {
+        const input = document.getElementById("input").value;
+        try {
+          const save = JSON.parse(input);
+          load(save);
+        } catch (e) {
+          if (e instanceof SyntaxError) {
+            fetchAndLoadConfig(input);
+          }
+        }
+      });
+      
+      let optimalSteps = undefined;
+
+      function stepsChangeHandler(ev) {
+        if (!optimalSteps || optimalSteps.length === 0) {
+          return;
+        }
+        guide.done = false;
+        const clone = cogInvetory.clone();
+        for (let i = 0; i < ev.page; i++) {
+          const step = optimalSteps[i];
+          clone.move(step.keyFrom, step.keyTo );
+        }
+
+        const currentStep = optimalSteps[ev.page];
+        const pos1 = currentStep.cog.position(currentStep.keyFrom);
+        const pos2 = currentStep.targetCog.position(currentStep.keyTo);
+
+        // TODO Paddy: clone is now in the state _before_ the move, that should be displayed with the 2 positions highlighted.
+        f.printBoard(clone.board);
+        f.printSpare(clone);
+        window.boardRenderer.move(pos1, pos2);
+
+        if (pos1.location == "spare" || pos2.location == "spare") {
+          let pos = pos1;
+          if (pos2.location == "spare") {
+            pos = pos2;
+          }
+          const page = window.spareRenderer.getPage(pos);
+          if (page != -1) {
+            sparePage.goto(page);
+          }
+        }
+
+        window.spareRenderer.move(pos1, pos2);
+        
+        // Animation
+        const renderer = {
+          [window.boardRenderer._type]: window.boardRenderer,
+          [window.spareRenderer._type]: window.spareRenderer
+        };
+
+        const pos1Slot = renderer[pos1.location].get(pos1.y, pos1.x);
+        const pos2Slot = renderer[pos2.location].get(pos2.y, pos2.x);
+        pos1Slot.elem.dataset.mark = "1";
+        pos2Slot.elem.dataset.mark = "2";
+
+        // Mark the current line in the step list and keep it in view.
+        const list = document.getElementById("steps");
+        Array.from(list.children).forEach((p, i) => p.classList.toggle("current", i === ev.page));
+        const line = list.children[ev.page];
+        if (line) list.scrollTop = line.offsetTop - list.offsetTop - list.clientHeight / 2;
+        f.renderGuide(ev.page);
+
+        if (pos1Slot.item && pos1Slot.item.icon !== "Blank" && pos1Slot.elem.childNodes.length === 1) {
+          const from = pos1Slot.elem.childNodes[0];
+          animateSwitchFrom(from, pos2Slot.elem.getBoundingClientRect());
+        }
+        if (pos2Slot.item && pos2Slot.item.icon !== "Blank" && pos2Slot.elem.childNodes.length === 1) {
+          const to = pos2Slot.elem.childNodes[0];
+          animateSwitchTo(to, pos1Slot.elem.getBoundingClientRect());
+        }
+      }
+
+      document.getElementById("solve").onclick = async () => {
+        const solveTime = getInput("solveTime") || 2500;
+        localStorage.setItem("solveTime", solveTime);
+        document.getElementById("solvetext").innerText = t("Optimizing...");
+        document.getElementById("steps").innerHTML = "";
+        let lastYield = Date.now();
+        await yield(); // Yield for DOM-Refresh
+
+        console.log("Starting");
+
+        let start = cogInvetory.clone();
+
+        lastRun = { start: start.score, end: null };
+        document.getElementById("start").innerText = t("Starting") + " " + describeScore(start.score);
+        const weights = {};
+        for (const key of OPTIMIZABLE) {
+          weights[key] = getInput(key) || 0;
+          localStorage.setItem(key, weights[key]);
+        }
+        localStorage.setItem("goal", document.getElementById("goal").value);
+        // A new goal must not reuse the best board found for a previous one.
+        if (JSON.stringify(weights) !== JSON.stringify(solver.weights)) g.best = null;
+        solver.setWeights(weights);
+        // Same board, but with identical cogs and spare slots chosen to need fewer drags.
+        const full = solver.planMoves(cogInvetory, await solver.solve(cogInvetory, solveTime));
+        let best = full;
+        const maxSwaps = Math.max(0, Math.floor(getInput("maxSwaps") || 0));
+        localStorage.setItem("maxSwaps", maxSwaps);
+        lastRun.limit = null;
+        if (maxSwaps > 0 && Solver.swapCount(full) > maxSwaps) {
+          document.getElementById("solvetext").innerText = t("Fitting limit...");
+          await yield();
+          best = solver.limitSwaps(cogInvetory, full, maxSwaps);
+          const startSum = solver.getScoreSum(start.score), fullGain = solver.getScoreSum(full.score) - startSum;
+          lastRun.limit = {
+            limit: maxSwaps,
+            fullSwaps: Solver.swapCount(full),
+            kept: fullGain > 0 ? (solver.getScoreSum(best.score) - startSum) / fullGain * 100 : 100,
+            fullScore: full.score,
+          };
+        }
+        f.printLimitNote();
+        lastRun.end = best.score;
+        document.getElementById("end").innerText = t("Final") + " " + describeScore(best.score);
+
+        showScore(best.score, start.score);
+        
+        optimalSteps = f.getOptimalSteps(best.board, best.cogs);
+        f.printOptimalSteps(optimalSteps);
+        guide.active = false;
+        f.renderGuide(0);
+        if (document.getElementById("showSolved").checked) {
+          // Show solved board 
+          f.printBoard(best.board);
+          stepsPage.reset(optimalSteps.length, optimalSteps.length - 1);
+        } else {
+          f.printBoard(start.board);
+          stepsPage.reset(optimalSteps.length, 0);
+        }
+
+        document.getElementById("solvetext").innerText = t("Solve");
+        openCogTab();
+      };
+    
+      // Construction checklist under the board, grouped by section; problems first.
+      f.printAdvice = (save) => {
+        const elem = document.getElementById("advice");
+        elem.innerHTML = "";
+        let items;
+        try {
+          items = new Advisor(save, cogInvetory).advise();
+        } catch (e) {
+          console.error("Advisor failed:", e);
+          return;
+        }
+        const order = { warn: 0, tip: 1, ok: 2 };
+        const icon = { warn: "!", tip: "?", ok: "✓" };
+        const title = createElem("h3");
+        title.innerText = t("Construction checklist");
+        elem.appendChild(title);
+        const hint = createElem("p");
+        hint.className = "advice-hint";
+        hint.innerText = t("Based on your save and the game's own formulas. ! = something to fix, ? = room to grow, ✓ = fine.");
+        elem.appendChild(hint);
+        for (const section of [...new Set(items.map(i => i.section))]) {
+          const group = createElem("div");
+          group.className = "advice-group";
+          const h = createElem("h4");
+          h.innerText = t(section);
+          group.appendChild(h);
+          const list = items.filter(i => i.section === section).sort((a, b) => order[a.level] - order[b.level]);
+          for (const item of list) {
+            const row = createElem("div");
+            row.className = "advice-item advice-" + item.level;
+            const mark = createElem("span");
+            mark.className = "advice-mark";
+            mark.innerText = icon[item.level];
+            const text = createElem("div");
+            const strong = createElem("b");
+            strong.innerText = item.title;
+            text.appendChild(strong);
+            if (item.detail) {
+              const detail = createElem("div");
+              detail.className = "advice-detail";
+              detail.innerText = item.detail;
+              text.appendChild(detail);
+            }
+            row.appendChild(mark);
+            row.appendChild(text);
+            group.appendChild(row);
+          }
+          elem.appendChild(group);
+        }
+      };
+
+      // Redraw everything that was built from text when the language changes.
+      let lastSave = null, lastRun = null;
+      window.addEventListener("langchange", () => {
+        window.sparePage._updatePage();
+        stepsPage._updatePage();
+        if (lastScores) showScore(lastScores[0], lastScores[1]);
+        if (lastRun) {
+          document.getElementById("start").innerText = t("Starting") + " " + describeScore(lastRun.start);
+          if (lastRun.end) document.getElementById("end").innerText = t("Final") + " " + describeScore(lastRun.end);
+          f.printLimitNote();
+        }
+        if (optimalSteps) {
+          document.getElementById("steps").innerHTML = "";
+          f.printOptimalSteps(optimalSteps);
+          f.renderGuide(stepsPage.pageIndex);
+        }
+        if (lastSave) f.printAdvice(lastSave);
+      });
+
+      function openCogTab() {
+        document.getElementById("loader").style.display = "none";
+        document.getElementById("result").style.display = "inherit";
+        document.getElementById("advice").style.display = document.getElementById("advice").childNodes.length ? "block" : "none";
+
+        document.getElementById("loaderbtn").className = "";
+        document.getElementById("cogbtn").className = "active";
+      }
+
+      function openLoaderTab() {
+        document.getElementById("loader").style.display = "inherit";
+        document.getElementById("result").style.display = "none";
+        document.getElementById("advice").style.display = "none";
+
+        document.getElementById("loaderbtn").className = "active";
+        document.getElementById("cogbtn").className = "";
+      }
+
+      document.getElementById("loaderbtn").addEventListener("click", () => {
+        openLoaderTab();
+      });
+      document.getElementById("cogbtn").addEventListener("click", () => {
+        openCogTab();
+      });
+</script>
+  </body>
+</html>
