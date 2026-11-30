@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IdleOn miniToolBox</title>
-<meta name="description" content="Small Legends of Idleon tools in one place: anvil craft planner, cooking planner, stat finder, cog optimizer, lab route, star chart. One account, EN/RU.">
+<meta name="description" content="Small Legends of Idleon tools in one place: anvil craft planner, cooking planner, stat finder, item guide, cog optimizer, lab route, star chart. One account, EN/RU.">
 <link rel="icon" href="img/craft.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -163,6 +163,12 @@ const TOOLS = [
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
     en:{ name:"Stat Finder", desc:"Pick a stat and see every bonus in the game that raises it, with your current value of each one from the save." },
     ru:{ name:"Поиск бонусов", desc:"Выберите стат и посмотрите все бонусы в игре, которые его поднимают, с текущим значением каждого из сохранения." },
+    tags:["nick","raw","enru"] },
+  { id:"items", icon:"items.png", url:"/idleon-item-guide/", repo:"idleon-item-guide", hashNick:true,
+    langKey:"ig-lang", srcKey:"ig-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
+    nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
+    en:{ name:"Item Guide", desc:"Every item in your storage and inventories: what the game uses it for, whether to turn it in, use, keep or sell it, and what to put in the drop filter." },
+    ru:{ name:"Справочник предметов", desc:"Все предметы со склада и из инвентарей: где их использует игра, сдать, использовать, держать или продать, и что добавить в фильтр дропа." },
     tags:["nick","raw","enru"] },
   { id:"cogs", icon:"cogs.png", url:"/cogtimizer/", repo:"cogtimizer",
     langKey:"lang", hide:null,
