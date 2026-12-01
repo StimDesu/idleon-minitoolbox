@@ -155,6 +155,28 @@ h3.sub{font-family:var(--display);font-size:13px;letter-spacing:.05em;text-trans
 .ri b{font:600 12px var(--mono)}
 .ri.zero{opacity:.45}
 
+/* bags */
+details.card>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2::before{content:"▸";display:inline-block;width:1em;color:var(--muted);transition:transform .15s}
+details.card[open]>summary h2::before{transform:rotate(90deg)}
+details.card>summary .note{flex:1 1 300px}
+.bagtbl td,.bagtbl th{padding:3px 6px}
+.bagtbl th .ic{display:block;margin:0 auto}
+.bagtbl td.c{text-align:center;font:600 12.5px var(--mono)}
+.bagtbl td.hi{background:var(--ok-bg);color:var(--ok)}
+.bagtbl td.lo{background:var(--bad-bg);color:var(--bad)}
+.bagtbl td.no{color:var(--muted)}
+.bagtbl tr.tot td{border-top:2px solid var(--line);font-weight:600}
+.bagtbl .who{text-align:left;font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.bagtbl select{padding:2px 4px;font-size:12px;max-width:96px}
+.bagtbl button{padding:3px 8px;font-size:12px;white-space:nowrap}
+.bagtbl button.ghost{padding:2px 6px}
+.bagtbl .sm{display:block;font:400 11px var(--mono);color:var(--muted)}
+.chests{display:flex;flex-wrap:wrap;gap:3px}
+.chests .ch{position:relative}
+.chests .ch.off .ic{opacity:.3;filter:grayscale(.8)}
+.chests .ch b{position:absolute;right:1px;bottom:0;font:700 10px var(--mono);color:var(--ink);text-shadow:0 0 2px var(--panel)}
 #tip{position:fixed;z-index:20;width:340px;max-width:calc(100vw - 16px);background:var(--ink);color:var(--bg);border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.4;pointer-events:none;box-shadow:0 6px 20px rgb(0 0 0 / .25)}
 #tip .hd{display:flex;gap:8px;align-items:center;margin-bottom:4px}
 #tip .hd b{font-family:var(--display);font-size:14px;line-height:1.2}
@@ -224,6 +246,19 @@ h3.sub{font-family:var(--display);font-size:13px;letter-spacing:.05em;text-trans
       <div class="summary" id="summary"></div>
     </section>
   </div>
+
+  <details class="card" id="bagsBox">
+    <summary><h2 data-i="bags"></h2><span class="note" data-i="bags_hint"></span></summary>
+    <h3 class="sub" data-i="bags_cap"></h3>
+    <p class="note" data-i="cap_note"></p>
+    <div class="row"><span data-i="cap_all"></span><select id="capAll"></select><button type="button" id="capAdd" data-i="cap_add_all"></button></div>
+    <div class="tablebox"><table class="bagtbl" id="capTbl"></table></div>
+    <h3 class="sub" data-i="bags_inv"></h3>
+    <p class="note" data-i="inv_note"></p>
+    <div class="tablebox"><table class="bagtbl" id="invTbl"></table></div>
+    <h3 class="sub" data-i="bags_chest"></h3>
+    <div id="chests"></div>
+  </details>
 
   <section class="card" aria-labelledby="h-need">
     <div class="card-head">
@@ -298,6 +333,15 @@ const T = {
     res:"My resources", res_ph:"Filter", res_zero:"Show items I don't have", res_empty:"Load a save to see your resources.",
     from_stor:"storage", from_inv:"inventories", from_forge:"forge",
     g_craft:"Crafted on the anvil first", g_bBar:"Bars", g_bOre:"Ores", g_log:"Logs and leaves", g_drop:"Monster drops", g_mat:"Materials", g_dFish:"Fish", g_dBugs:"Bugs", g_dCritters:"Critters", g_dSouls:"Souls", g_cOil:"Oils", g_equip:"Gear and other items",
+    bags:"Bags and inventory per character", bags_hint:"Which inventory bags and carry bags each character has used; pick a target and add the missing crafts to the plan.",
+    bags_cap:"Carry capacity (carry bags)", cap_note:"A carry bag raises one material's stack limit for the character who uses it; only the biggest bag counts, so each character below the target needs one bag of the target size. The plan gets that count minus the bags you already have.",
+    cap_all:"Target for every column:", cap_add_all:"Add all to plan", cap_keep:"— per column —", cap_best:"best character", cap_nocraft:"not craftable",
+    cap_short:n=>`${n} below`, cap_ok:"all there", cap_add:n=>`Plan ${n}`, cap_have:n=>`have ${n}`, cap_inplan:"in plan",
+    bags_inv:"Inventory bags (slots)", inv_note:"✓ = used by that character (each bag adds inventory slots once per character). Only a few bags come from the anvil; the rest drop or come from quests, shops and events.",
+    th_bag:"Bag", th_slots:"Slots", th_craft:"Anvil", inv_total:"Slots from bags",
+    bags_chest:"Storage chests (whole account)", chest_used:(u,n,s)=>`${u} of ${n} chests used, +${s} storage slots. Chests are not crafted on the anvil.`,
+    no_bags:"Load a save to see the bags of your characters.",
+    cl_Mining:"Ore", cl_Chopping:"Logs", cl_Foods:"Food", cl_bCraft:"Materials", cl_Fishing:"Fish", cl_Bugs:"Bugs", cl_Critters:"Critters", cl_Souls:"Souls",
     tip_recipe:"Recipe (have / need)", tip_have:"You have", tip_tab:"Anvil tab", tip_xp:"EXP per craft",
     foot:'Recipes, levels, EXP, unlock hints, forge and oil rules and every icon are read from the Steam game files (build __BUILD__). Smelting follows the game code: an Extra Bars upgrade, a double-bar oil and a Brimstone slot multiply the bars per smelt; oil burns with its own chance per smelt (the Fossil Fuel bribe only lowers that by 0.2% in the code, despite its description). The save never leaves your browser; loading by username only downloads the published profile from idleonefficiency.com. Interface idea: <a href="https://idleontoolbox.com/tools/item-planner" target="_blank" rel="noopener">IdleOn Toolbox item planner</a>. Legends of Idleon and its art belong to Lavaflame2; this is an unofficial fan tool. <a href="https://github.com/StimDesu/idleon-minitoolbox/tree/master/craft" target="_blank" rel="noopener">Source on GitHub</a>.'
   },
@@ -335,6 +379,15 @@ const T = {
     res:"Мои ресурсы", res_ph:"Фильтр", res_zero:"Показывать то, чего нет", res_empty:"Загрузите сохранение, чтобы увидеть ресурсы.",
     from_stor:"хранилище", from_inv:"инвентари", from_forge:"кузня",
     g_craft:"Сначала скрафтить на наковальне", g_bBar:"Слитки", g_bOre:"Руда", g_log:"Брёвна и листья", g_drop:"Добыча с монстров", g_mat:"Материалы", g_dFish:"Рыба", g_dBugs:"Жуки", g_dCritters:"Зверьки", g_dSouls:"Души", g_cOil:"Масла", g_equip:"Снаряжение и прочее",
+    bags:"Сумки и инвентарь персонажей", bags_hint:"Какие сумки инвентаря и сумки переноски использовал каждый персонаж; выберите цель и добавьте недостающие крафты в план.",
+    bags_cap:"Вместимость стаков (сумки переноски)", cap_note:"Сумка переноски поднимает лимит стака одного вида ресурсов персонажу, который её использовал; считается только самая большая, поэтому каждому персонажу ниже цели нужна одна сумка целевого размера. В план идёт это число минус уже имеющиеся сумки.",
+    cap_all:"Цель для всех колонок:", cap_add_all:"Добавить всё в план", cap_keep:"— по колонкам —", cap_best:"лучший персонаж", cap_nocraft:"не крафтится",
+    cap_short:n=>`ниже: ${n}`, cap_ok:"у всех есть", cap_add:n=>`В план ${n}`, cap_have:n=>`есть ${n}`, cap_inplan:"в плане",
+    bags_inv:"Сумки инвентаря (слоты)", inv_note:"✓ = использована персонажем (каждая сумка даёт слоты один раз на персонажа). С наковальни крафтятся лишь несколько сумок; остальные падают с мобов или даются за квесты, в магазинах и на ивентах.",
+    th_bag:"Сумка", th_slots:"Слоты", th_craft:"Наковальня", inv_total:"Слотов от сумок",
+    bags_chest:"Сундуки хранилища (на весь аккаунт)", chest_used:(u,n,s)=>`Использовано сундуков: ${u} из ${n}, +${s} слотов хранилища. Сундуки на наковальне не крафтятся.`,
+    no_bags:"Загрузите сохранение, чтобы увидеть сумки персонажей.",
+    cl_Mining:"Руда", cl_Chopping:"Брёвна", cl_Foods:"Еда", cl_bCraft:"Материалы", cl_Fishing:"Рыба", cl_Bugs:"Жуки", cl_Critters:"Зверьки", cl_Souls:"Души",
     tip_recipe:"Рецепт (есть / нужно)", tip_have:"Есть", tip_tab:"Вкладка наковальни", tip_xp:"Опыт за крафт",
     foot:'Рецепты, уровни, опыт, подсказки по открытию, правила кузни и масел и все иконки взяты из файлов Steam-версии игры (билд __BUILD__). Переплавка считается по коду игры: улучшение Extra Bars, масло на доп. слитки и слот Brimstone умножают число слитков за плавку; масло сгорает со своим шансом на каждой плавке (взятка Fossil Fuel по коду снижает его всего на 0.2%, хотя в описании обещано больше). Сохранение не покидает браузер; загрузка по нику только скачивает опубликованный профиль с idleonefficiency.com. Идея интерфейса: <a href="https://idleontoolbox.com/tools/item-planner" target="_blank" rel="noopener">планировщик IdleOn Toolbox</a>. Legends of Idleon и её графика принадлежат Lavaflame2; это неофициальный фанатский инструмент. <a href="https://github.com/StimDesu/idleon-minitoolbox/tree/master/craft" target="_blank" rel="noopener">Исходники на GitHub</a>.'
   }
@@ -392,7 +445,8 @@ function parseSave(text){
   for (let n = 0; ("Lv0_" + n) in o; n++) {
     const lv = A("Lv0_" + n) || [];
     addInv(inv, A("InventoryOrder_" + n), A("ItemQTY_" + n));
-    chars.push({ name: (names && names[n]) || null, smith: Number(lv[2]) || 0 });
+    const num = m => { const r = {}; if (m && typeof m === "object") for (const k in m) r[k] = Number(m[k]) || 0; return r; };
+    chars.push({ name: (names && names[n]) || null, smith: Number(lv[2]) || 0, bags: num(A("InvBagsUsed_" + n)), cap: num(A("MaxCarryCap_" + n)) });
   }
   const fo = A("ForgeItemOrder") || [], fq = A("ForgeItemQty") || [];
   addInv(forge, fo, fq);
@@ -407,7 +461,8 @@ function parseSave(text){
   for (let i = 0; i * 3 < fo.length; i++) slots.push({ ore: fo[3*i], oq: +fq[3*i] || 0, oil: fo[3*i+1], lq: +fq[3*i+1] || 0, bar: fo[3*i+2], bq: +fq[3*i+2] || 0 });
   const tabs = o.CYAnvilTabsOwned == null ? D.tabs.length : Math.max(1, Number(o.CYAnvilTabsOwned) || 1);
   const brimN = Number(gem[104]) || 0;
-  return { chars, stor, inv, forge, anvil, slots, tabs, brimN, extra: Math.round(Number(flv[4]) || 0), brim: brimN > 0, bribe: Number(bribe[9]) === 1, oil };
+  const chest = {}; { const c = A("InvStorageUsed"); if (c && typeof c === "object") for (const k in c) chest[k] = Number(c[k]) || 0; }
+  return { chars, stor, inv, forge, anvil, slots, tabs, chest, brimN, extra: Math.round(Number(flv[4]) || 0), brim: brimN > 0, bribe: Number(bribe[9]) === 1, oil };
 }
 const bestSmith = () => acct && acct.chars.length ? Math.max(...acct.chars.map(c => c.smith)) : null;
 function known(e){                 // this anvil entry's recipe is found (AnvilCraftStatus >= 0)
@@ -595,9 +650,83 @@ function renderRes(own){
   }
   $("#res").innerHTML = h || `<p class="note">${L.nores}</p>`;
 }
+// ---------- bags ----------
+const CLS = ["Mining","Chopping","Foods","bCraft","Fishing","Bugs","Critters","Souls"];
+const CAP = {}; for (const [id, cl, cap] of D.bags.cap) (CAP[cl] = CAP[cl] || []).push({ id, cap });
+for (const cl in CAP) CAP[cl].sort((a, b) => a.cap - b.cap);
+let capT = {}; try { capT = JSON.parse(store.get("cp-capT") || "{}") || {}; } catch(e){ capT = {}; }
+const charName = (c, i) => c.name || "#" + (i + 1);
+const capOf = (c, cl) => c.cap[cl] || 0;
+function capTarget(cl){             // chosen bag size for a column; default: the best character's size
+  const t = +capT[cl];
+  if (t && CAP[cl].some(b => b.cap === t)) return t;
+  return acct ? Math.max(0, ...acct.chars.map(c => capOf(c, cl))) : 0;
+}
+function capNeed(cl, own, planQ){   // characters below the target -> bags to plan
+  const t = capTarget(cl), bag = CAP[cl].find(b => b.cap === t);
+  const short = t ? acct.chars.filter(c => capOf(c, cl) < t).length : 0;
+  const have = bag ? own[bag.id] || 0 : 0;
+  return { t, bag, short, have, add: bag && R[bag.id] ? Math.max(0, short - have) : 0, inPlan: bag ? planQ[bag.id] || 0 : 0 };
+}
+function invNeed(b, own, planQ){
+  const short = acct.chars.filter(c => !(b[1] in c.bags)).length, have = own[b[0]] || 0;
+  return { short, have, add: R[b[0]] ? Math.max(0, short - have) : 0, inPlan: planQ[b[0]] || 0 };
+}
+function addBtn(id, n, inPlan){
+  if (!n) return "";
+  return inPlan >= n ? `<span class="chip ok">${L.cap_inplan} ${cfmt(inPlan)}</span>` : `<button type="button" data-plan="${id}" data-n="${n}">${L.cap_add(n)}</button>`;
+}
+function renderBags(own, planQ){
+  if (!$("#bagsBox").open) return;  // drawn when opened
+  if (!acct) { for (const s of ["#capTbl","#invTbl"]) $(s).innerHTML = ""; $("#chests").innerHTML = `<p class="note">${L.no_bags}</p>`; return; }
+  const ch = acct.chars;
+  // carry bags
+  const all = store.get("cp-capAll") || "";
+  const allCaps = [...new Set(D.bags.cap.map(b => b[2]))].sort((a, b) => a - b);
+  $("#capAll").innerHTML = `<option value="">${L.cap_keep}</option>` + allCaps.map(c => `<option value="${c}"${String(c) === all ? " selected" : ""}>${fmt(c)}</option>`).join("");
+  let h = `<thead><tr><th class="l"></th>` + CLS.map(cl => { const top = CAP[cl][CAP[cl].length - 1]; return `<th data-item="${top.id}">${icon(top.id)}${L["cl_" + cl]}</th>`; }).join("") + `</tr></thead><tbody>`;
+  const need = {}; CLS.forEach(cl => need[cl] = capNeed(cl, own, planQ));
+  ch.forEach((c, i) => {
+    h += `<tr><td class="who">${esc(charName(c, i))}</td>` + CLS.map(cl => { const v = capOf(c, cl), t = need[cl].t;
+      return `<td class="c ${!t ? "" : v >= t ? "hi" : "lo"}">${v ? cfmt(v) : "—"}</td>`; }).join("") + `</tr>`;
+  });
+  h += `<tr class="tot"><td class="l">${L.th_bag}</td>` + CLS.map(cl => {
+    const t = need[cl].t, opts = CAP[cl].map(b => `<option value="${b.cap}"${b.cap === t ? " selected" : ""}>${fmt(b.cap)}${R[b.id] ? "" : " ✕"}</option>`).join("");
+    return `<td class="c"><select data-cl="${cl}" aria-label="${esc(L["cl_" + cl])}">${t ? "" : `<option value="0" selected>—</option>`}${opts}</select></td>`;
+  }).join("") + `</tr><tr><td></td>` + CLS.map(cl => {
+    const n = need[cl];
+    if (!n.bag) return `<td></td>`;
+    const st = !n.short ? `<span class="chip ok">${L.cap_ok}</span>` : !R[n.bag.id] ? `<span class="chip bad">${L.cap_nocraft}</span>`
+      : (addBtn(n.bag.id, n.add, n.inPlan) || `<span class="chip ok">${L.cap_have(n.have)}</span>`);
+    return `<td class="c" data-item="${n.bag.id}">${icon(n.bag.id)}<span class="sm">${n.short ? L.cap_short(n.short) : ""}${n.short && n.have ? " · " + L.cap_have(n.have) : ""}</span>${st}</td>`;
+  }).join("") + `</tr></tbody>`;
+  $("#capTbl").innerHTML = h;
+  // inventory bags
+  h = `<thead><tr><th class="l">${L.th_bag}</th><th>${L.th_slots}</th>` + ch.map((c, i) => `<th>${esc(charName(c, i))}</th>`).join("") + `<th class="l">${L.th_craft}</th></tr></thead><tbody>`;
+  const bags = D.bags.inv.slice().sort((a, b) => (R[b[0]] ? 1 : 0) - (R[a[0]] ? 1 : 0) || a[1] - b[1]);
+  for (const b of bags) {
+    const n = invNeed(b, own, planQ), r = R[b[0]];
+    h += `<tr><td class="l nm" data-item="${b[0]}">${icon(b[0])}${esc(nm(b[0]))}</td><td class="num">+${b[2]}</td>`
+      + ch.map(c => b[1] in c.bags ? `<td class="c hi">✓</td>` : `<td class="c ${r ? "lo" : "no"}">·</td>`).join("")
+      + `<td class="l">${r ? `${L.tab} ${r.t + 1} · ${L.lv} ${r.lv} ` + (n.short ? (addBtn(b[0], n.add, n.inPlan) || `<span class="chip ok">${L.cap_have(n.have)}</span>`) : `<span class="chip ok">${L.cap_ok}</span>`) : ""}</td></tr>`;
+  }
+  h += `<tr class="tot"><td class="l">${L.inv_total}</td><td></td>` + ch.map(c => `<td class="c">${D.bags.inv.reduce((s, b) => s + (b[1] in c.bags ? b[2] : 0), 0)}</td>`).join("") + `<td></td></tr></tbody>`;
+  $("#invTbl").innerHTML = h;
+  // storage chests
+  const used = D.bags.chest.filter(c => c[1] in acct.chest);
+  $("#chests").innerHTML = `<p class="note">${L.chest_used(used.length, D.bags.chest.length, used.reduce((s, c) => s + (acct.chest[c[1]] || c[2]), 0))}</p><div class="chests">`
+    + D.bags.chest.map(c => `<span class="ch${c[1] in acct.chest ? "" : " off"}" data-item="${c[0]}">${icon(c[0])}<b>${c[1] in acct.chest ? acct.chest[c[1]] : c[2]}</b></span>`).join("") + `</div>`;
+}
+function capPlanAll(){
+  const res = compute();
+  for (const cl of CLS) { const n = capNeed(cl, res.own, res.planQ); if (n.add) planAtLeast(n.bag.id, n.add); }
+  for (const b of D.bags.inv) { const n = invNeed(b, res.own, res.planQ); if (n.add) planAtLeast(b[0], n.add); }
+  savePlan(); renderAll();
+}
+
 function renderAll(){
   const res = compute();
-  renderStats(); renderTabs(); renderGrid(res.own, res.planQ); renderPlan(res); renderNeeds(res); renderForge(res); renderRes(res.own);
+  renderStats(); renderTabs(); renderGrid(res.own, res.planQ); renderPlan(res); renderNeeds(res); renderForge(res); renderRes(res.own); renderBags(res.own, res.planQ);
 }
 
 // ---------- tooltip ----------
@@ -643,6 +772,23 @@ function addToPlan(id, n){
   if (p) p.q += n; else plan.push({ id, q: n });
   savePlan(); renderAll();
 }
+function planAtLeast(id, n){        // the plan holds at least n of this item (clicking twice doesn't double it)
+  const p = plan.find(x => x.id === id);
+  if (p) p.q = Math.max(p.q, n); else plan.push({ id, q: n });
+}
+$("#bagsBox").addEventListener("toggle", () => { store.set("cp-bagsOpen", $("#bagsBox").open ? "1" : "0"); renderAll(); });
+if (store.get("cp-bagsOpen") === "1") $("#bagsBox").open = true;
+$("#bagsBox").addEventListener("click", e => { const b = e.target.closest("[data-plan]"); if (b) { planAtLeast(b.dataset.plan, +b.dataset.n); savePlan(); renderAll(); } });
+$("#bagsBox").addEventListener("change", e => {
+  const sel = e.target.closest("select[data-cl]");
+  if (sel) { capT[sel.dataset.cl] = +sel.value; store.set("cp-capT", JSON.stringify(capT)); store.set("cp-capAll", ""); renderAll(); }
+});
+$("#capAll").addEventListener("change", e => {
+  const v = +e.target.value; store.set("cp-capAll", e.target.value);
+  if (v) for (const cl of CLS) { const b = CAP[cl].filter(x => x.cap <= v).pop(); if (b) capT[cl] = b.cap; }   // nearest size not above it
+  store.set("cp-capT", JSON.stringify(capT)); renderAll();
+});
+$("#capAdd").addEventListener("click", capPlanAll);
 $("#grid").addEventListener("click", e => { const b = e.target.closest("[data-add]"); if (b) addToPlan(b.dataset.add, e.shiftKey ? 10 : 1); });
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; tabSel = +b.dataset.tab; store.set("cp-tab", tabSel); $("#q").value = ""; renderAll(); });
 $("#plan").addEventListener("click", e => {

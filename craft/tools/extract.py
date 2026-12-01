@@ -107,6 +107,23 @@ def main():
     used.update(k for k, d in defs.items() if d.get("typeGen") in RES_TYPES)
     used.update("EquipmentSmithingTabs%d" % (t + 1) for t in range(len(tabs)))
 
+    # bags: inventory bags (InvBagsUsed_N keys = item ID, +lvReqToCraft slots), carry bags (MaxCarryCap_N[Class] is set
+    # to lvReqToEquip when used), storage chests (InvStorageUsed keys = item ID, +lvReqToCraft slots)
+    bags = {"inv": [], "cap": [], "chest": []}
+    for k, d in defs.items():
+        g = d.get("typeGen")
+        if g == "aInventoryBag":
+            bags["inv"].append([k, int(d.get("ID", 0)), int(float(d.get("lvReqToCraft") or 0))])
+        elif g == "aCarryBag":
+            bags["cap"].append([k, d.get("Class"), int(float(d.get("lvReqToEquip") or 0))])
+        elif g == "aStorageChest":
+            bags["chest"].append([k, int(d.get("ID", 0)), int(float(d.get("lvReqToCraft") or 0))])
+        else:
+            continue
+        used.add(k)
+    for v in bags.values():
+        v.sort(key=lambda r: (r[1], r[2]) if isinstance(r[1], int) else (r[1], r[2], r[0]))
+
     # forge: ores -> bars, oils
     ores, oils = {}, {}
     for k, d in defs.items():
@@ -163,7 +180,7 @@ def main():
     build = re.search(r'"buildid"\s+"(\d+)"', open(os.path.join(a.game, "..", "..", "appmanifest_1476970.acf")).read()) \
         if os.path.exists(os.path.join(a.game, "..", "..", "appmanifest_1476970.acf")) else None
     data = {"build": build.group(1) if build else None, "cols": cols, "cell": CELL, "tabs": tabs, "items": out_items,
-            "ores": ores, "oils": oils, "oilBribe": float(bribe[5]), "hintRu": hint_ru}
+            "ores": ores, "oils": oils, "bags": bags, "oilBribe": float(bribe[5]), "hintRu": hint_ru}
     os.makedirs(os.path.join(ROOT, "src"), exist_ok=True)
     with open(os.path.join(ROOT, "src", "data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
