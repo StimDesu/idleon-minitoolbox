@@ -54,7 +54,15 @@ const LAB_T = {
     mode_aria: (n) => `Node mode ${n}`, m_req: "Req.", m_opt: "Wanted", m_exc: "Exclude",
     e_name: "Enter a public profile name.", loading_profile: "Loading the published IdleOn Efficiency profile…",
     e_profile: (m) => `The profile did not load: ${m}. Paste the raw JSON from IdleOn Efficiency.`,
-    e_layout: "The built-in Laboratory map did not load. Reload the page."
+    e_layout: "The built-in Laboratory map did not load. Reload the page.",
+    calc_hint: "Settings changed: the map re-checks the layout shown. Press the button for a new route.",
+    note_drag: "Drag characters on the map to place them by hand: links, lit nodes and the check update on drop. Drop a character on the strip under the map to take it out of the chain. Hover a node or jewel for its description.",
+    reset_route: "Back to the calculated route", use_current: "Positions from the save",
+    bench: "Not on the map: drag a character up onto the map · drop one here to take it out",
+    loose: "not linked to the chain", parked: "not placed",
+    layout_manual: "Layout on the map (by hand / from the save):", layout_solved: "Calculated route:",
+    drop_bench: "Drop here to take the character off the map", drop_blocked: "covered by a node",
+    tip_bonus: "Mainframe bonus", tip_jewel: "jewel", tip_on: "connected", tip_off: "not connected", tip_range: (r) => `connection range ${r} px`
   },
   ru: {
     sub: "Планировщик цепочки Laboratory для World 4. Показывает настоящую карту бонусов и самоцветов, импортирует текущие позиции персонажей и подбирает маршрут с максимальным охватом.",
@@ -107,7 +115,15 @@ const LAB_T = {
     mode_aria: (n) => `Режим узла ${n}`, m_req: "Обяз.", m_opt: "Желат.", m_exc: "Исключить",
     e_name: "Введите имя публичного профиля.", loading_profile: "Загружаю опубликованный профиль IdleOn Efficiency…",
     e_profile: (m) => `Профиль не загрузился: ${m}. Вставьте raw JSON из IdleOn Efficiency.`,
-    e_layout: "Встроенная карта Laboratory не загрузилась. Обновите страницу."
+    e_layout: "Встроенная карта Laboratory не загрузилась. Обновите страницу.",
+    calc_hint: "Настройки изменены: на карте перепроверена текущая расстановка. Нажмите кнопку, чтобы подобрать новый маршрут.",
+    note_drag: "Персонажей можно перетаскивать по карте мышью: связи, подключённые ноды и проверка обновятся после отпускания. Перетащите персонажа на полосу под картой, чтобы убрать его из цепи. Наведите курсор на ноду или самоцвет, чтобы увидеть описание.",
+    reset_route: "Вернуть рассчитанный маршрут", use_current: "Позиции из сохранения",
+    bench: "Не на карте: перетащите персонажа вверх на карту · бросьте сюда, чтобы убрать",
+    loose: "не связан с цепью", parked: "не расставлен",
+    layout_manual: "Расстановка на карте (вручную / из сохранения):", layout_solved: "Рассчитанный маршрут:",
+    drop_bench: "Отпустите, чтобы убрать персонажа с карты", drop_blocked: "перекрыто нодой",
+    tip_bonus: "бонус Mainframe", tip_jewel: "самоцвет", tip_on: "подключён", tip_off: "не подключён", tip_range: (r) => `радиус связи ${r} px`
   }
 };
 let labLang = (() => {

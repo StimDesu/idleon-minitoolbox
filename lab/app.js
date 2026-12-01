@@ -11,7 +11,21 @@ const characterIcons = new Map();
 let solving = false;
 let route = null;
 let statusTimer;
-let rerunRequested = false;
+let solvedPlacement = null;   // the last calculated layout ("Back to the calculated route")
+let dirtyWhileSolving = false;
+const LAB_RU = window.IDLEON_LAB_RU || { b: {}, j: {} };
+const nodeEntry = (key) => (key[0] === 'b' ? layout.bonuses : layout.jewels).find((e) => e.id === Number(key.slice(1)));
+function nodeName(entry, type) {
+  const ru = labLang === 'ru' && LAB_RU[type === 'bonus' ? 'b' : 'j'][entry.id];
+  return (ru && ru.name) || entry.name;
+}
+// Game description: "}" is the bonus value, "{" a running total the page can't know (that part is dropped), "@" a line break.
+function nodeDesc(entry, type) {
+  const ru = labLang === 'ru' && LAB_RU[type === 'bonus' ? 'b' : 'j'][entry.id];
+  const text = (ru && ru.desc) || entry.description || '';
+  return text.split('@').map((s) => s.trim()).filter((s) => s && s !== '-' && !s.includes('{'))
+    .map((s) => s.replace(/\}/g, entry.bonus ?? '')).join('\n');
+}
 
 let statusMsg = null;   // function returning the current status text (re-run on a language switch)
 function showStatus(message, error = false) {
@@ -89,7 +103,9 @@ function importSave(value, source) {
     characterIcons.clear();
     renderCharacters();
     renderJewels();
-    calculateRoute();
+    route = null; solvedPlacement = null;
+    showPlacement(placementFromCurrent(), true);
+    $('#calc-hint').hidden = false;
     parsed.characters.forEach((character) => makeCharacterIcon(character).then((icon) => { if (icon) { characterIcons.set(character.name, icon); if (route) drawRoute(lineWidths()); } }));
     const coords = characters.filter((character) => character.current).length;
     showStatus(() => t('loaded', source === 'raw JSON' ? t('src_raw') : source, characters.length, coords, acquiredJewels.size));
@@ -181,13 +197,17 @@ function renderCharacters() {
       const widthInput = $('#characters').querySelector(`[data-character="${input.dataset.character}"][data-key="lineWidth"]`);
       if (widthInput) widthInput.value = lineWidths(character.current)[Number(input.dataset.character)];
     }
-    calculateRoute();
+    markDirty();
   }));
   $('#characters').querySelectorAll('[data-remove]').forEach((button) => button.addEventListener('click', () => {
-    if (characters.length <= 1) return;
-    characters.splice(Number(button.dataset.remove), 1);
+    if (characters.length <= 1 || solving) return;
+    const idx = Number(button.dataset.remove);
+    const points = currentPlacement().filter((p) => p.characterId !== idx).map((p) => ({ ...p, characterId: p.characterId > idx ? p.characterId - 1 : p.characterId }));
+    characters.splice(idx, 1);
     renderCharacters();
-    calculateRoute();
+    solvedPlacement = null;
+    showPlacement(points, true);
+    $('#calc-hint').hidden = false;
   }));
 }
 
@@ -201,14 +221,14 @@ function refreshAutoLineWidths() {
 
 function renderJewels() {
   if (!layout) return;
-  $('#jewel-controls').innerHTML = layout.jewels.map((jewel) => `<label class="jewel-toggle">
+  $('#jewel-controls').innerHTML = layout.jewels.map((jewel) => `<label class="jewel-toggle" data-node="j${jewel.id}">
     <input type="checkbox" data-jewel="${jewel.id}" ${acquiredJewels.has(jewel.id) ? 'checked' : ''}>
-    <span>${escapeHtml(jewel.name)}</span></label>`).join('');
+    <span>J${String(jewel.id).padStart(2, '0')} · ${escapeHtml(nodeName(jewel, 'jewel'))}</span></label>`).join('');
   $('#jewel-controls').querySelectorAll('[data-jewel]').forEach((input) => input.addEventListener('change', () => {
     const id = Number(input.dataset.jewel);
     if (input.checked) { acquiredJewels.add(id); if (!targetModes.has(`j${id}`)) targetModes.set(`j${id}`, 'optional'); }
     else { acquiredJewels.delete(id); targetModes.delete(`j${id}`); }
-    calculateRoute();
+    markDirty();
   }));
 }
 
@@ -543,6 +563,72 @@ function validateRoute(positions, targets) {
   return { valid: errors.length === 0, errors, links, connected, connectedPlayers: usedCharacters.size };
 }
 
+// Range multipliers that depend on what is connected (Viral Connection, Pyrite Rhombol × Spelunker Obol).
+function rangeMods(connected) {
+  const has = (type, id) => connected.some((target) => target.type === type && target.id === id);
+  return { pct: (has('bonus', 13) ? 50 : 0) + (has('jewel', 9) ? 30 * (has('bonus', 8) ? 1.5 : 1) : 0), px: 0 };
+}
+// Checks a layout placed by hand (or read from the save) by the game's rules: the lowest save slot whose own
+// line reaches the Prism starts the chain, then every character within its own line width of a linked one joins.
+function evaluateWith(points, targets) {
+  const width = (p) => lineWidths(p)[p.characterId] || 0;
+  const rest = points.filter((p) => characters[p.characterId]).map((p) => ({ x: p.x, y: p.y, characterId: p.characterId })).sort((a, b) => a.characterId - b.characterId);
+  const linked = [];
+  const rootIndex = rest.findIndex((p) => gameDistance(layout.origin, p) < width(p));
+  if (rootIndex >= 0) {
+    linked.push({ ...rest.splice(rootIndex, 1)[0], parentId: -1 });
+    for (let added = true; added;) {
+      added = false;
+      for (let i = 0; i < rest.length && !added; i++) {
+        let parentId = -1, gap = 0;
+        linked.forEach((q, qi) => { const slack = characterEdgeDistance(q, rest[i], width(rest[i])); if (slack > gap) { gap = slack; parentId = qi; } });
+        if (parentId >= 0) { linked.push({ ...rest.splice(i, 1)[0], parentId }); added = true; }
+      }
+    }
+  }
+  const validation = validateRoute(linked, targets);
+  rest.forEach((p) => validation.errors.push(t('v_unlinked', p.characterId + 1)));
+  if (rest.length) validation.valid = false;
+  const requiredTotal = targets.filter((target) => target.eligible && target.mode === 'required').length;
+  const optionalTotal = targets.filter((target) => target.eligible && target.mode === 'optional').length;
+  const connected = validation.connected;
+  const requiredConnected = connected.filter((target) => target.mode === 'required');
+  const optionalConnected = connected.filter((target) => target.mode === 'optional');
+  return { positions: linked, loose: rest, targets, connected, links: validation.links, validation, requiredTotal, optionalTotal,
+    requiredConnected, optionalConnected, excludedConnected: connected.filter((target) => target.mode === 'excluded').length,
+    complete: requiredConnected.length === requiredTotal };
+}
+function evaluatePositions(points) {
+  let mods = { pct: 0, px: 0 }, result;
+  for (let i = 0; i < 4; i++) {
+    result = evaluateWith(points, targetRanges(mods));
+    const next = rangeMods(result.connected);
+    if (next.pct === mods.pct) break;
+    mods = next;
+  }
+  return result;
+}
+function placementFromCurrent() {
+  return characters.flatMap((c, i) => c.current ? [{ x: Math.round(c.current.x), y: Math.round(c.current.y), characterId: i }] : []);
+}
+function currentPlacement() {
+  if (!route) return placementFromCurrent();
+  return [...route.positions, ...(route.loose || [])].map(({ x, y, characterId }) => ({ x, y, characterId }));
+}
+function showPlacement(points, manual) {
+  route = evaluatePositions(points);
+  route.manual = manual;
+  drawRoute(lineWidths());
+}
+// A setting changed: re-check the layout on the map right away (cheap); a new search only on the button.
+function markDirty() {
+  if (!layout) return;
+  if (solving) { dirtyWhileSolving = true; return; }
+  refreshAutoLineWidths();
+  showPlacement(currentPlacement(), route ? route.manual : true);
+  $('#calc-hint').hidden = false;
+}
+
 let lastDone = null;
 function doneMessage() {
   if (!route || lastDone == null) return '';
@@ -552,7 +638,7 @@ function doneMessage() {
   return t('done', lastDone, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check);
 }
 async function calculateRoute() {
-  if (solving) { rerunRequested = true; return; }
+  if (solving) return;
   if (!layout) return showStatus(t('e_map'), true);
   solving = true;
   $('#solve').disabled = true;
@@ -573,15 +659,15 @@ async function calculateRoute() {
         $('#progress').value = Math.min(95, Math.round((elapsed / timeLimit) * 95));
         $('#progress-message').textContent = `${message} · ${t('secs', elapsed.toFixed(1), timeLimit.toFixed(0))}`;
       });
-      const hasViral = result.connected.some((target) => target.type === 'bonus' && target.id === 13);
-      const hasPyrite = result.connected.some((target) => target.type === 'jewel' && target.id === 9);
-      const hasSpelunker = result.connected.some((target) => target.type === 'bonus' && target.id === 8);
-      const next = { pct: (hasViral ? 50 : 0) + (hasPyrite ? 30 * (hasSpelunker ? 1.5 : 1) : 0), px: 0 };
+      const next = rangeMods(result.connected);
       if (next.pct === modifiers.pct) break;
       modifiers = next;
       if (performance.now() >= deadline) break;
     }
     route = result || await searchRoute(targetRanges(modifiers), widths, performance.now() + 20, () => {});
+    route.loose = []; route.manual = false;
+    solvedPlacement = currentPlacement();
+    $('#calc-hint').hidden = true;
     drawRoute(widths);
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     $('#progress').value = 100;
@@ -593,7 +679,7 @@ async function calculateRoute() {
     showStatus(doneMessage, !route.complete || !route.validation.valid);
   } finally {
     solving = false; $('#solve').disabled = false; $('#solve').textContent = t('solve');
-    if (rerunRequested) { rerunRequested = false; setTimeout(calculateRoute, 0); }
+    if (dirtyWhileSolving) { dirtyWhileSolving = false; markDirty(); }
   }
 }
 
@@ -608,7 +694,7 @@ function drawRoute(widths) {
   const rangePolygons = route.targets.filter((target) => target.eligible && target.mode !== 'excluded').map((target) => {
     const points = [];
     gameRangePolygon(target, Math.max(0, target.reach - 1)).forEach((point) => points.push(`${Math.round(point.x)},${Math.round(point.y)}`));
-    return `<polygon class="node-range ${target.mode} ${connectedKeys.has(target.key) ? 'active' : ''}" points="${points.join(' ')}"><title>${escapeHtml(t('zone', target.name, target.reach))}</title></polygon>`;
+    return `<polygon class="node-range ${target.mode} ${connectedKeys.has(target.key) ? 'active' : ''}" points="${points.join(' ')}"><title>${escapeHtml(t('zone', nodeName(target, target.type), target.reach))}</title></polygon>`;
   }).join('');
   const targetSvg = (entry, type) => {
     const active = connectedKeys.has(`${type === 'bonus' ? 'b' : 'j'}${entry.id}`);
@@ -622,7 +708,7 @@ function drawRoute(widths) {
     const opacity = locked ? '.38' : '1';
     const rect = `<rect x="${type === 'bonus' ? -38 : -half}" y="${type === 'bonus' ? -38 : -half}" width="${size}" height="${size}" rx="1" fill="${active ? '#253b2b' : '#172735'}" stroke="${active ? '#c6f36b' : '#8298a8'}" stroke-width="2"/>`;
     const labelY = entry.y + half + 13 <= 466 ? half + 13 : -half - 4;
-    return `<g class="target ${type} ${active ? 'active' : ''}" transform="translate(${entry.x},${entry.y})" opacity="${opacity}"><title>${escapeHtml(entry.name)}${locked ? t('locked') : ''}${t('place_zone', size)} · ${entry.x}, ${entry.y}</title>${rect}${icon}<text y="${labelY}" text-anchor="middle">${label}</text></g>`;
+    return `<g class="target ${type} ${active ? 'active' : ''}" data-node="${type === 'bonus' ? 'b' : 'j'}${entry.id}" transform="translate(${entry.x},${entry.y})" opacity="${opacity}">${rect}${icon}<text y="${labelY}" text-anchor="middle">${label}</text></g>`;
   };
   const targetMarkup = layout.jewels.map((entry) => targetSvg(entry, 'jewel')).join('') + layout.bonuses.map((entry) => targetSvg(entry, 'bonus')).join('');
   const lines = route.links.map((link) => {
@@ -630,19 +716,26 @@ function drawRoute(widths) {
     const to = route.positions[link.toIndex];
     return `<line class="link" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"><title>${t('link', link.fromIndex < 0 ? t('prism') : t('char_l', route.positions[link.fromIndex].characterId + 1), to.characterId + 1, Math.floor(link.slack))}</title></line>`;
   }).join('');
-  const players = route.positions.map((point, index) => {
+  const loose = route.loose || [];
+  const onMap = new Set([...route.positions, ...loose].map((p) => p.characterId));
+  const parked = characters.map((_, i) => i).filter((i) => !onMap.has(i)).map((characterId, k) => ({ x: 130 + k * 64, y: 512, characterId }));
+  const playerSvg = (point, kind, step) => {
     const character = characters[point.characterId];
     const icon = characterIcons.get(character?.name);
     const actualWidth = lineWidths(point)[point.characterId];
     const rosterNumber = point.characterId + 1;
-    return `<g class="player" transform="translate(${point.x},${point.y})"><title>${escapeHtml(t('player_tip', character?.name || t('char_n', rosterNumber), rosterNumber, index + 1, actualWidth, point.x, point.y))}</title><path class="player-crosshair" d="M-7 0H7M0-7V7"/>${icon ? `<image href="${icon}" x="-25" y="-42" width="50" height="50" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: point.characterId, placement: true })}<circle class="player-order" cy="19" r="9"/><text class="player-number" y="22" text-anchor="middle">${rosterNumber}</text></g>`;
-  }).join('');
+    const tip = kind === 'parked' ? `${character?.name || t('char_n', rosterNumber)} · ${t('parked')}` : t('player_tip', character?.name || t('char_n', rosterNumber), rosterNumber, step, actualWidth, point.x, point.y) + (kind === 'loose' ? ` · ${t('loose')}` : '');
+    return `<g class="player ${kind}" data-ci="${point.characterId}" transform="translate(${point.x},${point.y})"><title>${escapeHtml(tip)}</title><path class="player-crosshair" d="M-7 0H7M0-7V7"/>${icon ? `<image href="${icon}" x="-25" y="-42" width="50" height="50" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: point.characterId, placement: true })}<circle class="player-order" cy="19" r="9"/><text class="player-number" y="22" text-anchor="middle">${rosterNumber}</text><rect class="player-hit" x="-24" y="-44" width="48" height="74"/></g>`;
+  };
+  const players = route.positions.map((point, index) => playerSvg(point, 'linked', index + 1)).join('')
+    + loose.map((point) => playerSvg(point, 'loose', '—')).join('') + parked.map((point) => playerSvg(point, 'parked', '—')).join('');
+  const bench = `<rect class="bench" x="0" y="472" width="2110" height="68"/><text class="bench-label" x="8" y="490">${escapeHtml(t('bench'))}</text>`;
   const grid = [];
   const axes = [];
   for (let x = 0; x <= 2100; x += 100) { grid.push(`<line class="map-grid" x1="${x}" y1="0" x2="${x}" y2="470"/>`); axes.push(`<text class="axis-label" x="${x + 3}" y="94">${x}</text>`); }
   for (let y = 0; y <= 450; y += 50) { grid.push(`<line class="map-grid" x1="0" y1="${y}" x2="2110" y2="${y}"/>`); if (y % 100 === 0) axes.push(`<text class="axis-label" x="4" y="${y - 3}">${y}</text>`); }
   const current = characters.map((character, index) => character.current ? `<g class="current-player" transform="translate(${character.current.x},${character.current.y})"><title>${escapeHtml(t('current_tip', index + 1, character.name, Math.round(character.current.x), Math.round(character.current.y)))}</title>${characterIcons.get(character.name) ? `<image href="${characterIcons.get(character.name)}" x="-18" y="-30" width="36" height="36" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: index, placement: true })}</g>` : '').join('');
-  svg.innerHTML = `<image class="map-bg" href="${ASSET_ROOT}/LabBG.png" x="0" y="0" width="2110" height="470" preserveAspectRatio="none"/><g>${grid.join('')}${axes.join('')}</g>${rangePolygons}<text class="origin-label" x="${layout.origin.x + 14}" y="${layout.origin.y + 28}">Prism · 43, 229</text>${lines}${current}${targetMarkup}${players}`;
+  svg.innerHTML = `<image class="map-bg" href="${ASSET_ROOT}/LabBG.png" x="0" y="0" width="2110" height="470" preserveAspectRatio="none"/><g>${grid.join('')}${axes.join('')}</g>${rangePolygons}<text class="origin-label" x="${layout.origin.x + 14}" y="${layout.origin.y + 28}">Prism · 43, 229</text>${lines}${current}${targetMarkup}${bench}${players}`;
   $('#map-coordinate').textContent = t('coord_idle');
   if (!svg.dataset.coordinateListener) {
     svg.addEventListener('pointermove', (event) => {
@@ -652,10 +745,17 @@ function drawRoute(widths) {
     });
     svg.addEventListener('pointerleave', () => { $('#map-coordinate').textContent = t('coord_idle'); });
     svg.dataset.coordinateListener = 'true';
+    enableDragging(svg);
   }
   $('#lit-count').textContent = t('lit', route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal);
   $('#player-count').textContent = String(route.positions.length);
-  $('#accuracy').textContent = `${actualMinSlack} px`;
+  $('#accuracy').textContent = margins.length ? `${actualMinSlack} px` : '—';
+  const check = route.validation.valid
+    ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
+    : t('check_bad', route.validation.errors.join(' '));
+  $('#map-check').textContent = `${route.manual ? t('layout_manual') : t('layout_solved')} ${t('lit', route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal)} — ${check}`;
+  $('#map-check').classList.toggle('error', !route.validation.valid);
+  $('#reset-route').hidden = !(route.manual && solvedPlacement);
   $('#placement-list').innerHTML = route.positions.map((point, index) => {
     const character = characters[point.characterId];
     const rosterNumber = point.characterId + 1;
@@ -667,6 +767,10 @@ function drawRoute(widths) {
       : fallbackCharacterMarkup(character, { slot: point.characterId });
     const incoming = route.links.filter((link) => link.toIndex === index).length;
     return `<div class="placement-step"><b title="${t('slot_no')}">${rosterNumber}</b><span class="roster-avatar">${avatar}</span><strong>${escapeHtml(character?.name || t('char_n', rosterNumber))}</strong><code>x ${point.x} · y ${point.y}</code><small>${t('step_line', index + 1, incoming, relative, lineWidths(point)[point.characterId])}</small></div>`;
+  }).join('') + [...loose.map((p) => [p, t('loose')]), ...parked.map((p) => [null, t('parked'), p.characterId])].map(([point, why, id]) => {
+    const characterId = point ? point.characterId : id, character = characters[characterId];
+    const avatar = characterIcons.get(character?.name) ? `<img src="${characterIcons.get(character.name)}" alt="">` : fallbackCharacterMarkup(character, { slot: characterId });
+    return `<div class="placement-step off"><b title="${t('slot_no')}">${characterId + 1}</b><span class="roster-avatar">${avatar}</span><strong>${escapeHtml(character?.name || t('char_n', characterId + 1))}</strong><code>${point ? `x ${point.x} · y ${point.y}` : '—'}</code><small>${why}</small></div>`;
   }).join('');
   $('#active-nodes').innerHTML = [
     ...layout.bonuses.map((entry) => ({ ...entry, type: 'bonus' })),
@@ -683,13 +787,84 @@ function drawRoute(widths) {
     const detail = locked ? t('d_locked') : active ? t('d_on', slack) : mode === 'excluded' ? t('d_excluded') : t('d_short', gap);
     const icon = entry.type === 'bonus' ? `<img class="node-icon" loading="lazy" src="${ASSET_ROOT}/LabBonus${entry.id}.png" alt="" onerror="this.style.display='none'">` : '<span class="diamond" aria-hidden="true"></span>';
     const status = active ? `● ${slack} px` : (locked ? t('s_closed') : mode === 'excluded' ? t('s_excl') : gap);
-    return `<div class="node-line ${active ? 'lit' : ''}"><span class="node-id">${entry.type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')}</span><select class="target-mode ${mode}" data-target-mode="${key}" ${locked ? 'disabled' : ''} aria-label="${escapeHtml(t('mode_aria', entry.name))}"><option value="required" ${mode === 'required' ? 'selected' : ''}>${t('m_req')}</option><option value="optional" ${mode === 'optional' ? 'selected' : ''}>${t('m_opt')}</option><option value="excluded" ${mode === 'excluded' ? 'selected' : ''}>${t('m_exc')}</option></select>${icon}<div><strong>${escapeHtml(entry.name)}</strong><small>${entry.x}, ${entry.y} px · ${detail}</small></div><span class="node-state">${status}</span></div>`;
+    return `<div class="node-line ${active ? 'lit' : ''}" data-node="${key}"><span class="node-id">${entry.type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')}</span><select class="target-mode ${mode}" data-target-mode="${key}" ${locked ? 'disabled' : ''} aria-label="${escapeHtml(t('mode_aria', nodeName(entry, entry.type)))}"><option value="required" ${mode === 'required' ? 'selected' : ''}>${t('m_req')}</option><option value="optional" ${mode === 'optional' ? 'selected' : ''}>${t('m_opt')}</option><option value="excluded" ${mode === 'excluded' ? 'selected' : ''}>${t('m_exc')}</option></select>${icon}<div><strong>${escapeHtml(nodeName(entry, entry.type))}</strong><small>${entry.x}, ${entry.y} px · ${detail}</small></div><span class="node-state">${status}</span></div>`;
   }).join('');
   $('#active-nodes').querySelectorAll('[data-target-mode]').forEach((select) => select.addEventListener('change', () => {
     targetModes.set(select.dataset.targetMode, select.value);
-    calculateRoute();
+    markDirty();
   }));
 }
+
+// ---------- moving characters by hand ----------
+function enableDragging(svg) {
+  let drag = null;
+  const toMap = (event) => {
+    const point = svg.createSVGPoint(); point.x = event.clientX; point.y = event.clientY;
+    const p = point.matrixTransform(svg.getScreenCTM().inverse());
+    return { x: Math.round(Math.max(0, Math.min(2110, p.x))), y: Math.round(Math.max(0, Math.min(530, p.y))) };
+  };
+  svg.addEventListener('pointerdown', (event) => {
+    const g = event.target.closest('.player');
+    if (!g || solving || event.button > 0) return;
+    event.preventDefault();
+    hideTip();
+    drag = { g, id: Number(g.dataset.ci), pointerId: event.pointerId, moved: false };
+    g.classList.add('dragging');
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const p = toMap(event);
+    drag.moved = true; drag.p = p;
+    drag.g.setAttribute('transform', `translate(${p.x},${p.y})`);
+    $('#map-coordinate').textContent = p.y > 470 ? t('drop_bench') : t('coord', p.x, p.y) + (isBlockedPlacement(p) ? ` · ${t('drop_blocked')}` : '');
+  });
+  const end = (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const { id, moved, p } = drag;
+    drag = null;
+    if (!moved || !p) { drawRoute(lineWidths()); return; }
+    const points = currentPlacement().filter((q) => q.characterId !== id);
+    if (p.y <= 470) {
+      if (points.some((q) => q.x === p.x && q.y === p.y)) p.x += 1;   // two characters never share a point
+      points.push({ x: p.x, y: p.y, characterId: id });
+    }
+    showPlacement(points, true);
+  };
+  svg.addEventListener('pointerup', end);
+  svg.addEventListener('pointercancel', end);
+}
+
+// ---------- node and jewel descriptions ----------
+const tipBox = document.createElement('div');
+tipBox.id = 'lab-tip'; tipBox.hidden = true; document.body.appendChild(tipBox);
+function hideTip() { tipBox.hidden = true; tipFor = null; }
+function nodeTipHtml(key) {
+  const entry = nodeEntry(key); if (!entry) return '';
+  const type = key[0] === 'b' ? 'bonus' : 'jewel', name = nodeName(entry, type);
+  const target = route?.targets.find((item) => item.key === key);
+  const locked = type === 'jewel' && !acquiredJewels.has(entry.id);
+  const on = route?.connected.some((item) => item.key === key);
+  const icon = type === 'bonus' ? `<img src="${ASSET_ROOT}/LabBonus${entry.id}.png" alt="">` : '<span class="diamond" aria-hidden="true"></span>';
+  return `<div class="hd">${icon}<div><b>${escapeHtml(name)}</b>${name !== entry.name ? `<small>${escapeHtml(entry.name)}</small>` : ''}<small>${type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')} · ${t(type === 'bonus' ? 'tip_bonus' : 'tip_jewel')}</small></div></div>`
+    + `<p>${escapeHtml(nodeDesc(entry, type)).replace(/\n/g, '<br>')}</p>`
+    + `<small>${[locked ? t('d_locked') : on ? t('tip_on') : t('tip_off'), target ? t('tip_range', target.reach) : '', `${entry.x}, ${entry.y}`].filter(Boolean).join(' · ')}</small>`;
+}
+let tipFor = null;
+function placeTip(x, y) {
+  const rc = tipBox.getBoundingClientRect();
+  tipBox.style.left = Math.max(8, Math.min(x + 14, innerWidth - rc.width - 8)) + 'px';
+  tipBox.style.top = Math.max(8, y + 16 + rc.height <= innerHeight - 8 ? y + 16 : y - rc.height - 10) + 'px';
+}
+document.addEventListener('pointerover', (event) => {
+  if (event.pointerType === 'touch') return;
+  const el = event.target.closest?.('[data-node]');
+  if (!el || !layout) { hideTip(); return; }
+  if (tipFor !== el) { tipFor = el; tipBox.innerHTML = nodeTipHtml(el.dataset.node); tipBox.hidden = false; }
+  placeTip(event.clientX, event.clientY);
+});
+document.addEventListener('pointermove', (event) => { if (!tipBox.hidden) placeTip(event.clientX, event.clientY); });
+addEventListener('scroll', hideTip, true);
 
 $('#load-json').addEventListener('click', () => importSave($('#raw-json').value, 'raw JSON'));
 $('#file').addEventListener('change', async (event) => { if (event.target.files?.[0]) $('#raw-json').value = await event.target.files[0].text(); });
@@ -705,20 +880,22 @@ $('#load-profile').addEventListener('click', async () => {
 });
 $('#tab-raw').addEventListener('click', () => { $('#tab-raw').classList.add('selected'); $('#tab-name').classList.remove('selected'); $('#raw-panel').hidden = false; $('#name-panel').hidden = true; });
 $('#tab-name').addEventListener('click', () => { $('#tab-name').classList.add('selected'); $('#tab-raw').classList.remove('selected'); $('#raw-panel').hidden = true; $('#name-panel').hidden = false; });
-$('#add-character').addEventListener('click', () => { characters.push({ name: t('char_n', characters.length + 1), labLevel: 0, current: null, lineWidth: 50, imported: false }); renderCharacters(); calculateRoute(); });
+$('#add-character').addEventListener('click', () => { characters.push({ name: t('char_n', characters.length + 1), labLevel: 0, current: null, lineWidth: 50, imported: false }); renderCharacters(); markDirty(); });
 $('#solve').addEventListener('click', calculateRoute);
-$('#order').addEventListener('change', calculateRoute);
+$('#order').addEventListener('change', () => { $('#calc-hint').hidden = false; });
+$('#reset-route').addEventListener('click', () => { if (solvedPlacement && !solving) showPlacement(solvedPlacement, false); });
+$('#use-current').addEventListener('click', () => { if (!solving) showPlacement(placementFromCurrent(), true); });
 $('#all-optional').addEventListener('click', () => {
   layout.bonuses.forEach((entry) => targetModes.set(`b${entry.id}`, 'optional'));
   acquiredJewels.forEach((id) => targetModes.set(`j${id}`, 'optional'));
-  calculateRoute();
+  markDirty();
 });
 $('#no-targets').addEventListener('click', () => {
   layout.bonuses.forEach((entry) => targetModes.set(`b${entry.id}`, 'excluded'));
   acquiredJewels.forEach((id) => targetModes.set(`j${id}`, 'excluded'));
-  calculateRoute();
+  markDirty();
 });
-document.querySelectorAll('[data-recalc]').forEach((input) => input.addEventListener('input', () => { refreshAutoLineWidths(); calculateRoute(); }));
+document.querySelectorAll('[data-recalc]').forEach((input) => input.addEventListener('input', markDirty));
 
 function setLabLang(lang) {
   if (lang !== 'en' && lang !== 'ru') return;
@@ -738,4 +915,4 @@ applyLabStatic();
 $('#solve').textContent = t('solve');
 
 if (!layout) showStatus(t('e_layout'), true);
-else { renderCharacters(); renderJewels(); calculateRoute(); }
+else { renderCharacters(); renderJewels(); showPlacement(placementFromCurrent(), true); }   // the search runs only on the button
