@@ -62,6 +62,8 @@ const LAB_T = {
     loose: "not linked to the chain", parked: "not placed",
     layout_manual: "Layout on the map (by hand / from the save):", layout_solved: "Calculated route:",
     drop_bench: "Drop here to take the character off the map", drop_blocked: "covered by a node",
+    polishing: (p, c, n) => `Improving the best layout · pass ${p}, character ${c} of ${n}`,
+    origin: (f, m) => `Started from ${f}; ${m} improving moves.`, from_search: "the search result", from_map: "the layout on the map", from_save: "the positions in the save",
     tip_bonus: "Mainframe bonus", tip_jewel: "jewel", tip_on: "connected", tip_off: "not connected", tip_range: (r) => `connection range ${r} px`
   },
   ru: {
@@ -123,6 +125,8 @@ const LAB_T = {
     loose: "не связан с цепью", parked: "не расставлен",
     layout_manual: "Расстановка на карте (вручную / из сохранения):", layout_solved: "Рассчитанный маршрут:",
     drop_bench: "Отпустите, чтобы убрать персонажа с карты", drop_blocked: "перекрыто нодой",
+    polishing: (p, c, n) => `Улучшаю лучшую расстановку · проход ${p}, персонаж ${c} из ${n}`,
+    origin: (f, m) => `Основа: ${f}; улучшающих перестановок: ${m}.`, from_search: "результат поиска", from_map: "расстановка на карте", from_save: "позиции из сохранения",
     tip_bonus: "бонус Mainframe", tip_jewel: "самоцвет", tip_on: "подключён", tip_off: "не подключён", tip_range: (r) => `радиус связи ${r} px`
   }
 };

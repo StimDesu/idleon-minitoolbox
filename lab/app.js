@@ -629,13 +629,53 @@ function markDirty() {
   $('#calc-hint').hidden = false;
 }
 
-let lastDone = null;
+// How good a checked layout is, compared key by key: a valid chain, required targets, fewer excluded ones,
+// wanted ones, all lit nodes, characters in the chain, then the smallest margin (links and node ranges).
+function routeScore(r) {
+  const margins = r.links.map((link) => link.slack)
+    .concat(r.connected.map((target) => target.reach - Math.min(...r.positions.map((p) => gameDistance(p, target)))));
+  return [r.validation.valid ? 1 : 0, r.requiredConnected.length, -r.excludedConnected, r.optionalConnected.length,
+    r.connected.length, r.positions.length, margins.length ? Math.floor(Math.min(...margins)) : 0];
+}
+function betterScore(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+// Improves a layout one character at a time: move it to another candidate point or take it off the map,
+// keep the change when the layout gets better; repeats until nothing helps or the time is up.
+async function polishRoute(points, deadline, onProgress) {
+  let best = evaluatePositions(points), bestScore = routeScore(best), moves = 0;
+  const sites = buildCandidates(best.targets);
+  let lastYield = performance.now();
+  for (let pass = 0, improved = true; improved && performance.now() < deadline; pass++) {
+    improved = false;
+    for (let id = 0; id < characters.length && performance.now() < deadline; id++) {
+      const base = [...best.positions, ...best.loose].map(({ x, y, characterId }) => ({ x, y, characterId }));
+      const others = base.filter((p) => p.characterId !== id);
+      const taken = new Set(others.map((p) => `${p.x},${p.y}`));
+      for (const site of [null, ...sites]) {
+        if (site && taken.has(`${site.x},${site.y}`)) continue;
+        const r = evaluatePositions(site ? [...others, { x: site.x, y: site.y, characterId: id }] : others);
+        const score = routeScore(r);
+        if (betterScore(score, bestScore)) { best = r; bestScore = score; moves++; improved = true; break; }
+        if (performance.now() - lastYield > 40) {
+          if (performance.now() >= deadline) break;
+          onProgress(pass, id); await new Promise((resolve) => setTimeout(resolve, 0)); lastYield = performance.now();
+        }
+      }
+    }
+  }
+  return { route: best, moves };
+}
+
+let lastDone = null, lastOrigin = null;
 function doneMessage() {
   if (!route || lastDone == null) return '';
   const check = route.validation.valid
     ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
     : t('check_bad', route.validation.errors.join(' '));
-  return t('done', lastDone, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check);
+  return t('done', lastDone, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check)
+    + (lastOrigin ? ' ' + t('origin', t('from_' + lastOrigin.from), lastOrigin.moves) : '');
 }
 async function calculateRoute() {
   if (solving) return;
@@ -649,12 +689,14 @@ async function calculateRoute() {
   const started = performance.now();
   const timeLimit = Math.min(120, Math.max(1, Number($('#solve-time').value) || 12)) * 1000;
   const deadline = started + timeLimit;
+  const searchDeadline = started + timeLimit * 0.7;   // the rest goes to improving the best layout found
   const widths = lineWidths();
+  const onMap = currentPlacement(), fromSave = placementFromCurrent();
   try {
     let modifiers = { pct: 0, px: 0 }, result;
     for (let iteration = 0; iteration < 8 && performance.now() < deadline; iteration++) {
       const targets = targetRanges(modifiers);
-      result = await searchRoute(targets, widths, deadline, (_value, message) => {
+      result = await searchRoute(targets, widths, searchDeadline, (_value, message) => {
         const elapsed = (performance.now() - started) / 1000;
         $('#progress').value = Math.min(95, Math.round((elapsed / timeLimit) * 95));
         $('#progress-message').textContent = `${message} · ${t('secs', elapsed.toFixed(1), timeLimit.toFixed(0))}`;
@@ -662,20 +704,28 @@ async function calculateRoute() {
       const next = rangeMods(result.connected);
       if (next.pct === modifiers.pct) break;
       modifiers = next;
-      if (performance.now() >= deadline) break;
+      if (performance.now() >= searchDeadline) break;
     }
-    route = result || await searchRoute(targetRanges(modifiers), widths, performance.now() + 20, () => {});
-    route.loose = []; route.manual = false;
+    if (!result) result = await searchRoute(targetRanges(modifiers), widths, performance.now() + 20, () => {});
+    // Never offer less than what is already there: the layout on the map and the one in the save compete too.
+    const starts = [['search', result.positions], ['map', onMap], ['save', fromSave]]
+      .map(([from, points]) => ({ from, score: routeScore(evaluatePositions(points)), points }));
+    const start = starts.reduce((a, b) => betterScore(b.score, a.score) ? b : a);
+    const polished = await polishRoute(start.points, Math.max(deadline, performance.now() + 300), (pass, id) => {
+      const elapsed = (performance.now() - started) / 1000;
+      $('#progress').value = Math.min(98, 70 + Math.round((elapsed / timeLimit) * 28));
+      $('#progress-message').textContent = `${t('polishing', pass + 1, id + 1, characters.length)} · ${t('secs', elapsed.toFixed(1), timeLimit.toFixed(0))}`;
+    });
+    route = polished.route;
+    lastOrigin = { from: start.from, moves: polished.moves };
+    route.manual = false;
     solvedPlacement = currentPlacement();
     $('#calc-hint').hidden = true;
     drawRoute(widths);
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     $('#progress').value = 100;
     lastDone = seconds;
-    const check = route.validation.valid
-      ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
-      : t('check_bad', route.validation.errors.join(' '));
-    $('#progress-message').textContent = t('done', seconds, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check);
+    $('#progress-message').textContent = doneMessage();
     showStatus(doneMessage, !route.complete || !route.validation.valid);
   } finally {
     solving = false; $('#solve').disabled = false; $('#solve').textContent = t('solve');
