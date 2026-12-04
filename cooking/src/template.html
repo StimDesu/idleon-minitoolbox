@@ -1060,7 +1060,8 @@ for (const id of ["showLocked", "useRecipeKitchens", "mixSpeed"]) {
   el.addEventListener("change", () => { store.set("ck-" + id, el.checked ? "1" : "0"); renderAll(); });
 }
 $("#goal").addEventListener("change", () => { store.set("ck-goal", $("#goal").value); renderPlan(); });
-$("#steps").addEventListener("change", renderPlan);
+$("#steps").addEventListener("input", e => { if (+e.target.value > 200) e.target.value = 200; });   // the plan takes at most 200 steps
+$("#steps").addEventListener("change", e => { const v = Math.round(+e.target.value); e.target.value = v >= 1 ? Math.min(200, v) : 15; renderPlan(); });
 for (const id of ["planNow", "planView"]) {
   const el = $("#" + id), v = store.get("ck-" + id);
   if (v != null) { if (el.type === "checkbox") el.checked = v === "1"; else el.value = v; }
