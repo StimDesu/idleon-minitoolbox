@@ -216,6 +216,7 @@ ol.plan .t small.ld.ok{color:var(--ok)}
     </div>
     <p class="note" id="planNote"></p>
     <ol class="plan" id="planList"></ol>
+    <p class="note" id="planCap" hidden></p>
   </section>
 
   <section class="card" aria-labelledby="h-meals">
@@ -290,6 +291,9 @@ const T = {
     g_speed:"Cooking speed (all speed meals)", plan_none:"Nothing to level: no found meals below the max level.",
     plan_note:(a)=>`Greedy plan: each step takes the upgrade with the best gain per hour of cooking, assuming every kitchen cooks that meal (Cook All, ${a.n} kitchens, ${a.s} cooking speed in total). Meals you already own are spent first. Total: ${a.t}.`,
     plan_note_spd:"Speed goal: the gain is the growth of the total cooking speed (spending Turkeys lowers Triagulon).",
+    cap_note:n=>`The plan stops at level ${n}: that is the meal max level in the game for this account, higher levels can't be bought.`, cap_ways:"To raise it:",
+    cap_art:t=>`artifact Causticolumn in Sailing (+10 per tier, now tier ${t})`, cap_emp:"Jade Emporium: Papa Blob's Quality Guarantee and Chef Geustloaf's Cutting Edge Philosophy (+10 each)",
+    cap_lore:"Spelunking lore (+30)", cap_grim:v=>`Death Bringer Grimoire: Supreme Head Chef Status (+1 per level, up to +20, now +${v})`, cap_menag:"Menagerie upgrade (+10)",
     st_have:"enough now", st_cook:t=>`cook ${t}`, st_ladle:n=>`or ${n} ladles`, st_spd:"speed meal",
     meals:"Meals", filter:"Show", f_all:"All found meals", f_speed:"Speed meals",
     th_meal:"Meal", th_lv:"Level", th_have:"Have", th_cost:"Next level", th_time:"Cook time", th_bonus:"Bonus now", th_per:"+ per level", th_keep:"Keep", th_free:"Free to spend", th_mast:"Mastery",
@@ -351,6 +355,9 @@ const T = {
     g_speed:"Скорость готовки (все скоростные блюда)", plan_none:"Качать нечего: нет найденных блюд ниже макс. уровня.",
     plan_note:(a)=>`Жадный план: на каждом шаге берётся улучшение с наибольшей пользой за час готовки, если все кухни готовят это блюдо (Cook All, кухонь: ${a.n}, суммарная скорость ${a.s}). Сначала тратятся блюда, которые уже есть. Всего: ${a.t}.`,
     plan_note_spd:"Цель — скорость: польза = рост суммарной скорости готовки (трата Turkey снижает Triagulon).",
+    cap_note:n=>`План останавливается на ${n} уровне: это потолок уровня блюд в игре для этого аккаунта, выше купить нельзя.`, cap_ways:"Поднять потолок:",
+    cap_art:t=>`артефакт Causticolumn в Плавании (+10 за тир, сейчас тир ${t})`, cap_emp:"Jade Emporium: Papa Blob's Quality Guarantee и Chef Geustloaf's Cutting Edge Philosophy (по +10)",
+    cap_lore:"знания Спелеологии (+30)", cap_grim:v=>`Гримуар Death Bringer: Supreme Head Chef Status (+1 за уровень, до +20, сейчас +${v})`, cap_menag:"улучшение Менажереи (+10)",
     st_have:"хватает уже", st_cook:t=>`готовить ${t}`, st_ladle:n=>`или ${n} половников`, st_spd:"скоростное блюдо",
     meals:"Блюда", filter:"Показать", f_all:"Все найденные блюда", f_speed:"Скоростные блюда",
     th_meal:"Блюдо", th_lv:"Уровень", th_have:"Есть", th_cost:"След. уровень", th_time:"Готовить", th_bonus:"Бонус сейчас", th_per:"+ за уровень", th_keep:"Держать", th_free:"Можно тратить", th_mast:"Мастерство",
@@ -872,9 +879,23 @@ function renderGoal(){
   $("#cat").innerHTML = `<option value="all">${esc(L.f_all)}</option><option value="speed">${esc(L.f_speed)}</option>` + cats.map(c => `<option value="${c}">${esc(catLabel(c))}</option>`).join("");
   $("#cat").value = $("#cat").querySelector(`option[value="${cv}"]`) ? cv : "all";
 }
+function renderCap(p){   // the plan stops at the meal max level (CookingMealMaxLVlol): say what raises it
+  const c = acctCalc(), mx = maxLv(), el = $("#planCap");
+  const hit = c && D.meals.some((m, i) => known(i) && (acct.lv[i] >= mx || p.some(x => x.i === i && x.lv >= mx)));
+  if (!hit) { el.hidden = true; return; }
+  const m = c.maxLv, ways = [];
+  if (m.art < 70) ways.push(L.cap_art(m.art / 10));
+  if (m.emp < 20) ways.push(L.cap_emp);
+  if (!m.lore) ways.push(L.cap_lore);
+  if (m.grim < 20) ways.push(L.cap_grim(m.grim));
+  if (!m.menag) ways.push(L.cap_menag);
+  el.textContent = L.cap_note(mx) + (ways.length ? " " + L.cap_ways + " " + ways.join("; ") + "." : "");
+  el.hidden = false;
+}
 function renderPlan(){
   const p = plan(), goal = $("#goal").value, now = $("#planNow").checked, byMeal = $("#planView").value !== "step";
   $("#steps").disabled = now;
+  renderCap(p);
   if (!p.length) { $("#planList").innerHTML = ""; $("#planNote").textContent = L.plan_none; return; }
   const S = totalSpeed(acct ? acct.lv : D.meals.map(() => 0));
   $("#planNote").textContent = (now ? L.plan_note_now + " " : L.plan_note({ n: cookKitchens().length, s: big(S) + "/h", t: dur(p[p.length - 1].t) }) + " ") + (goal === "speed" ? L.plan_note_spd : "");
