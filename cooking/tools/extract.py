@@ -93,6 +93,7 @@ def account_calc(njs, rl, assets):
         "atom8": num(L("AtomInfo")[8][4]),
         "vault": {i: num(uv[i][5]) for i in (42, 54, 61, 89)},
         "talent59": fx([None] + tal[59][1][0:3]), "talent49": fx([None] + tal[49][1][0:3]),
+        "talent148": fx([None] + tal[148][1][0:3]),   # Overflowing Ladle: +% hours per ladle used on this character
         "cards": cards,
         "summon": {"name": se[0], "bonus": se[5], "val": se[7], "endBonus": se[9], "endVal": se[10]},
         "comp": {i: [num(comp[i][2]), num(comp[i][11])] for i in (27, 88, 162)},
