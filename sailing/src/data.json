@@ -1,0 +1,363 @@
+{
+  "isles": [
+    {
+      "name": "Safari Island",
+      "distance": 25,
+      "cloud": 10,
+      "next": [
+        1,
+        2
+      ],
+      "x": 239,
+      "y": 232,
+      "count": 4
+    },
+    {
+      "name": "Beachy Coast",
+      "distance": 100,
+      "cloud": 200,
+      "next": [
+        3,
+        5
+      ],
+      "x": 94,
+      "y": 321,
+      "count": 3
+    },
+    {
+      "name": "Isolated Woods",
+      "distance": 250,
+      "cloud": 800,
+      "next": [
+        4,
+        6,
+        3
+      ],
+      "x": 407,
+      "y": 197,
+      "count": 2
+    },
+    {
+      "name": "Rocky Peaks",
+      "distance": 1000,
+      "cloud": 6000,
+      "next": [
+        5
+      ],
+      "x": 281,
+      "y": 334,
+      "count": 3
+    },
+    {
+      "name": "Stormy North",
+      "distance": 3000,
+      "cloud": 30000,
+      "next": [
+        1
+      ],
+      "x": 452,
+      "y": 54,
+      "count": 3
+    },
+    {
+      "name": "Snowy South",
+      "distance": 10000,
+      "cloud": 120000,
+      "next": [
+        7
+      ],
+      "x": 216,
+      "y": 450,
+      "count": 2
+    },
+    {
+      "name": "Toxic Bay Inc",
+      "distance": 25000,
+      "cloud": 400000,
+      "next": [
+        7,
+        8
+      ],
+      "x": 509,
+      "y": 291,
+      "count": 2
+    },
+    {
+      "name": "Candied Island",
+      "distance": 100000,
+      "cloud": 2000000,
+      "next": [
+        10
+      ],
+      "x": 400,
+      "y": 424,
+      "count": 2
+    },
+    {
+      "name": "Fungi Meadows",
+      "distance": 300000,
+      "cloud": 8000000,
+      "next": [
+        9,
+        11
+      ],
+      "x": 667,
+      "y": 230,
+      "count": 1
+    },
+    {
+      "name": "Cloudy Quay",
+      "distance": 1000000,
+      "cloud": 30000000,
+      "next": [
+        12
+      ],
+      "x": 669,
+      "y": 99,
+      "count": 2
+    },
+    {
+      "name": "Dungeon Cove",
+      "distance": 2000000,
+      "cloud": 60000000,
+      "next": [
+        1
+      ],
+      "x": 572,
+      "y": 451,
+      "count": 1
+    },
+    {
+      "name": "Crystal Enclave",
+      "distance": 5000000,
+      "cloud": 120000000,
+      "next": [
+        1
+      ],
+      "x": 655,
+      "y": 343,
+      "count": 1
+    },
+    {
+      "name": "Petulent Garage",
+      "distance": 15000000,
+      "cloud": 400000000,
+      "next": [
+        13
+      ],
+      "x": 859,
+      "y": 97,
+      "count": 1
+    },
+    {
+      "name": "Isle of Note",
+      "distance": 40000000,
+      "cloud": 1200000000,
+      "next": [
+        14
+      ],
+      "x": 865,
+      "y": 264,
+      "count": 2
+    },
+    {
+      "name": "The Edge",
+      "distance": 100000000,
+      "cloud": 2000000000,
+      "next": [
+        1
+      ],
+      "x": 791,
+      "y": 409,
+      "count": 4
+    },
+    {
+      "name": "Island 16",
+      "distance": 5000000000,
+      "cloud": 2000000000,
+      "next": [
+        1
+      ],
+      "x": 698,
+      "y": 411,
+      "count": 4
+    },
+    {
+      "name": "The Maw",
+      "distance": 200000000000,
+      "cloud": 2000000000,
+      "next": [
+        1
+      ],
+      "x": 853,
+      "y": 190,
+      "count": 4
+    }
+  ],
+  "arts": [
+    {
+      "name": "Moai Head",
+      "odds": 5
+    },
+    {
+      "name": "Maneki Kat",
+      "odds": 10
+    },
+    {
+      "name": "Ruble Cuble",
+      "odds": 25
+    },
+    {
+      "name": "Fauxory Tusk",
+      "odds": 100
+    },
+    {
+      "name": "Gold Relic",
+      "odds": 12
+    },
+    {
+      "name": "Genie Lamp",
+      "odds": 40
+    },
+    {
+      "name": "Silver Ankh",
+      "odds": 150
+    },
+    {
+      "name": "Emerald Relic",
+      "odds": 25
+    },
+    {
+      "name": "Fun Hippoete",
+      "odds": 200
+    },
+    {
+      "name": "Arrowhead",
+      "odds": 30
+    },
+    {
+      "name": "10 AD Tablet",
+      "odds": 80
+    },
+    {
+      "name": "Ashen Urn",
+      "odds": 250
+    },
+    {
+      "name": "Amberite",
+      "odds": 40
+    },
+    {
+      "name": "Triagulon",
+      "odds": 125
+    },
+    {
+      "name": "Billcye Tri",
+      "odds": 300
+    },
+    {
+      "name": "Frost Relic",
+      "odds": 100
+    },
+    {
+      "name": "Chilled Yarn",
+      "odds": 400
+    },
+    {
+      "name": "Causticolumn",
+      "odds": 150
+    },
+    {
+      "name": "Jade Rock",
+      "odds": 500
+    },
+    {
+      "name": "Dreamcatcher",
+      "odds": 200
+    },
+    {
+      "name": "Gummy Orb",
+      "odds": 600
+    },
+    {
+      "name": "Fury Relic",
+      "odds": 700
+    },
+    {
+      "name": "Cloud Urn",
+      "odds": 300
+    },
+    {
+      "name": "Weatherbook",
+      "odds": 800
+    },
+    {
+      "name": "Giants Eye",
+      "odds": 900
+    },
+    {
+      "name": "Crystal Steak",
+      "odds": 1000
+    },
+    {
+      "name": "Trilobite Rock",
+      "odds": 1100
+    },
+    {
+      "name": "Opera Mask",
+      "odds": 1200
+    },
+    {
+      "name": "Socrates",
+      "odds": 1300
+    },
+    {
+      "name": "The True Lantern",
+      "odds": 1400
+    },
+    {
+      "name": "The Onyx Lantern",
+      "odds": 4000
+    },
+    {
+      "name": "The Shim Lantern",
+      "odds": 12000
+    },
+    {
+      "name": "The Winz Lantern",
+      "odds": 50000
+    },
+    {
+      "name": "Deathskull",
+      "odds": 3000000
+    },
+    {
+      "name": "Obsidian",
+      "odds": 25000000
+    },
+    {
+      "name": "Pointagon",
+      "odds": 5000000
+    },
+    {
+      "name": "Ender Pearl",
+      "odds": 100000000
+    },
+    {
+      "name": "Fang of the Gods",
+      "odds": 200000000
+    },
+    {
+      "name": "Nomenclature",
+      "odds": 400000000
+    },
+    {
+      "name": "Me First Dollar",
+      "odds": 700000000
+    },
+    {
+      "name": "Bloodclot",
+      "odds": 1500000000
+    }
+  ]
+}

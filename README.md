@@ -8,6 +8,7 @@ raw save JSON) and the language once; every tool gets them.
 | Folder | Tool | Page |
 |---|---|---|
 | [craft/](craft/) | Craft Planner: anvil crafts, materials, forge smelting | [/craft/](https://stimdesu.github.io/idleon-minitoolbox/craft/) |
+| [sailing/](sailing/) | Sailing Optimizer: fleet, captain assignments, island routes and artifact chances | [/sailing/](https://stimdesu.github.io/idleon-minitoolbox/sailing/) |
 | [cooking/](cooking/) | Cooking Planner: kitchen upgrades, pet inventory, fenceyard, spice swaps and arena/territory teams, speed breakdown, meal leveling and recipes | [/cooking/](https://stimdesu.github.io/idleon-minitoolbox/cooking/) |
 | [stats/](stats/) | Stat Finder: every bonus source of a stat, with values from your save | [/stats/](https://stimdesu.github.io/idleon-minitoolbox/stats/) |
 | [items/](items/) | Item Guide: what every stored item is for; turn in / use / keep / sell, drop filter advice | [/items/](https://stimdesu.github.io/idleon-minitoolbox/items/) |
