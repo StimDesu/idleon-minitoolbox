@@ -271,7 +271,8 @@ class CogInventory {
         const equipment = save[`EquipOrder_${i}`] || [];
         const worn = equipment[0] || {};
         const premium = worn[8];
-        const helmet = premium && premium !== "Blank" && premium !== "EquipmentHats38" ? premium : worn[0];
+        const helmet = premium && premium !== "EquipmentHats38" && typeof HAT_IDS !== "undefined" &&
+          HAT_IDS[premium] !== undefined ? premium : worn[0];
         let hatFound = false;
         if (helmet && helmet !== "Blank" && typeof HAT_IDS !== "undefined" && HAT_IDS[helmet] !== undefined) {
           hatIcons[v] = {
@@ -282,8 +283,8 @@ class CogInventory {
         }
         if (!hatFound) {
           hatIcons[v] = {
-            type: "head",
-						path: "icons/head.png"
+            type: "hat",
+            path: window.player.render(null)
           };
         }
       });

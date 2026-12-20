@@ -20,7 +20,7 @@ class PlayerRenderer {
 
     constructor() {
         const hats = document.createElement("img");
-        hats.src = "assets/hats_board.png?v=2";
+        hats.src = "assets/hats_board.png?v=3";
         hats.style.visibility = "hidden";
         document.body.appendChild(hats);
         this._hatsImg = hats;
@@ -121,6 +121,8 @@ class PlayerRenderer {
             headW * this.scale,
             headH * this.scale
         );
+
+        if (index == null) return this._player.canvas.toDataURL();
 
         // `index` is the hat sprite frame (helmet item ID + 2), 14 frames per row.
         const sw = 30,
