@@ -10,7 +10,7 @@
     <!-- Same pixel font with Cyrillic glyphs, used where the bundled PressStart has none -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
     <script type="text/javascript" src="i18n.js?v=18"></script>
     <script type="text/javascript" src="Solver.js?v=7"></script>
     <script type="text/javascript" src="FastSolver.js?v=2"></script>
@@ -23,6 +23,7 @@
     <script type="text/javascript" src="PlayerRenderer.js?v=7"></script>
     <script type="text/javascript" src="Paginator.js?v=5"></script>
     
+    <script src="Shelf.js?v=1"></script>
     <title>Cogtimizer</title>
   </head>
   <body>
@@ -174,6 +175,7 @@
         </div>
         <div id="steps"></div>
       </div>
+      <details id="shelfReview" hidden><summary></summary><div class="shelf-body"></div></details>
       <div id="advice" style="display: none;"></div>
     </div>
     <p id="start"></p>
@@ -701,6 +703,7 @@
         document.getElementById("solve").disabled = "";
         document.getElementById("steps").innerHTML = "";
         optimalSteps = undefined;
+        renderShelf(cogInvetory,save,[]);
         guide.active = false;
         guide.done = false;
         f.renderGuide(0);
@@ -895,6 +898,7 @@
         showScore(best.score, start.score);
         
         optimalSteps = f.getOptimalSteps(best.board, best.cogs);
+        renderShelf(cogInvetory,lastSave,optimalSteps);
         f.printOptimalSteps(optimalSteps);
         guide.active = false;
         f.renderGuide(0);
@@ -978,10 +982,11 @@
           f.printOptimalSteps(optimalSteps);
           f.renderGuide(stepsPage.pageIndex);
         }
-        if (lastSave) f.printAdvice(lastSave);
+        if (lastSave) { f.printAdvice(lastSave); renderShelf(cogInvetory,lastSave,optimalSteps||[]); }
       });
 
       function openCogTab() {
+        document.getElementById("shelfReview").hidden=!lastSave;
         document.getElementById("loader").style.display = "none";
         document.getElementById("result").style.display = "inherit";
         document.getElementById("advice").style.display = document.getElementById("advice").childNodes.length ? "block" : "none";
@@ -991,6 +996,7 @@
       }
 
       function openLoaderTab() {
+        document.getElementById("shelfReview").hidden=true;
         document.getElementById("loader").style.display = "inherit";
         document.getElementById("result").style.display = "none";
         document.getElementById("advice").style.display = "none";

@@ -853,3 +853,23 @@ table.cogboard tr > td > div.player-icon {
 body.hide-flag-labels .flaglabel {
     display: none;
 }
+
+#shelfReview {
+    background: #301e14 url("assets/wooden_light.png");
+    border-top: 4px solid #b47848;
+    font: 15px/1.45 system-ui, sans-serif;
+    color: #fff4dc;
+}
+#shelfReview summary { padding: 14px 18px; font-weight: bold; cursor: pointer; background: #301e14bd; }
+.shelf-body { padding: 0 16px 16px; }
+.shelf-body label { margin-right: 22px; cursor: pointer; }
+.shelf-body select { font: inherit; }
+.shelf-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(315px,100%),1fr)); gap: 7px; }
+.shelf-item { display: flex; align-items: center; padding: 10px; gap: 10px; background: #28170fea; border-left: 4px solid #f4c368; font-size: 13px; }
+.shelf-item img { width: 40px; height: 40px; object-fit: none; image-rendering: pixelated; }
+.shelf-item b { font-size: 15px; color: #ffda92; }
+.shelf-item.keep { border-color: #89d78c; }
+.shelf-item.keep b { color: #a7efa8; }
+.shelf-item.weak { border-color: #ff8e78; }
+.shelf-item.weak b { color: #ffac9a; }
+.shelf-item div div:last-child { color: #dec7af; }
