@@ -10,6 +10,7 @@ const PetBook=(()=>{
     const rows=k=>list(raw(k)).map(x=>list(parse(x)));
     const pets=rows("Pets"),stored=rows("PetsStored"),territory=rows("Territory");
     const ola=raw("OptLacc")||[], gems=raw("GemItemsPurchased")||[], upgrades=rows("Breeding")[2];
+    const unlocked=rows("Breeding")[1]||[];
     const capacity=upgrades?Math.min(27,Math.round(5+(+upgrades[4]||0)+2*(+gems[125]||0))):null;
     const wave=ola[89]==null?null:Math.max(0,+ola[89]||0);
     const count=Math.min(data.enemies.length,Math.max(stock.filter(n=>n>=0).length,+ola[85]||0));
@@ -24,7 +25,7 @@ const PetBook=(()=>{
       const k=27+i*4+j;
       return pet(pets[k],k);
     }));
-    return {pets,stored,bank,yard,maps,capacity,wave,territory,count,known:ola[85]!=null||stock.some(n=>n>=0)};
+    return {unlocked,pets,stored,bank,yard,maps,capacity,wave,territory,count,known:ola[85]!=null||stock.some(n=>n>=0)};
   }
   function requirement(base,filled,row){
     const mono=row.filter(p=>p?.g===16).length;
@@ -50,6 +51,23 @@ const PetBook=(()=>{
     }
     return picks.concat(available.slice(0,size-picks.length));
   }
-  return {list,read,requirement,team};
+  // Back to front. Short lineups are stepping stones to the six-slot builds.
+  function targets(size,arena){
+    const small={2:[7,1],3:[11,22,1]};
+    if(small[size])return small[size];
+    const builds=arena?
+      {4:[21,11,22,33],5:[11,18,22,1,33],6:[11,18,22,21,1,33]}:
+      {4:[11,22,1,33],5:[16,11,22,1,33],6:[21,16,11,22,1,22]};
+    return builds[size];
+  }
+  function needs(size,arena,owned,available){
+    const genes=targets(size,arena);
+    return [...new Set(genes)].map(g=>{
+      const count=arr=>arr.filter(p=>p?.g===g).length;
+      const need=genes.filter(x=>x===g).length;
+      return {g,need,missing:Math.max(0,need-count(owned)),free:count(available)};
+    });
+  }
+  return {list,read,requirement,team,targets,needs};
 })();
 if(typeof module!=="undefined") module.exports=PetBook;

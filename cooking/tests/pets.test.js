@@ -37,3 +37,21 @@ test("battle roles use distinct pets, skip breeders and shinies",()=>{
   assert.deepEqual(book.team(pool,3,false),[pool[1],pool[2],pool[6]]);
   assert.equal(new Set(book.team(pool,6,true)).size,5);
 });
+test("map labels and breed sources match the game",()=>{
+  assert.equal(data.territories[0],"Grasslands");
+  assert.equal(data.territories[8],"Twilight Desert");
+  assert.equal(data.territories.length,data.enemies.length);
+  assert.deepEqual(data.sources.find(r=>r[0]==="Pet3"),["Pet3",15,2,5]);
+  assert.deepEqual(data.sources.find(r=>r[0]==="Pet2"),["Pet2",28,1,13]);
+});
+test("target teams include missing genes and count assigned duplicates",()=>{
+  for(const arena of [true,false]) for(let n=2;n<=6;n++){
+    const target=book.targets(n,arena);
+    assert.equal(target.length,n);
+    assert.ok(target.every(g=>data.sources.some(r=>r[1]===g)));
+  }
+  const refill=owned=>book.needs(6,false,owned,[]).find(x=>x.g===22);
+  assert.equal(refill([]).missing,2);
+  assert.equal(refill([{g:22}]).missing,1);
+  assert.deepEqual(refill([{g:22},{g:22}]),{g:22,need:2,missing:0,free:0});
+});

@@ -436,7 +436,8 @@ function dur(h){
   return (y < 1e4 ? y.toFixed(1) : big(y)) + L.y;
 }
 const mName = i => { const m = D.meals[i]; return (lang === "ru" && m.ru) || m.en; };
-const sName = s => { const x = D.spices[s] || {}; const n = (lang === "ru" && x.ru) || x.en; return (lang === "ru" ? "Специя " : "Spice ") + (s + 1) + (n ? " · " + n : ""); };
+const territoryName = i => "#"+(i+1)+" "+(D.breeding.territories[i]||"");
+const sName = s => { const n = D.breeding.territories[s]; return (lang === "ru" ? "Специя " : "Spice ") + (s + 1) + (n ? " · " + n : ""); };
 function mDesc(i, v){
   const m = D.meals[i], d = (lang === "ru" && m.dru) || m.d;
   return d.replace("{", v == null ? "" : big(v));

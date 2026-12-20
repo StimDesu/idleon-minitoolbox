@@ -49,12 +49,12 @@ function renderSpicePlan(){
     ${plan.sort((a,b)=>b.gain-a.gain).map(o=>`<tr><td>#${o.k+1}</td><td>${spiceIc(o.i,1)} ${esc(sName(o.i))}</td><td>${o.level} → <b>${o.level+o.n}</b></td><td>${cost(o.stock)}</td><td>${cost(o.spent)}</td><td>${cost(o.short)}</td><td>${number(pct(o.gain/o.rate(0)),o.n?"ok":"muted")}</td></tr>`).join("")}</tbody></table></div>
     <p class="note">${tr("Оценка по приросту за единицу специи. Каждый вариант начинается с исходного запаса. Цены округлены только для показа.","Estimated gain per spice. Each goal starts from the original stock. Only displayed prices are rounded.")} ${locked.length?tr("Нужны новые специи для кухонь ","Unlock spices for kitchens ")+locked.join(", "):""}</p>`;
     if(res){
-      const loc=({i,j})=>i<0?tr("Запас","Storage")+" #"+(j+1):tr("Карта","Map")+" "+(i+1)+" · "+tr("слот ","slot ")+(j+1);
+      const loc=({i,j})=>i<0?tr("Запас","Storage")+" #"+(j+1):territoryName(i)+" · "+tr("слот ","slot ")+(j+1);
       const pet=p=>p.g<0?tr("Пусто","Empty"):`${petFace(p.id)} ${esc(petName(p.id))} · ${SpicePlan.names[p.g]} · ${Math.floor(p.v).toLocaleString(lang)}`;
       const changes=res.before.map((v,i)=>{
         if(!v || v===res.after[i]) return "";
         const d=res.after[i]/v-1;
-        return `<span class="spi">${spiceIc(i,1)} #${i+1} ${number(pct(d),d>0?"ok":"bad")}</span>`;
+        return `<span class="spi">${spiceIc(i,1)} ${territoryName(i)} ${number(pct(d),d>0?"ok":"bad")}</span>`;
       }).join("");
       html+=`<h3>${tr("Обмены для сбора специй","Foraging swaps")} · ${res.steps.length}</h3>
       <div class="spices">${changes}</div>

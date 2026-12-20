@@ -17,7 +17,7 @@ function renderPetTabs(b,state,update,tr){
                   ["Kitchens & swaps","Inventory","Fenceyard","Foraging","Arena","New territories"]);
   const types=tr(["Бой","Сбор","Разведение","Блестящий"],["Combat","Foraging","Breeder","Shiny"]);
   const num=n=>Math.floor(n).toLocaleString(lang);
-  const source=k=>k<0?"#"+(-k):k<27?tr("Загон ","Fence ")+(k+1):tr("Карта ","Map ")+(1+Math.floor((k-27)/4))+" · "+((k-27)%4+1);
+  const source=k=>k<0?"#"+(-k):k<27?tr("Загон ","Fence ")+(k+1):territoryName(Math.floor((k-27)/4))+" · "+((k-27)%4+1);
   function gene(g){
     const [name,type,a,p,ar,pr]=data.genes[g]||["?",-1,"",""];
     return [name,type,tr(ar||a,a),tr(pr||p,p)];
@@ -52,6 +52,28 @@ function renderPetTabs(b,state,update,tr){
           ${grid(row)}</article>`;
       }).join("")||tr("Нет открытых территорий в JSON.","No unlocked territories in save."));
   }
+  function breedingPlan(size,arena,pool){
+    const owned=[...b.bank,...b.yard,...b.maps.flat()];
+    const target=PetBook.targets(size,arena);
+    const needs=PetBook.needs(size,arena,owned,pool);
+    const guide=arena&&size===4?"197jgaf/equinox_pet_arena_challenge/":"1pcqjsn/whats_the_best_pet_fight_territory_line_up_from/";
+    const steps=needs.sort((a,b)=>b.missing-a.missing).map(({g,need,missing,free})=>{
+      const sources=data.sources.filter(r=>r[1]===g).map(([id,,w,j])=>{
+        const progress=b.unlocked[w-1];
+        const left=progress==null?null:Math.max(0,j-progress);
+        return {id,w,j,left};
+      }).sort((a,b)=>(a.left??Infinity)-(b.left??Infinity));
+      const status=missing?tr("Вывести ещё ","Breed ")+missing:
+        free<need?tr("Есть, но заняты или закреплены","Owned, assigned or locked"):tr("В наличии","Available");
+      return `<article><b>${data.genes[g][0]}${need>1?" ×"+need:""}</b> · <strong style="color:var(--${missing?"blue":"ink"})">${status}</strong>
+        <div>${sources.map(({id,w,j,left})=>`<span style="display:inline-flex;align-items:center;margin-right:14px">${petFace(id)}<span>${esc(data.pets[id][1])}<br><small>W${w} · #${j} ${left==null?"":left?tr("· открыть ещё ","· unlock ")+left:tr("· открыт","· unlocked")}</small></span></span>`).join("")}</div></article>`;
+    }).join("");
+    return `<h3>${tr("Кого вывести","Breeding goals")} · ${size} ${tr("мест","slots")}</h3>
+      <p>${tr("От тыла к передовой","Back to front")} · <b>${target.map(g=>data.genes[g][0]).join(" → ")}</b></p>
+      <p class="note">${tr("Для каждого гена достаточно одного из перечисленных видов. W — мир, # — место в списке разведения. Учтены также занятые и закреплённые питомцы.","Choose any listed species for each gene. W is the world, # is the breeding list position. Assigned and locked pets count as owned.")}</p>
+      ${steps}
+      <p class="note">${tr("Варианты для прогрессии по мотивам","Progression suggestions inspired by")} <a href="https://www.digitaltq.com/wiki/idleon/pet-breeding" target="_blank" rel="noopener">DigitalTQ</a> · <a href="https://www.reddit.com/r/idleon/comments/${guide}" target="_blank" rel="noopener">r/idleon</a></p>`;
+  }
   function fight(arena){
     const thresholds=[0,4,8,12].map(i=>D.arenaWaves[i]);
     const size=2+thresholds.filter(w=>b.wave>=w).length,next=thresholds.find(w=>w>b.wave);
@@ -73,7 +95,7 @@ function renderPetTabs(b,state,update,tr){
     else tips.push(tr("Сохрани защиту на первый залп. Если не хватает урона, попробуй Boomer или Rattler вместо второго защитника.","Save protection for the first volley. If damage is low, try Boomer or Rattler instead of a second defender."));
     return `<h3>${title}</h3>${!arena&&b.known&&enemies?enemies.map(id=>petFace(id)+esc(petName(id))).join(" · "):""}
       <p><label><input id="borrowPets" type="checkbox" ${state.borrow?"checked":""}> ${tr("Разрешить питомцев из загона и добычи","Include fence and foraging pets")}</label></p>
-      <b>${tr("Рекомендуемый состав","Suggested team")} · ${team.length}/${size}</b>
+      <b>${tr("Из доступных питомцев","Available team")} · ${team.length}/${size}</b>
       ${front?tr(" · От тыла к передовой"," · Back to front"):""}
       ${grid(team,false)}
       ${team.some(p=>p.key>=0)?tr("Перед боем перенеси выбранных питомцев в хранилище. Добыча на их картах изменится.","Move assigned pets into storage before battle. This changes their maps’ production."):""}
@@ -83,7 +105,7 @@ function renderPetTabs(b,state,update,tr){
       }).join("")}</details>`:""}
       ${team.length<size?tr("Не хватает свободных питомцев. Проверь закрепления и резерв.","Too few available pets. Check locks and reserves."):""}
       <ul>${tips.map(t=>"<li>"+t+"</li>").join("")}</ul>
-      <p class="note">${tr("Подбор по ролям и силе внутри гена. Победа не гарантирована.","Selected by role and power within each gene. Victory is not guaranteed.")}</p>`;
+      <p class="note">${tr("Подбор по ролям и силе внутри гена. Победа не гарантирована.","Selected by role and power within each gene. Victory is not guaranteed.")}</p>${breedingPlan(size,arena,pool)}`;
   }
   function draw(){
     tabs.innerHTML=labels.map((s,i)=>`<button aria-selected="${i===state.tab}" data-pet-tab="${i}">${s}</button>`).join("");
