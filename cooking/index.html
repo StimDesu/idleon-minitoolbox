@@ -1212,6 +1212,94 @@ const PetBook=(()=>{
 })();
 if(typeof module!=="undefined") module.exports=PetBook;
 
+// A move changes at most the two participating rows and their neighbours.
+// Work with physical slots so the swap list can be replayed in order.
+function planForage(book, pinned, engine, {focus=-1, strength=0, limit=10, allowed=null}={}){
+  const empty={g:-1,v:0};
+  const rows=book.maps.map(row=>row.map(p=>p||empty));
+  const bank=book.bank.map(p=>p||empty);
+  const score=i=>engine.power(rows,i);
+  const before=rows.map((_,i)=>score(i));
+  const current=before.slice(), steps=[], breeds=[];
+  const slots=[],reserves=[];
+  const fixed=p=>pinned.has(p.key)||!engine.gather.has(p.g);
+  rows.forEach((row,i)=>row.forEach((p,j)=>{
+    if(p===empty ? book.pets[27+4*i+j]?.[0]==="none" : !fixed(p)) slots.push({i,j});
+  }));
+  bank.forEach((p,j)=>{if(!fixed(p))reserves.push({i:-1,j})});
+  const all=slots.concat(reserves);
+  const get=({i,j})=>(i<0?bank:rows[i])[j];
+  const set=({i,j},p)=>{(i<0?bank:rows[i])[j]=p};
+  // Keep the bar growth and bonus spice passives on their original maps.
+  const protectedGene=g=>g===16||g===17||g===21;
+  function evaluate(a,b,p,q){
+    if(p.g===q.g && p.v===q.v)return 0;
+    if(p.g!==q.g && (protectedGene(p.g)||protectedGene(q.g)))return 0;
+    set(a,q);
+    if(b)set(b,p);
+    let gain=0;
+    for(const slot of [a,b]){
+      if(!slot||slot.i<0)continue;
+      for(let i=Math.max(0,slot.i-1);i<=Math.min(rows.length-1,slot.i+1);i++){
+        if(slot===b && Math.abs(i-a.i)<=1)continue;
+        const v=score(i);
+        if(v+1e-8<current[i]){gain=-Infinity;break}
+        gain+=(i===focus?8:1)*(Math.log1p(v)-Math.log1p(current[i]));
+      }
+      if(gain<0)break;
+    }
+    set(a,p);
+    if(b)set(b,q);
+    return gain;
+  }
+  for(let n=0;n<limit;n++){
+    let best=null,value=1e-8;
+    for(let x=0;x<slots.length;x++){
+      const a=slots[x],p=get(a);
+      for(let y=x+1;y<all.length;y++){
+        const b=all[y],q=get(b);
+        if(b.i<0 && q===empty)continue;
+        const gain=evaluate(a,b,p,q);
+        if(gain>value){best={a,b,p,q};value=gain}
+      }
+    }
+    if(!best)break;
+    const {a,b,p,q}=best;
+    set(a,q);set(b,p);
+    steps.push(best);
+    rows.forEach((_,i)=>current[i]=score(i));
+  }
+  const after=current.slice(), layout=rows.map(row=>row.slice());
+  const powers=[...book.maps.flat(),...book.bank].filter(p=>p&&engine.gather.has(p.g)&&p.v>0).map(p=>p.v).sort((a,b)=>a-b);
+  const v=strength||Math.max(1,Math.round(powers[Math.floor(powers.length/2)]||1000));
+  // Plan the next hatches sequentially. A planned hatch cannot be spent twice.
+  const used=new Set();
+  for(let n=0;n<5;n++){
+    let best=null,value=1e-8;
+    for(const a of slots){
+      if(used.has(a))continue;
+      const p=get(a);
+      for(const g of [2,3,13,14,15,18,20,26,33]){
+        if(allowed&&!allowed.has(g))continue;
+        const q={g,v}, gain=evaluate(a,null,p,q);
+        if(gain>value){value=gain;best={a,p,q}}
+      }
+    }
+    if(!best)break;
+    used.add(best.a);
+    set(best.a,best.q);
+    const changes=[];
+    rows.forEach((_,i)=>{
+      const next=score(i);
+      if(next>current[i]+1e-8)changes.push({i,from:current[i],to:next});
+      current[i]=next;
+    });
+    breeds.push({...best,changes});
+  }
+  return {before,after,layout,steps,breeds,strength:v};
+}
+if(typeof module!=="undefined") module.exports=planForage;
+
 const petStates=new WeakMap();
 function petState(a){
   if(!petStates.has(a)) petStates.set(a,{tab:0,pinned:new Set(),gene:-1,borrow:false});
@@ -1254,16 +1342,51 @@ function renderPetTabs(b,state,update,tr){
       <select id="petGene"><option value="-1">${tr("Все гены","All genes")}</option>${genes.filter(g=>g>=0).map(g=>`<option value="${g}" ${g===state.gene?"selected":""}>${data.genes[g][0]}</option>`).join("")}</select>
       <label><input id="petSort" type="checkbox" ${state.sort?"checked":""}> ${tr("По силе","By power")}</label></div>${hint()}${grid(shown)}`;
   }
+  function species(g){
+    return data.sources.filter(r=>r[1]===g).map(([id,,w,j])=>{
+        const progress=b.unlocked[w-1];
+        const left=progress==null?null:Math.max(0,j-progress);
+        return {id,w,j,left};
+      }).sort((a,b)=>(a.left??Infinity)-(b.left??Infinity));
+  }
+  function foragePlan(plan){
+    const loc=({i,j})=>i<0?tr("Хранилище #","Storage #")+(j+1):territoryName(i)+tr(" · слот "," · slot ")+(j+1);
+    const label=p=>p.g<0?tr("Пусто","Empty"):`${petFace(p.id)} ${esc(petName(p.id))} · <b>${gene(p.g)[0]}</b> · ${num(p.v)}`;
+    const diff=(a,b)=>a?("+"+((b/a-1)*100).toFixed(1)+"%"):"+"+num(b);
+    const steps=plan.steps.map(({a,b,p,q})=>`<li><b>${loc(a)}</b> ${label(p)} ↔ <b>${loc(b)}</b> ${label(q)}</li>`).join("");
+    const goals=plan.breeds.map(({a,p,q,changes},idx)=>{
+      const [name,,,passive]=gene(q.g);
+      const choices=species(q.g).filter(s=>!state.unlockedOnly||s.left===0).map(({id,w,j,left})=>`<span style="display:inline-block">${petFace(id)} ${esc(data.pets[id][1])} · W${w} #${j} ${left==null?"":left?tr("· открыть ещё ","· unlock ")+left:"✓"}</span>`).join(" / ");
+      return `<article><b>${idx+1}. ${name} → ${loc(a)}</b> · ${p.g<0?tr("пустое место","vacancy"):tr("заменить ","replace ")+label(p)}
+        <div>${choices}</div><div>${esc(passive)}</div>
+        <strong style="color:var(--ok)">${changes.map(c=>territoryName(c.i)+" "+diff(c.from,c.to)).join(" · ")}</strong></article>`;
+    }).join("");
+    return `<div class="card-head"><label>${tr("Приоритет","Priority")} <select id="forageFocus"><option value="-1">${tr("Все карты","All maps")}</option>
+      ${b.maps.map((_,i)=>`<option value="${i}" ${state.focus===i?"selected":""}>${territoryName(i)}</option>`).join("")}</select></label>
+      <label>${tr("Сила нового питомца","New pet power")} <input id="foragePower" type="number" min="1" max="1000000000" style="width:115px" value="${plan.strength}"></label>
+      ${b.unlocked.length?`<label><input type="checkbox" id="forageUnlocked" ${state.unlockedOnly?"checked":""}>${tr("Выводить только открытые виды","Breed unlocked species only")}</label>`:""}
+      <button id="forageReset">${tr("Сбросить","Reset")}</button></div>
+      <h3>${tr("Перестановки из текущего запаса","Moves with owned pets")} · ${plan.steps.length}</h3>
+      <p class="note">${tr("Выполняй по порядку. До 10 обменов без снижения силы сбора на других картах. Загон, бойцы и закреплённые питомцы остаются на месте. Monolithic, Alchemic и Looter сохраняют свои карты.","Apply in order. Up to 10 swaps without lowering other maps’ power. Fence pets, fighters and locked pets stay put. Monolithic, Alchemic and Looter stay on their maps.")}</p>
+      ${steps?"<ol>"+steps+"</ol>":tr("Выгодных обменов не найдено.","No beneficial swaps found.")}
+      <details ${state.goalsOpen===false?"":"open"} id="breedGoals"><summary><b>${tr("Кого вывести после перестановок","What to breed after swaps")} · ${plan.breeds.length}</b></summary>
+      <p class="note">${tr("Каждый шаг учитывает предыдущие. Выбери один вид из строки. ✓ — вид открыт. По умолчанию сила равна медиане сборщиков (без данных — 1 000). Прирост расчётный, без учёта случайных наград.","Steps are cumulative. Choose one species per row. ✓ means unlocked. Default power is the median of your gatherers (1,000 if unknown). Estimates exclude random rewards.")}</p>
+      ${goals||tr("Нет улучшений при заданной силе и закреплениях.","No improvements at this power with current locks.")}</details>
+      <h3>${tr("Карты в сохранении","Saved territories")}</h3>`;
+  }
   function forage(){
-    const rows=b.maps.map(row=>row.map(p=>p||{g:-1,v:0}));
-    return hint()+`<p>${tr("Сила сбора указана без бонуса хранилища Vault. Шкала и награды показаны на момент сохранения.","Power excludes the Vault bonus. Progress and rewards reflect the save snapshot.")}</p>`+
+    const allowed=state.unlockedOnly?new Set(data.sources.filter(([,g,w,j])=>b.unlocked[w-1]>=j).map(r=>r[1])):null;
+    const plan=planForage(b,state.pinned,SpicePlan,{focus:state.focus,strength:state.strength,allowed});
+    return hint()+(b.maps.length?foragePlan(plan):"")+`<p>${tr("Сила сбора указана без бонуса хранилища Vault. Шкала и награды показаны на момент сохранения.","Power excludes the Vault bonus. Progress and rewards reflect the save snapshot.")}</p>`+
       (b.maps.map((row,i)=>{
         const t=b.territory[i], filled=+t?.[1]||0, need=PetBook.requirement(data.base[i],filled,row);
         const progress=Math.min(100,100*(+t?.[0]||0)/need);
         return `<article><div class="card-head"><b>${spiceIc(i,1)} ${esc(sName(i))}</b>
-          <span>${tr("Запас","Stock")} ${acct.spice[i]>=0?num(acct.spice[i]):"—"} · ${tr("Сила сбора","Power")} ${num(SpicePlan.power(rows,i))}</span></div>
+          <span>${tr("Запас","Stock")} ${acct.spice[i]>=0?num(acct.spice[i]):"—"} · ${tr("Сила сбора","Power")} ${num(plan.before[i])}${plan.after[i]>plan.before[i]?" → "+num(plan.after[i]):""}</span></div>
           ${t?.length?`<small>${tr("К сбору","Ready")} ${num(+t[4]||0)} · ${tr("Шкала","Bar")} ${num(+t[0]||0)} / ${num(need)} · ${progress.toFixed(1)}%</small><div class="bar"><i style="width:${progress}%"></i></div>`:""}
-          ${grid(row)}</article>`;
+          ${grid(row)}
+          ${plan.layout[i].some((p,j)=>p.key!==row[j]?.key)?`<b>${tr("После обменов, слоты 1–4","After swaps, slots 1–4")}</b>
+            <div class="pet-grid">${plan.layout[i].map((p,j)=>card(p.g<0?null:{...p,key:27+4*i+j},j,false)).join("")}</div>`:""}</article>`;
       }).join("")||tr("Нет открытых территорий в JSON.","No unlocked territories in save."));
   }
   function breedingPlan(size,arena,pool){
@@ -1272,11 +1395,7 @@ function renderPetTabs(b,state,update,tr){
     const needs=PetBook.needs(size,arena,owned,pool);
     const guide=arena&&size===4?"197jgaf/equinox_pet_arena_challenge/":"1pcqjsn/whats_the_best_pet_fight_territory_line_up_from/";
     const steps=needs.sort((a,b)=>b.missing-a.missing).map(({g,need,missing,free})=>{
-      const sources=data.sources.filter(r=>r[1]===g).map(([id,,w,j])=>{
-        const progress=b.unlocked[w-1];
-        const left=progress==null?null:Math.max(0,j-progress);
-        return {id,w,j,left};
-      }).sort((a,b)=>(a.left??Infinity)-(b.left??Infinity));
+      const sources=species(g);
       const status=missing?tr("Вывести ещё ","Breed ")+missing:
         free<need?tr("Есть, но заняты или закреплены","Owned, assigned or locked"):tr("В наличии","Available");
       return `<article><b>${data.genes[g][0]}${need>1?" ×"+need:""}</b> · <strong style="color:var(--${missing?"blue":"ink"})">${status}</strong>
@@ -1326,9 +1445,12 @@ function renderPetTabs(b,state,update,tr){
     $("#sp-plan").hidden=state.tab!==0;
     view.hidden=state.tab===0;
     view.innerHTML=[()=>"",inventory,()=>`<b>${labels[2]} · ${b.yard.filter(Boolean).length}/${b.capacity??"?"}</b>${hint()}${grid(b.yard)}`,forage,()=>fight(true),()=>fight(false)][state.tab]();
+    const goals=$("#breedGoals");
+    if(goals)goals.ontoggle=()=>{if(goals.isConnected)state.goalsOpen=goals.open};
   }
   tabs.onclick=e=>{if(e.target.dataset.petTab!=null){state.tab=+e.target.dataset.petTab;draw()}};
   view.onclick=e=>{
+    if(e.target.id==="forageReset"){state.focus=-1;state.strength=0;state.unlockedOnly=false;draw();return}
     const btn=e.target.closest("[data-pin]");
     if(!btn)return;
     const k=+btn.dataset.pin;
@@ -1336,6 +1458,9 @@ function renderPetTabs(b,state,update,tr){
     update();draw();
   };
   view.onchange=({target:t})=>{
+    if(t.id==="forageUnlocked")state.unlockedOnly=t.checked;
+    if(t.id==="forageFocus")state.focus=+t.value;
+    if(t.id==="foragePower")state.strength=Math.min(1e9,Math.max(0,Math.round(+t.value||0)));
     if(t.id==="petGene")state.gene=+t.value;
     if(t.id==="petSort")state.sort=t.checked;
     if(t.id==="borrowPets")state.borrow=t.checked;

@@ -85,7 +85,7 @@ function parseSave(value) {
       lineWidthManual: false,
       imported: true,
       classId: Number(save[`CharacterClass_${i}`]) || 0,
-      equipment: getArray(save[`EquipOrder_${i}`])
+      equipment: typeof save[`EquipOrder_${i}`] === "object" ? save[`EquipOrder_${i}`] : getArray(save[`EquipOrder_${i}`])
     });
   }
   if (!found.length) throw new Error(t('e_chars'));
@@ -123,9 +123,17 @@ const HEAD_COLORS = {
   90: [0,0,1,0,0,0.355671,0.85516,-0.210831,0,0,-0.574658,1.43032,0.144338,0,0]
 };
 function imageLoaded(src) { return new Promise((resolve) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => resolve(null); image.src = src; }); }
+function equippedHat(character) {
+  if (typeof HAT_IDS === 'undefined') return undefined;
+  const row = character.equipment?.[0];
+  const worn = typeof row === 'string' ? getArray(row) : row;
+  const premium = worn?.[8];
+  return premium !== 'EquipmentHats38' && Number.isFinite(HAT_IDS[premium])
+    ? HAT_IDS[premium] : HAT_IDS[worn?.[0]];
+}
 async function makeCharacterIcon(character) {
   try {
-  const [head, hats] = await Promise.all([imageLoaded('assets/head.png'), imageLoaded('assets/hats_board.png')]);
+  const [head, hats] = await Promise.all([imageLoaded('assets/head.png'), imageLoaded('assets/hats_board.png?v=4')]);
   if (!head) return null;
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 65;
   const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -143,9 +151,7 @@ async function makeCharacterIcon(character) {
   }
   headCtx.putImageData(pixels, 0, 0);
   ctx.drawImage(headCanvas, headX, headY, head.width * 2, head.height * 2);
-  const worn = character.equipment?.[0] || {};
-  const premium = worn[8]; const helmet = premium && premium !== 'Blank' && premium !== 'EquipmentHats38' ? premium : worn[0];
-  const hatId = typeof HAT_IDS !== 'undefined' ? HAT_IDS[helmet] : undefined;
+  const hatId = equippedHat(character);
   if (hats && Number.isFinite(hatId)) {
     const frame = hatId + 2, col = frame % 14, row = Math.floor(frame / 14);
     const sx = col * 30, sy = row * 50;
@@ -163,14 +169,11 @@ function fallbackCharacterMarkup(character, { slot = 0, placement = false } = {}
   const hue = HEAD_HUES.find(([max]) => character.classId < max)?.[1] ?? 90;
   const matrix = HEAD_COLORS[hue].join(' ');
   const filterId = `head-tint-${hue}-${slot}-${placement ? 'map' : 'card'}`;
-  const worn = character.equipment?.[0] || {};
-  const premium = worn[8];
-  const helmet = premium && premium !== 'Blank' && premium !== 'EquipmentHats38' ? premium : worn[0];
-  const hatId = typeof HAT_IDS !== 'undefined' ? HAT_IDS[helmet] : undefined;
+  const hatId = equippedHat(character);
   let hat = '';
   if (Number.isFinite(hatId)) {
     const frame = hatId + 2, col = frame % 14, row = Math.floor(frame / 14);
-    hat = `<svg x="0" y="-8" width="60" height="100" viewBox="${col * 30} ${row * 50} 30 50" preserveAspectRatio="none"><image href="assets/hats_board.png" x="0" y="0" width="420" height="650" preserveAspectRatio="none"/></svg>`;
+    hat = `<svg x="0" y="-8" width="60" height="100" viewBox="${col * 30} ${row * 50} 30 50" preserveAspectRatio="none"><image href="assets/hats_board.png?v=4" x="0" y="0" width="420" height="650" preserveAspectRatio="none"/></svg>`;
   }
   const position = placement ? 'x="-25" y="-42" ' : '';
   return `<svg class="fallback-character" ${position}width="50" height="50" viewBox="0 0 65 65" preserveAspectRatio="none"><defs><filter id="${filterId}"><feColorMatrix type="matrix" values="${matrix}"/></filter></defs><image href="assets/head.png" x="22" y="28" width="22" height="22" filter="url(#${filterId})"/>${hat}</svg>`;
