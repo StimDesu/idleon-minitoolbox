@@ -8,7 +8,7 @@ raw save JSON) and the language once; every tool gets them.
 | Folder | Tool | Page |
 |---|---|---|
 | [craft/](craft/) | Craft Planner: anvil crafts, materials, forge smelting | [/craft/](https://stimdesu.github.io/idleon-minitoolbox/craft/) |
-| [cooking/](cooking/) | Cooking Planner: kitchen speed breakdown, meal leveling plan, recipe discovery | [/cooking/](https://stimdesu.github.io/idleon-minitoolbox/cooking/) |
+| [cooking/](cooking/) | Cooking Planner: kitchen upgrades, pet inventory, fenceyard, spice swaps and arena/territory teams, speed breakdown, meal leveling and recipes | [/cooking/](https://stimdesu.github.io/idleon-minitoolbox/cooking/) |
 | [stats/](stats/) | Stat Finder: every bonus source of a stat, with values from your save | [/stats/](https://stimdesu.github.io/idleon-minitoolbox/stats/) |
 | [items/](items/) | Item Guide: what every stored item is for; turn in / use / keep / sell, drop filter advice | [/items/](https://stimdesu.github.io/idleon-minitoolbox/items/) |
 | [cogs/](cogs/) | Cogtimizer: construction cog board optimizer (fork of Monoblos → tkprocat, MIT) | [/cogs/](https://stimdesu.github.io/idleon-minitoolbox/cogs/) |
@@ -49,3 +49,5 @@ are plain static pages.
 Adding a new tool: [NEW_TOOL.md](NEW_TOOL.md). Game formula notes: [cooking/docs/GAME_FORMULAS.md](cooking/docs/GAME_FORMULAS.md).
 
 Legends of Idleon and its art belong to Lavaflame2; these are unofficial fan tools.
+
+[План развития инструментов](ROADMAP.md)

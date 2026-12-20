@@ -1,0 +1,884 @@
+{
+  "pets": {
+    "rocky": [
+      0,
+      "Grumblo",
+      "Ворчун"
+    ],
+    "steakR": [
+      1,
+      "Beefie",
+      "Говяшка"
+    ],
+    "potatoB": [
+      2,
+      "Crescent Spud",
+      "Картофельный серп"
+    ],
+    "snakeZ": [
+      3,
+      "Snakenhotep",
+      "Змеехотеп"
+    ],
+    "iceknight": [
+      4,
+      "Ice Guard",
+      "Ледяной страж"
+    ],
+    "mushG": [
+      5,
+      "Green Mushroom",
+      "Зелёный гриб"
+    ],
+    "frogG": [
+      6,
+      "Frog",
+      "Лягушка"
+    ],
+    "beanG": [
+      7,
+      "Bored Bean",
+      "Скучающий боб"
+    ],
+    "slimeG": [
+      8,
+      "Slime",
+      "Слизень"
+    ],
+    "snakeG": [
+      9,
+      "Baby Boa",
+      "Малыш удав"
+    ],
+    "carrotO": [
+      10,
+      "Carrotman",
+      "Морковник"
+    ],
+    "goblinG": [
+      11,
+      "Glublin",
+      "Глублин"
+    ],
+    "plank": [
+      12,
+      "Wode Board",
+      "Деревяшная доска"
+    ],
+    "frogBIG": [
+      13,
+      "Gigafrog",
+      "Гигалягушка"
+    ],
+    "branch": [
+      14,
+      "Walking Stick",
+      "Ходячая палка"
+    ],
+    "acorn": [
+      15,
+      "Nutto",
+      "Орешек"
+    ],
+    "poopSmall": [
+      16,
+      "Poop",
+      "Какашка"
+    ],
+    "ratB": [
+      17,
+      "Rat",
+      "Крыса"
+    ],
+    "jarSand": [
+      18,
+      "Sandy Pot",
+      "Песчаный горшок"
+    ],
+    "mimicA": [
+      19,
+      "Mimic",
+      "Мимик"
+    ],
+    "crabcake": [
+      20,
+      "Crabcake",
+      "Крабовая котлетка"
+    ],
+    "coconut": [
+      21,
+      "Mafioso",
+      "Мафиозо"
+    ],
+    "sandcastle": [
+      22,
+      "Sand Castle",
+      "Песчаный замок"
+    ],
+    "pincermin": [
+      23,
+      "Pincermin",
+      "Клешнявец"
+    ],
+    "potato": [
+      24,
+      "Mashed Potato",
+      "Картофельное пюре"
+    ],
+    "steak": [
+      25,
+      "Tyson",
+      "Тайсон"
+    ],
+    "moonman": [
+      26,
+      "Moonmoon",
+      "Мунмун"
+    ],
+    "sandgiant": [
+      27,
+      "Sand Giant",
+      "Песчаный великан"
+    ],
+    "snailZ": [
+      28,
+      "Snelbie",
+      "Снелби"
+    ],
+    "sheep": [
+      29,
+      "Sheepie",
+      "Овечка"
+    ],
+    "flake": [
+      30,
+      "Frost Flake",
+      "Ледяная снежинка"
+    ],
+    "stache": [
+      31,
+      "Sir Stache",
+      "Сэр Усач"
+    ],
+    "ram": [
+      32,
+      "Dedotated Ram",
+      "Овердохренная ОЗУ"
+    ],
+    "bloque": [
+      33,
+      "Bloque",
+      "Блок"
+    ],
+    "mamoth": [
+      34,
+      "Mamooth",
+      "Мамонт"
+    ],
+    "snowball": [
+      35,
+      "Snowman",
+      "Снеговик"
+    ],
+    "penguin": [
+      36,
+      "Penguin",
+      "Пингвин"
+    ],
+    "thermostat": [
+      37,
+      "Thermister",
+      "Термистер"
+    ],
+    "glass": [
+      38,
+      "Quenchie",
+      "Гасильщик"
+    ],
+    "snakeB": [
+      39,
+      "Cryosnake",
+      "Криозмея"
+    ],
+    "speaker": [
+      40,
+      "Bop Box",
+      "Бац-коробка"
+    ],
+    "eye": [
+      41,
+      "Neyeptune",
+      "Глазептун"
+    ],
+    "mushP": [
+      42,
+      "Purp Mushroom",
+      "Лиловый гриб"
+    ],
+    "w4a2": [
+      43,
+      "TV",
+      "Телик"
+    ],
+    "w4a3": [
+      44,
+      "Donut",
+      "Пончик"
+    ],
+    "demonP": [
+      45,
+      "Demon Genie",
+      "Демон-джинн"
+    ],
+    "w4b2": [
+      46,
+      "Soda Can",
+      "Банка газировки"
+    ],
+    "w4b1": [
+      47,
+      "Flying Worm",
+      "Летучий червь"
+    ],
+    "w4b3": [
+      48,
+      "Gelatinous Cuboid",
+      "Студенистый кубоид"
+    ],
+    "w4b4": [
+      49,
+      "Choccie",
+      "Шоколадка"
+    ],
+    "w4b5": [
+      50,
+      "Biggole Wurm",
+      "Здоровенный червь"
+    ],
+    "w4c1": [
+      51,
+      "Clammie",
+      "Ракушка"
+    ],
+    "w4c2": [
+      52,
+      "Octodar",
+      "Октодар"
+    ],
+    "w4c3": [
+      53,
+      "Flombeige",
+      "Фломбеж"
+    ],
+    "w4c4": [
+      54,
+      "Stilted Seeker",
+      "Ходульный искатель"
+    ],
+    "w5a1": [
+      55,
+      "Suggma",
+      "Сугма"
+    ],
+    "w5b3": [
+      56,
+      "Citringe",
+      "Цитринж"
+    ],
+    "w5c1": [
+      57,
+      "Crawler",
+      "Ползун"
+    ],
+    "w5c2": [
+      58,
+      "Tremor Wurm",
+      "Сотрясающий червь"
+    ],
+    "w6a1": [
+      59,
+      "Sprout Spirit",
+      "Дух ростка"
+    ],
+    "w6a3": [
+      60,
+      "River Spirit",
+      "Дух реки"
+    ],
+    "w6a4": [
+      61,
+      "Baby Troll",
+      "Малыш-тролль"
+    ],
+    "w6b3": [
+      62,
+      "Mama Troll",
+      "Мама-тролль"
+    ],
+    "w6c1": [
+      63,
+      "Ceramic Spirit",
+      "Дух кувшина"
+    ],
+    "w6d1": [
+      64,
+      "Royal Egg",
+      "Королевское яйцо"
+    ],
+    "w7a2": [
+      65,
+      "Doodlefish",
+      "Рыба-каракуля"
+    ],
+    "w7b1": [
+      66,
+      "Trench Fish",
+      "Глубоководная рыба"
+    ],
+    "mushR": [
+      67,
+      "Red Mushroom",
+      "Красный гриб"
+    ],
+    "shovelR": [
+      68,
+      "Dig Doug",
+      "Копатель Даг"
+    ],
+    "skele": [
+      69,
+      "Xylobone",
+      "Ксилокость"
+    ],
+    "skele2": [
+      70,
+      "Bloodbone",
+      "Кровокость"
+    ],
+    "poopBig": [
+      71,
+      "Dr Defecaus",
+      "Доктор Дефекаус"
+    ],
+    "babaHour": [
+      72,
+      "Biggie Hours",
+      "Биггер Час"
+    ],
+    "babaMummy": [
+      73,
+      "King Doot",
+      "Царь Дут"
+    ],
+    "Pet0": [
+      74,
+      "Squirrel",
+      "Белка"
+    ],
+    "Pet1": [
+      75,
+      "Mr Pig",
+      "Мистер Хрюн"
+    ],
+    "Pet2": [
+      76,
+      "Wild Boar",
+      "Кабан"
+    ],
+    "Pet3": [
+      77,
+      "Mallay",
+      "Маллай"
+    ],
+    "Pet4": [
+      78,
+      "Whale",
+      "Кит"
+    ],
+    "Pet5": [
+      79,
+      "Chippy",
+      "Чиппи"
+    ],
+    "Pet6": [
+      80,
+      "Bunny",
+      "Зайка"
+    ],
+    "Pet7": [
+      81,
+      "Mechanical Mouse",
+      "Механическая мышь"
+    ],
+    "Pet8": [
+      82,
+      "Panda",
+      "Панда"
+    ],
+    "Pet9": [
+      83,
+      "Dog",
+      "Пёс"
+    ],
+    "Pet10": [
+      84,
+      "Cool Bird",
+      "Крутая птица"
+    ],
+    "Pet11": [
+      85,
+      "Hedgehog",
+      "Ёжик"
+    ]
+  },
+  "cell": 41,
+  "genes": [
+    [
+      "Fighter",
+      0,
+      "Throws a Rusty Sword, which deals 200% Damage",
+      "When in combat, all Mobs on team deal 1.20x Damage",
+      "Бросает ржавый меч, наносящий 200% урона",
+      "В бою все питомцы команды наносят x1.20 урона"
+    ],
+    [
+      "Defender",
+      0,
+      "Throws an Armored Shield, which gives 85% block chance to Mobs it passes over, and deals 50% Damage",
+      "When in combat, all Mobs have +12% Block Chance",
+      "Бросает бронированный щит: питомцам, над которыми он пролетает, 85% шанс блока, и наносит 50% урона",
+      "В бою у всех питомцев +12% шанс блока"
+    ],
+    [
+      "Forager",
+      1,
+      "Heals all Mobs by 25% HP",
+      "When foraging, this Mob contributes 2x Foraging Speed",
+      "Лечит всех питомцев на 25% ОЗ",
+      "При поиске этот питомец даёт x2 скорость поиска"
+    ],
+    [
+      "Fleeter",
+      1,
+      "Boosts ability recharge rate for all Mobs by +30% for 8 sec. Doesn't boost other Fleeter Mobs though.",
+      "When foraging, all Mobs contribute 1.30x more Foraging Speed",
+      "+30% к скорости перезарядки способностей всех питомцев на 8 сек. Других ускорителей не ускоряет.",
+      "При поиске все питомцы дают x1.30 скорости поиска"
+    ],
+    [
+      "Breeder",
+      2,
+      "Every 1 sec, heal whatever Mob you are holding down on for 10% HP. On PC, you just need you mouse over the Mob. On Phones, your finger must be on the Mob. This lasts 15 seconds.",
+      "When in Fence Yard, increases Breedability Multiplier of this Mob species",
+      "Каждую секунду лечит питомца, на которого ты жмёшь, на 10% ОЗ. На ПК достаточно навести мышь. На телефоне палец должен быть на питомце. Длится 15 секунд.",
+      "В загоне повышает множитель плодовитости этого вида"
+    ],
+    [
+      "Shiny",
+      3,
+      "Thinks very happy thoughts. You can't see this of course, but trust me that lil' guy out there is happy!",
+      "When in Fence Yard, levels up the Shiny Passive Bonus of this Mob species over time",
+      "Думает очень счастливые мысли. Тебе, конечно, не видно, но поверь, этот малыш счастлив!",
+      "В загоне со временем прокачивает блестящий пассивный бонус этого вида"
+    ],
+    [
+      "Mercenary",
+      0,
+      "Throws 2-3 small daggers which deal 150% Damage",
+      "No bonus.",
+      "Бросает 2-3 кинжальчика, наносящих 150% урона",
+      "Без бонуса."
+    ],
+    [
+      "Boomer",
+      0,
+      "Throws a boomerang, which deals 60% Damage and has an 80% chance to bounce",
+      "When in combat, the Mob in front of this one has ability reset to 30%",
+      "Бросает бумеранг, наносящий 60% урона, с шансом 80% отскочить",
+      "В бою у питомца перед этим способность сбрасывается до 30%"
+    ],
+    [
+      "Sniper",
+      0,
+      "Fires a bullet at farthest enemy. 200% Damage, +30% Crit chance, 4x Crit DMG",
+      "When in combat, all Mobs have +25% Crit DMG",
+      "Стреляет в самого дальнего врага. 200% урона, +30% шанс крита, x4 урон крита",
+      "В бою у всех питомцев +25% урона крита"
+    ],
+    [
+      "Amplifier",
+      0,
+      "Summons a spiral, which deals 100% Damage, and +50% more Damage for each attack that moves through it",
+      "When in combat, all Mobs have +10% Crit Chance",
+      "Призывает спираль, наносящую 100% урона, и +50% урона каждой атаке, проходящей сквозь неё",
+      "В бою у всех питомцев +10% шанс крита"
+    ],
+    [
+      "Tsar",
+      0,
+      "Drop da bomba...",
+      "No bonus, only boom.",
+      "Сбросить бомбочку...",
+      "Никакого бонуса, только бум."
+    ],
+    [
+      "Rattler",
+      0,
+      "Throws 5 bones. Bones deal 5% Damage, +1% more damage for each bone ever thrown",
+      "When in combat, this Mob's Basic Attack is now a Bone instead of a Fist",
+      "Бросает 5 костей. Кости наносят 5% урона, +1% за каждую когда-либо брошенную кость",
+      "В бою базовая атака этого питомца — кость, а не кулак"
+    ],
+    [
+      "Cursory",
+      0,
+      "Shoots a Cursed Skull, which deals 50% Damage, and makes all future attacks deal +5% more dmg",
+      "When in combat, Mobs in front and behind this one deal 1.50x Damage",
+      "Выпускает проклятый череп, наносящий 50% урона, и все будущие атаки наносят на +5% больше",
+      "В бою питомцы перед и за этим наносят x1.50 урона"
+    ],
+    [
+      "Fastidious",
+      1,
+      "Permanently gives all Mobs +1% Crit Chance, +5% Crit DMG, and +2% ability regen speed. After 20 stacks, additional stacks give less bonus.",
+      "When foraging, all Mobs contribute 1.50x more Foraging Speed if there is at least 1 Combat Pet in team",
+      "Навсегда даёт всем питомцам +1% шанс крита, +5% урона крита и +2% к перезарядке способностей. После 20 стаков бонус меньше.",
+      "При поиске все питомцы дают x1.50 скорости поиска, если в команде есть хотя бы 1 боевой питомец"
+    ],
+    [
+      "Flashy",
+      1,
+      "Duplicates all friendly attacks instantly, almost like magic!",
+      "When foraging, all Mobs contribute 1.50x more Foraging Speed if there are no Combat Pets in team",
+      "Мгновенно дублирует все дружеские атаки, прямо как по волшебству!",
+      "При поиске все питомцы дают x1.50 скорости поиска, если в команде нет боевых питомцев"
+    ],
+    [
+      "Opticular",
+      1,
+      "Permanently boosts the Crit Chance of all Mobs. Only recharges when an attack Critical Hits",
+      "When foraging, this Mob contributes 3x Foraging Speed if it has the largest Number on the team",
+      "Навсегда повышает шанс крита всех питомцев. Перезаряжается только при критическом ударе",
+      "При поиске этот питомец даёт x3 скорость поиска, если у него самое большое число в команде"
+    ],
+    [
+      "Monolithic",
+      1,
+      "Freezes time for 6 seconds. During this, Mob continue to shoot Basic Attacks and regenerate abilities",
+      "When foraging, the requirement to fill the reward bar goes up less every time it is filled",
+      "Останавливает время на 6 секунд. В это время питомцы продолжают базовые атаки и перезарядку",
+      "При поиске требование заполнения полосы награды растёт меньше после каждого заполнения"
+    ],
+    [
+      "Alchemic",
+      1,
+      "Turns all friendly attacks into Cursed Skulls",
+      "When foraging, there is a 50% chance for 2 spices when filling the reward bar",
+      "Превращает все дружеские атаки в проклятые черепа",
+      "При поиске 50% шанс на 2 специи при заполнении полосы награды"
+    ],
+    [
+      "Badumdum",
+      1,
+      "Permanently boost the Basic Attack speed of all Mobs. Only recharges when a Basic Attack hits",
+      "When foraging, the Mobs in the territory above and below contribute 1.20x Foraging Speed",
+      "Навсегда ускоряет базовые атаки всех питомцев. Перезаряжается только при попадании базовой атаки",
+      "При поиске питомцы на территориях выше и ниже дают x1.20 скорости поиска"
+    ],
+    [
+      "Defstone",
+      0,
+      "Shoots multiple rocks based on the total number of blocks by your team. Rocks deal 250% Damage. Resets total number of blocks when activated",
+      "When in combat, all Mobs start 2x max HP. Multiplies with other defstone Mobs.",
+      "Выпускает камни по числу блоков твоей команды. Камни наносят 250% урона. При активации счётчик блоков сбрасывается",
+      "В бою все питомцы начинают с x2 макс. ОЗ. Умножается с другими камнезащитниками."
+    ],
+    [
+      "Targeter",
+      1,
+      "The next non Basic Attack fired will deal x2.50 Damage.",
+      "When foraging, this Mob contributes 5x Foraging Speed if the Mob above this one is also a Targeter",
+      "Следующая небазовая атака нанесёт x2.50 урона.",
+      "При поиске этот питомец даёт x5 скорость поиска, если питомец над ним тоже наводчик"
+    ],
+    [
+      "Looter",
+      1,
+      "Activates a random ability, selected from all the abilites across all Mobs you've ever unlocked",
+      "When foraging, there is a small chance to find extra spices when filling the reward bar many times before claiming",
+      "Активирует случайную способность из всех способностей всех когда-либо открытых питомцев",
+      "При поиске есть небольшой шанс найти доп. специи, если заполнить полосу награды много раз до сбора"
+    ],
+    [
+      "Refiller",
+      1,
+      "For 5 seconds, every non Basic Attack that hits a monster refills a random ability on the team by 5%",
+      "When in combat, all abilites start at +25% filled",
+      "5 секунд каждая небазовая атака по монстру заряжает случайную способность команды на 5%",
+      "В бою все способности начинают заряженными на +25%"
+    ],
+    [
+      "Eggshell",
+      1,
+      "For 10 seconds, every critical hit boosts the block chance of all Mobs by 1%",
+      "When in Fence Yard, randomly lays eggs which can be picked up and will appear in your incubator. Egg laying time takes MANY hours, but will stay until you revisit the Mob yard personally, you don't need to stand around personally and wait.",
+      "10 секунд каждый крит даёт всем питомцам +1% шанс блока",
+      "В загоне иногда несёт яйца, их можно подобрать, и они появятся в инкубаторе. Кладка занимает МНОГО часов, но яйцо дождётся, пока ты сам не зайдёшь в загон, стоять и ждать не нужно."
+    ],
+    [
+      "Lazarus",
+      0,
+      "Fires a laser, dealing 100% Damage to all enemies every 1 sec. Strangely enough, the laser will continue zapping as long as you dont click anything.",
+      "When in combat, all Mobs have their abilities fill up +10% faster",
+      "Стреляет лазером, нанося всем врагам 100% урона каждую секунду. Как ни странно, лазер жарит, пока ты ничего не нажимаешь.",
+      "В бою способности всех питомцев заряжаются на +10% быстрее"
+    ],
+    [
+      "Trasher",
+      1,
+      "The next 6 taps delete any enemy attack you tap on. This ability will not refill while you have taps remaining",
+      "When in Fence Yard, +25 daily spice claims. Only works if Mob is in Fence Yard before the start of the day.",
+      "Следующие 6 нажатий удаляют вражеские атаки, на которые нажмёшь. Не перезаряжается, пока нажатия не кончатся",
+      "В загоне +25 ежедневных сборов специй. Работает, только если питомец в загоне до начала дня."
+    ],
+    [
+      "Miasma",
+      1,
+      "Fully heal all Mobs. Also, for 60 sec all enemies have -100% crit chance and all Mobs have +20% block chance. Always starts 100% filled",
+      "When foraging, all Mobs on the team contribute 4.00x more Foraging Speed if there aren't two Mobs of the same type.",
+      "Полностью лечит всех питомцев. И на 60 сек у врагов -100% шанс крита, а у питомцев +20% шанс блока. Всегда начинает заряженной на 100%",
+      "При поиске все питомцы команды дают x4.00 скорости поиска, если нет двух питомцев одного типа."
+    ],
+    [
+      "Converter",
+      1,
+      "For 15 seconds, all basic fist attacks have a 30% chance to turn into the weapon of that Mob's ability, but only if their ability is a weapon.",
+      "When foraging, there is a 50% chance to not reset trekking progress when claiming, essentially giving you FREE SPICE! Multiple converter Mobs won't stack. · WARNING: Placing this Mob in a territory will reset that territory's trekking progress.",
+      "15 секунд все базовые атаки кулаком с шансом 30% превращаются в оружие способности питомца, если способность — оружие.",
+      "При поиске 50% шанс не сбросить прогресс похода при сборе, то есть БЕСПЛАТНЫЕ СПЕЦИИ! Несколько конвертеров не складываются. · ВНИМАНИЕ: если поставить этого питомца на территорию, её прогресс похода сбросится."
+    ],
+    [
+      "Heavyweight",
+      0,
+      "Shoots a giant fist that deals 300% Damage. The giant fist itself shoots a basic fist attack every 1 sec.",
+      "When in combat, all Mobs shoot their basic fist attacks +10% faster",
+      "Выпускает гигантский кулак, наносящий 300% урона. Сам кулак каждую секунду бьёт базовой атакой.",
+      "В бою все питомцы бьют базовыми атаками на +10% быстрее"
+    ],
+    [
+      "Fastihoop",
+      0,
+      "Shoots a gold hoop, which deals 50% Damage. Each bullet that passes through the hoop has a 30% chance to give a permanent +1 Fastidious buff.",
+      "When in combat, all Mobs have a +20% crit chance",
+      "Выпускает золотое кольцо, наносящее 50% урона. Каждый снаряд сквозь кольцо с шансом 30% даёт постоянный бафф +1 «Привереда».",
+      "В бою у всех питомцев +20% шанс крита"
+    ],
+    [
+      "Ninja",
+      0,
+      "Shoots 4 ninja stars, which deal 175% Damage each",
+      "When in combat, adjacent Mobs and this one throw ninja stars instead of basic attacks",
+      "Бросает 4 сюрикена, каждый наносит 175% урона",
+      "В бою этот и соседние питомцы бросают сюрикены вместо базовых атак"
+    ],
+    [
+      "Superboomer",
+      0,
+      "Throws 2 super boomerangs, which deal 100% Damage and has an 80% chance to bounce",
+      "When in combat, all Mobs deal 1.40x Damage",
+      "Бросает 2 супербумеранга, наносящих 100% урона, с шансом 80% отскочить",
+      "В бою все питомцы наносят x1.40 урона"
+    ],
+    [
+      "Peapeapod",
+      0,
+      "Shoot 10 tiny peas which deal 75% damage. Pow pow pow pow pow pow pow pow pow pow!!!",
+      "When in combat, all Mobs have a 25% chance to shoot another basic attack. This can happen multiple times in a row.",
+      "Выпускает 10 горошинок, наносящих 75% урона. Пиу пиу пиу пиу пиу пиу пиу пиу пиу пиу!!!",
+      "В бою у всех питомцев 25% шанс на ещё одну базовую атаку. Может сработать несколько раз подряд."
+    ],
+    [
+      "Borger",
+      1,
+      "Shoots 2 basic attacks, but would much rather have shot 2 burgers into its mouth",
+      "When in combat, this Mob has +2000% hp. Big borger, big health. · When foraging, this Mob contributes 10x more foraging speed if the territory above has at least one Forager type (the Green Leaf type) Mob.",
+      "Делает 2 базовые атаки, хотя с куда большим удовольствием закинул бы в рот 2 бургера",
+      "В бою у этого питомца +2000% ОЗ. Большой бургер, большое здоровье. · При поиске этот питомец даёт x10 скорости поиска, если на территории выше есть хотя бы один собиратель (тип с зелёным листом)."
+    ]
+  ],
+  "base": [
+    5,
+    20,
+    100,
+    250,
+    1000,
+    2000,
+    5000,
+    10000,
+    20000,
+    30000,
+    50000,
+    100000,
+    250000,
+    500000,
+    800000,
+    1250000,
+    1500000,
+    3000000,
+    5000000,
+    10000000,
+    15000000,
+    50000000,
+    100000000,
+    300000000,
+    500000000,
+    1000000000,
+    1500000000,
+    1300000000,
+    1300000000
+  ],
+  "enemies": [
+    [
+      "mushG",
+      "frogG",
+      "beanG"
+    ],
+    [
+      "carrotO",
+      "carrotO",
+      "carrotO",
+      "carrotO"
+    ],
+    [
+      "goblinG",
+      "goblinG",
+      "plank"
+    ],
+    [
+      "branch",
+      "branch",
+      "branch",
+      "branch"
+    ],
+    [
+      "poopBig",
+      "poopBig"
+    ],
+    [
+      "crabcake",
+      "crabcake",
+      "crabcake",
+      "crabcake",
+      "crabcake"
+    ],
+    [
+      "rocky"
+    ],
+    [
+      "coconut",
+      "coconut",
+      "potato",
+      "potato"
+    ],
+    [
+      "babaHour",
+      "sandgiant",
+      "sandgiant"
+    ],
+    [
+      "babaMummy",
+      "snakeZ"
+    ],
+    [
+      "sheep",
+      "sheep",
+      "sheep",
+      "sheep",
+      "sheep"
+    ],
+    [
+      "bloque",
+      "snowball"
+    ],
+    [
+      "speaker",
+      "speaker",
+      "iceknight"
+    ],
+    [
+      "ram",
+      "ram",
+      "skele2",
+      "ram",
+      "ram"
+    ],
+    [
+      "demonP",
+      "demonP",
+      "demonP",
+      "demonP"
+    ],
+    [
+      "w4b5"
+    ],
+    [
+      "w4c1",
+      "w4c1"
+    ],
+    [
+      "w5a1",
+      "w5a1",
+      "w5a1",
+      "w5a1"
+    ],
+    [
+      "w5b3",
+      "w5b3",
+      "w5b3",
+      "w5b3"
+    ],
+    [
+      "w5c2",
+      "w5c1",
+      "w5c1",
+      "w5c1",
+      "w5c1"
+    ],
+    [
+      "w6a1",
+      "w6a1",
+      "w6a3"
+    ],
+    [
+      "w6b3",
+      "w6a4",
+      "w6a4",
+      "w6a4",
+      "w6a4"
+    ],
+    [
+      "w6c1",
+      "w6c1",
+      "w6c1",
+      "w6c1",
+      "w6c1"
+    ],
+    [
+      "w6d1",
+      "w6d1"
+    ],
+    [
+      "w7a2",
+      "w7a2",
+      "w7a2",
+      "w7a2",
+      "w7a2"
+    ],
+    [
+      "w7b1",
+      "w7b1",
+      "w7b1",
+      "w7b1"
+    ]
+  ]
+}

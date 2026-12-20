@@ -153,6 +153,21 @@ ol.plan .t small.ld.ok{color:var(--ok)}
 #tip .t{opacity:.75;font-size:11.5px}
 .foot{font-size:12.5px;color:var(--muted);max-width:90ch;margin:0}
 @media (max-width:560px){ol.plan li{grid-template-columns:22px auto minmax(0,1fr)}ol.plan .t{grid-column:2/4;text-align:left}}
+#spicePlan{grid-template-columns:minmax(0,1fr)}
+#sp-results{min-width:0}
+#sp-results ol{padding-left:22px}
+#sp-results li::marker{font:600 13px var(--mono);color:var(--blue)}
+#sp-results p{margin:8px 0}
+#sp-results h3{margin:18px 0 8px}
+#spicePlan label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:7px;margin:9px 0}
+.pet-grid .pet{display:flex;align-items:center;text-align:left;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--type,var(--line));color:var(--ink);padding:6px;gap:5px;min-width:0;overflow-wrap:anywhere}
+.pet-grid .pet[aria-pressed=true]{outline:2px solid var(--gold)}
+.pet small{display:block;color:var(--muted)}
+.pet-face{display:inline-block;vertical-align:middle;flex:none;background-image:url(img/pets.webp);image-rendering:pixelated}
+#petView article{border-top:1px solid var(--line);padding:12px 0}
+#petView summary{cursor:pointer}
+#petView .bar i{display:block;height:100%;background:var(--ok)}
 </style>
 </head>
 <body>
@@ -183,6 +198,7 @@ ol.plan .t small.ld.ok{color:var(--ok)}
 
   <div class="stats" id="stats"></div>
 
+  <section class="card" id="spicePlan" hidden></section>
   <section class="card" aria-labelledby="h-set">
     <div class="card-head">
       <h2 id="h-set" data-i="settings"></h2>
@@ -198,6 +214,8 @@ ol.plan .t small.ld.ok{color:var(--ok)}
     </div>
     <p class="note" id="setNote"></p>
   </section>
+
+
 
   <section class="card" aria-labelledby="h-kit">
     <div class="card-head"><h2 id="h-kit" data-i="kitchens"></h2></div>
@@ -446,9 +464,9 @@ function addInv(map, order, qty){
 function parseSave(text){
   let o = JSON.parse(text.trim());
   if (o && o.data && typeof o.data === "object" && !("Cooking" in o)) o = o.data;
-  if (!o || !("Cooking" in o && "Meals" in o)) throw new Error("nokey");
+  if (!o || !("Cooking" in o && "Meals" in o || "Pets" in o || "PetsStored" in o)) throw new Error("nokey");
   const A = k => o[k] == null ? null : asArr(o[k]);
-  const meals = (A("Meals") || []).map(asArr), cook = (A("Cooking") || []).map(asArr);
+  const meals = PetBook.list(A("Meals")).map(asArr), cook = PetBook.list(A("Cooking")).map(asArr);
   const arr = (a, n, d) => Array.from({ length: n }, (_, i) => Number(a && a[i]) || d);
   const lv = arr(meals[0], NM, 0), qty = arr(meals[2], NM, 0);
   const spice = Array.from({ length: 30 }, (_, i) => meals[3] && meals[3][i] != null ? Number(meals[3][i]) : -1);
@@ -580,7 +598,7 @@ function acctCalc(){
   out.costMul = Math.max(.001, 1 / Math.max(1, 5 * comp(162))) * (1 / Math.min(5, Math.max(1, 1 + 10 * ach(233) / 100)));
   out.costFirst = Math.max(.001, Math.pow(Math.max(.58, .8 - .22 * ((A("WeeklyBoss") || {}).d_33 === -1 ? 1 : 0)), Math.min(at(ola, 193), at(A("Dream"), 11))));
   const sig = at(((A("CauldronP2W") || [])[4] || []), 37), sigil = sig < -.1 ? 0 : sig < .5 ? C.sigil18[0] : sig < 1.5 ? C.sigil18[1] : sig < 2.5 ? C.sigil18[2] : sig < 3.5 ? C.sigil18[3] : C.sigil18[4];
-  out.kcostDiv = (1 + (vial("Kcosts") + sigil) / 100) * (1 + .5 * (acct.arena > 7 ? 1 : 0));
+  out.kcostDiv = (at(ola,184)>=750 ? 1.3 : 1) * (1 + (vial("Kcosts") + sigil) / 100) * (1 + .5 * (acct.arena > 7 ? 1 : 0));
   out.maxLv = { base: 30, art: 10 * artTier(17), emp: 10 * emporium(20) + 10 * emporium(21), lore: 30 * (at((A("Spelunk") || [])[0], 5) >= 1 ? 1 : 0),
     grim: Math.min(20, at(A("Grimoire"), 26) * C.grim26), menag: 10 * (menag[2] && at(menag[2], 20) >= 1 ? 1 : 0) };
   out.maxLvTotal = Object.values(out.maxLv).reduce((a, b) => a + b, 0);
@@ -653,8 +671,8 @@ function kFireParts(k){
 }
 const kFire = k => kFireParts(k).reduce((p, x) => p * x[1], 1);
 const kLuck = k => 1 + Math.pow(5 * (acct ? acct.kit[k].luck : 0), .85) / 100;
-function upgCost(k, type){    // CookingUpgSpiceCostQty
-  const lv = acct ? acct.kit[k][["spd","fire","luck"][type]] : 0, s = acct ? catSums(acct.lv) : {};
+function upgCost(k, type, extra=0){    // CookingUpgSpiceCostQty
+  const lv = acct ? acct.kit[k][["spd","fire","luck"][type]] + extra : 0, s = acct ? catSums(acct.lv) : {};
   const div = (1 + (s.KitchC || 0) / 100) * (1 + (acct && acct.rich > k ? 40 : 0) / 100) * calcOr(c => c.kcostDiv, 1);
   return 1 + 1 / div * (lv + 1 + Math.floor(Math.max(0, lv - 10) / 2) + Math.pow(Math.max(0, lv - 30), 1.2)) * Math.pow(1.02, Math.max(0, lv - 60));
 }
@@ -1019,8 +1037,9 @@ function renderAdvice(){
   $("#chipTbl").innerHTML = `<thead><tr><th class="l">${L.th_item}</th><th>${L.th_meals}</th><th>${L.th_spice}</th><th>${L.th_chip_have}</th><th class="l">${L.th_status}</th></tr></thead><tbody>`
     + D.chips.map((c, n) => vis(c) ? row(c, n, false, `<td class="num">${acct ? Math.max(0, acct.chip[n] || 0) : L.na}</td>`) : "").join("") + "</tbody>";
 }
+__OPTIMIZER__
 function renderAll(){
-  renderStats(); renderSettings(); renderKitchens(); renderGoal(); renderPlan(); renderMeals(); renderDiscovery(); renderAdvice();
+  renderStats(); renderSettings(); renderKitchens(); renderSpicePlan(); renderGoal(); renderPlan(); renderMeals(); renderDiscovery(); renderAdvice();
 }
 
 // ---------- tooltip ----------
