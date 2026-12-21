@@ -8,6 +8,7 @@ raw save JSON) and the language once; every tool gets them.
 | Folder | Tool | Page |
 |---|---|---|
 | [craft/](craft/) | Craft Planner: anvil crafts, materials, forge smelting | [/craft/](https://stimdesu.github.io/idleon-minitoolbox/craft/) |
+| [masterclass/](masterclass/) | MasterClass Advisor, class upgrades, resources and talent comparisons | [/masterclass/](https://stimdesu.github.io/idleon-minitoolbox/masterclass/) |
 | [library/](library/) | Library Advisor, character and preset priorities, talent breakpoints and checkout timing | [/library/](https://stimdesu.github.io/idleon-minitoolbox/library/) |
 | [sailing/](sailing/) | Sailing Optimizer: fleet, captain assignments, island routes and artifact chances | [/sailing/](https://stimdesu.github.io/idleon-minitoolbox/sailing/) |
 | [cooking/](cooking/) | Cooking Planner: kitchen upgrades, pet inventory, fenceyard, spice swaps and arena/territory teams, speed breakdown, meal leveling and recipes | [/cooking/](https://stimdesu.github.io/idleon-minitoolbox/cooking/) |
