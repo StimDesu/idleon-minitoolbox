@@ -13,3 +13,13 @@ The installed game supplies IslandInfo, IslandInfobox, ArtifactInfo, sprite 359 
 - Estimates assume uninterrupted sailing, a single claim at the end and at most one waiting chest per boat. The first blocked arrival suggests when to collect. The model omits chest filters, upgrade talents, time skips and captain level changes.
 - The goal for all artifacts is expected distinct next tiers. A single target uses the probability of at least one successful roll. Rolls stop at the first successful artifact per chest. The approximation holds existing levels fixed across the interval. Higher tiers use adjustable server parameters, defaulting to a scenario of 960 and 0%. These are not verified live values.
 - Account bonuses are partial. Adjust minimum time, capacity, tier cap and extra speed, loot and find multipliers to match the game. Comparisons use the same settings for the current fleet and the proposed plan. Gold and resource displays are expectations from random draws, not guaranteed drops.
+
+## Search and reproducibility
+
+Quick search runs on load. Deep search runs in a local Web Worker and adds joint changes of two routes and two captains, plus deterministic restarts. Both modes replay the assignments with progress reset only on changed voyages and search again before showing results. Search is bounded (16 replay passes, 40 local iterations per climb). It is not a proof of global optimality. A deeper search can find a better result than a quick one.
+
+The minimum gain defaults to 5% of the current objective, stored locally under sea-threshold. Zero accepts any positive gain. If the original score is zero, a positive result passes. When no target can arrive in time, rankings use return per hour to first arrival and the interval still shows zero target rewards. Changing the threshold reuses the computed result.
+
+A reassignment loses the current voyage's elapsed fraction. This affects the first arrival and all subsequent arrivals in the shared queue. Lost time is summed across affected ships, not elapsed wall time. Ties prefer less lost progress, then fewer changes.
+
+Additional save bonuses include Vault, Divinity blessings, Slab and 10 AD Tablet, Genie Lamp, cards, Popped Corn, sailing stamp and statue, Boaty Bubble, vials, arcade, bribe, shiny pets and Davey Jones Returns. Base effects are used where character, lab or event multipliers are unavailable. These are estimates, not complete in-game stats.

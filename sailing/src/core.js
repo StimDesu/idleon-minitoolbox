@@ -53,9 +53,55 @@ const Sailing=(()=>{
     const capacity=Math.min(99,5+num(gems[129])+num(levels[19])+num(rows("TaskZZ2")[4]?.[2])+has(287)+has(290));
     const level=Math.max(0,...Object.keys(save).filter(k=>/^Lv0_\d+$/.test(k)).map(k=>num(arr(k)[13])));
     const filter=Math.max(0,num(arr("OptLacc")[127]));
-    return {boats,caps,offers,islands,stock,level,maxTier,capacity,filter,extra:has(300),
-      chestList:rows("SailChests").filter(r=>r.length>=4),davey:1+num(gems[8])*.5,
-      min:Math.max(15,120-4*num(gems[8])),tusk:level*num(levels[3]),arrow:[0,0,25,50,70,90,110,150][num(levels[9])]||0,
+    const vault=arr("UpgVault"),div=arr("Divinity"),ola=arr("OptLacc");
+    const spells=rows("Spelunk"),legend=spells[18]||[],brew=rows("CauldronInfo"),vials=brew[4]||[];
+    const get=(a,i)=>num(a?.[i]);
+    const cards=decode(save.Cards0),rift=get(arr("Rift"),0);
+    function stars(id,base){
+      const count=get(cards,id);
+      let lv=Number(count>0);
+      for(let j=0;j<4+Number(rift>=45)+Number(get(spells[0],2)>0);j++){
+        if(count>base*(j+1+Math.floor(j/3)+16*Math.floor(j/4)+100*Math.floor(j/5))**2)lv=j+2;
+      }
+      if(String(ola[603]).split(",").includes(id))return 7;
+      if(String(ola[155]).split(",").includes(id))return Math.max(6,lv);
+      return lv;
+    }
+    const arcade=arr("ArcadeUpg");
+    function arcadeBonus(i,max){
+      const lv=get(arcade,i);
+      return max*lv/(100+lv)*(lv===101?2:lv===102?6:1);
+    }
+    const breeding=rows("Breeding");
+    function shiny(world,index){
+      const days=get(breeding[22+world],index);
+      if(!days)return 0;
+      let lv=1;
+      const limit=rows("Menagerie")[2]?.[11]>0?30:20;
+      while(lv<limit&&days>Math.floor((1+lv**1.6)*1.7**lv))lv++;
+      return lv;
+    }
+    const legendPct=15*get(legend,11);
+    const blessing=1+(emporium.includes("G") ? .05*Math.max(0,get(div,25)-10):0);
+    const slab=(1+get(vault,74)/100)*(1+.15*get(legend,28));
+    const tablet=4*get(levels,10)*slab*Math.floor(Math.max(0,arr("Cards1").length-500)/10);
+    const vialScale=1+(10*get(vault,42)+(rift>34?2*vials.filter(v=>v>=13).length:0))/100;
+    const bubble=get(brew[3],20),stamp=get(rows("StampLv")[1],42);
+    const shipCards=4*stars("w5c1",80)+6*stars("Boss5A",3);
+    const divine=(1+4*get(div,32)*blessing/100)*(1+3*get(div,34)*blessing/100);
+    const speedA=shipCards+135*bubble/(bubble+70);
+    const speedB=5*get(div,37)*blessing+tablet+stamp+.5*get(rows("StatueLevels_0")[24],0)
+      +2*get(rows("Meals")[0],51)+2*get(vials,57)*vialScale+get(vault,62);
+    const speedMulti=divine*(1+speedA/125)*(1+speedB/125);
+    const lamp=2*level*get(levels,5);
+    const lootMulti=1+(lamp+arcadeBonus(33,30)+2*get(vault,67))/100;
+    const findExtra=2*(shiny(1,8)+shiny(2,6)+shiny(3,6))+(arr("BribeStatus")[34]===1?20:0)
+      +arcadeBonus(32,50)+arcadeBonus(66,60)+get(vault,63);
+    const findMulti=1+4*get(vials,74)*vialScale/100;
+    const account={speedMulti,lootMulti,findExtra,findMulti,divine,speedA,speedB,tablet,lamp,shipCards};
+    return {account,boats,caps,offers,islands,stock,level,maxTier,capacity,filter,extra:has(300),
+      chestList:rows("SailChests").filter(r=>r.length>=4),davey:1+num(gems[8])*.5+legendPct/100,
+      min:Math.round(Math.max(15,120/(1+(legendPct+shiny(3,5))/100)-4*num(gems[8]))),tusk:level*num(levels[3]),arrow:[0,0,25,50,70,90,110,150][num(levels[9])]||0,
       incomplete:!fog.length||!levels.length||!save.Boats||!save.Captains};
   }
   // Denominators in Sailing(AncientChances ... VerisimilitudeChances).
@@ -74,13 +120,17 @@ const Sailing=(()=>{
   }
   function stats(s,b,c,o){
     const bonus=c.bonus, m=s.davey*(b.frame>=6?3:1);
-    const speed=(10+(5+Math.floor(b.speed/7)**2)*b.speed)*(1+bonus[0]/100)*m*o.speed;
-    const loot=(5+(2+Math.floor(b.loot/8)**2)*b.loot)*(1+bonus[1]/100)*m*o.loot;
-    const find=Math.max(1,(1+(s.tusk+bonus[3])/100)*m*o.find);
+    const baseSpeed=10+(5+Math.floor(b.speed/7)**2)*b.speed;
+    const baseLoot=5+(2+Math.floor(b.loot/8)**2)*b.loot;
+    const speedFactor=m*s.account.speedMulti*o.speed,lootFactor=m*s.account.lootMulti*o.loot;
+    const findFactor=m*s.account.findMulti*o.find,findBase=s.tusk+s.account.findExtra;
+    const speed=baseSpeed*(1+bonus[0]/100)*speedFactor;
+    const loot=baseLoot*(1+bonus[1]/100)*lootFactor;
+    const find=Math.max(1,(1+(findBase+bonus[3])/100)*findFactor);
     const rare=1+(bonus[4]+s.arrow)/200;
     const limits=[1,.2,.04,.006,.00023,1e-8,0].map(t=>Math.min(1,t*rare));
     const chances=limits.slice(0,6).map((t,j)=>t-limits[j+1]);
-    return {speed,loot,find,chances};
+    return {speed,loot,find,chances,baseSpeed,baseLoot,speedFactor,lootFactor,findBase,findFactor};
   }
   function route(s,b,c,r,o){
     const st=stats(s,b,c,o),cloud=!r.open;
@@ -139,7 +189,7 @@ const Sailing=(()=>{
     const score=o.mode==="loot"?loot:o.mode==="cloud"?sum(clouds):Object.values(logFail).reduce((n,f)=>n-Math.expm1(f),0);
     return {score,stored,waiting,edits,trips};
   }
-  function plan(s,o,pins=new Set()){
+  function seed(s,o,pins){
     const held=s.boats.filter(b=>b.held>=0).length;
     const space=o.clear?o.capacity:Math.max(0,o.capacity-s.chestList.length-held);
     const base=[],choices=[],busy=new Set(),used=new Set();
@@ -235,9 +285,162 @@ const Sailing=(()=>{
     }
     return {current,proposed,space,available,held,noArrival};
   }
+  // Evaluate every candidate against the same global chest queue. The original
+  // voyage retains its head start only if both captain and destination match.
+  function refine(s,o,pins,deep,work){
+    const p=seed(s,o,pins);
+    const original=new Map(p.current.map(t=>[t.b.id,t]));
+    const movable=p.proposed.filter(t=>!pins.has(t.b.id));
+    const pool=s.caps.filter(c=>!s.boats.some(b=>b.cap===c.id&&(pins.has(b.id)||(b.held>=0&&!o.clear))));
+    const cache=new Map();
+    function option(b,c,r){
+      const k=(b.id*64+c.id)*32+r.i;
+      if(!cache.has(k))cache.set(k,route(s,b,c,r,o));
+      return cache.get(k);
+    }
+    function evaluate(routes){
+      work.trials++;
+      const results=simulate(routes,p.space);
+      const m=summary(results,o);
+      let loss=0;
+      for(const t of routes){
+        const prev=original.get(t.b.id);
+        if(t.edits&&prev)loss+=prev.hours-prev.first;
+      }
+      return {results,score:m.score,loss,edits:m.edits};
+    }
+    const before=evaluate(p.current);
+    let best=evaluate(p.proposed);
+    function better(x,y){
+      const eps=1e-12*Math.max(x.score,y.score);
+      return x.score>y.score+eps||Math.abs(x.score-y.score)<=eps&&
+        (x.loss<y.loss-1e-9||Math.abs(x.loss-y.loss)<=1e-9&&x.edits<y.edits);
+    }
+    if(!p.noArrival&&p.current.length===p.proposed.length&&better(before,best))best=before;
+    if(!p.noArrival&&p.available.length&&movable.length){
+      const improve=(pair)=>{
+        const start=best,rows=start.results;
+        const assigned=new Set(rows.map(t=>t.c.id));
+        const spare=pool.filter(c=>!assigned.has(c.id));
+        const mutable=rows.map((t,i)=>pins.has(t.b.id)?-1:i).filter(i=>i>=0);
+        function trial(i,x,j,y){
+          const copy=rows.slice();
+          copy[i]=x;
+          if(y)copy[j]=y;
+          const val=evaluate(copy);
+          if(better(val,best))best=val;
+        }
+        for(const i of mutable){
+          const a=rows[i];
+          if(!pair)for(const c of [a.c,...spare])for(const r of p.available){
+            if(c.id!==a.c.id||r.i!==a.r.i)trial(i,option(a.b,c,r));
+          }
+          for(const j of mutable){
+            if(j<=i)continue;
+            const b=rows[j];
+            if(!pair){
+              trial(i,option(a.b,b.c,a.r),j,option(b.b,a.c,b.r));
+              trial(i,option(a.b,a.c,b.r),j,option(b.b,b.c,a.r));
+              trial(i,option(a.b,b.c,b.r),j,option(b.b,a.c,a.r));
+            }else{
+              // Simultaneous changes escape plateaus caused by arrival order.
+              for(const r of p.available)for(const q of p.available){
+                trial(i,option(a.b,b.c,r),j,option(b.b,a.c,q));
+                trial(i,option(a.b,a.c,r),j,option(b.b,b.c,q));
+              }
+            }
+          }
+        }
+        return best!==start;
+      };
+      function climb(){
+        for(let n=0;n<40;n++){
+          if(improve(false))continue;
+          if(!deep||work.trials>180000||!improve(true))break;
+        }
+      }
+      climb();
+      if(deep){
+        // Reproducible restarts. Keep the best configuration across all basins.
+        let randomState=1739;
+        const pick=n=>Math.floor(((randomState=Math.imul(randomState,1664525)+1013904223>>>0)/4294967296)*n);
+        for(let seed=0;seed<32&&work.trials<145000;seed++){
+          const incumbent=best;
+          const crew=incumbent.results.filter(t=>!pins.has(t.b.id)).map(t=>t.c);
+          const shuffled=incumbent.results.map(t=>{
+            if(pins.has(t.b.id))return t;
+            const c=crew.splice(pick(crew.length),1)[0];
+            const r=seed%2===0?t.r:p.available[pick(p.available.length)];
+            return option(t.b,c,r);
+          });
+          best=evaluate(shuffled);
+          climb();
+          if(!better(best,incumbent))best=incumbent;
+        }
+      }
+    }
+    return {...p,proposed:best.results,loss:best.loss};
+  }
+
+  function applyPlan(s,routes){
+    const byId=new Map(routes.map(t=>[t.b.id,t]));
+    return {...s,boats:s.boats.map(b=>{
+      const t=byId.get(b.id);
+      if(!t||!t.edits)return b;
+      return {...b,cap:t.c.id,dest:t.r.i,scout:t.cloud,held:-1,done:0};
+    })};
+  }
+  function plan(s,o,pins=new Set(),deep=false){
+    const work={trials:0,passes:0};
+    let state=s,initial,final,baseline,metric;
+    function value(routes){
+      if(!initial.noArrival)return summary(routes,o).score;
+      // Beyond the selected interval, compare rates for the actual target only.
+      let sum=0;
+      for(const t of routes){
+        if(!initial.available.some(r=>r.i===t.r.i))continue;
+        const reward=t.cloud?t.explore/t.r.cloud:o.mode==="loot"?t.value:t.odds.reduce((v,a)=>v+a.chance,0);
+        sum+=reward/Math.max(.00001,t.first);
+      }
+      return sum;
+    }
+    const visited=new Set();
+    // Replay the whole assignment, including progress resets, before displaying it.
+    for(let n=0;n<16;n++){
+      work.passes++;
+      const step=refine(state,o,pins,deep,work);
+      if(!initial){
+        initial=step;final=step.current;
+        metric=baseline=value(final);
+      }
+      const signature=step.proposed.map(t=>[t.b.id,t.c.id,t.r.i].join("/")).join(",");
+      if(visited.has(signature)||!step.proposed.some(t=>t.edits))break;
+      visited.add(signature);
+      const candidate=simulate(step.proposed.map(t=>{
+        const b=s.boats.find(b=>b.id===t.b.id);
+        return route(s,b,t.c,t.r,o);
+      }),initial.space);
+      const score=value(candidate);
+      if(score<=metric*(1+1e-12))break;
+      final=candidate;metric=score;
+      state=applyPlan(s,final);
+    }
+    const gain=baseline>0?100*(metric/baseline-1):metric>0?Infinity:0;
+    let loss=0;
+    for(const t of final){
+      const old=initial.current.find(x=>x.b.id===t.b.id);
+      t.lost=t.edits&&old?old.hours-old.first:0;
+      loss+=t.lost;
+    }
+    return withThreshold({...initial,final,gain,totalLoss:loss,work,deep},o.threshold);
+  }
+  function withThreshold(p,threshold){
+    const blocked=p.gain>0&&p.gain+1e-9<num(threshold);
+    return {...p,blocked,proposed:blocked?p.current:p.final,loss:blocked?0:p.totalLoss};
+  }
   // Compare an offer at its listed level on each proposed route, holding the rest fixed.
-  function hire(s,o,pins){
-    const p=plan(s,o,pins),base=summary(p.proposed,o).score;
+  function hire(s,o,pins,p=plan(s,o,pins)){
+    const base=summary(p.proposed,o).score;
     return s.offers.map(c=>{
       let gain=0,boat=null;
       for(const [i,t] of p.proposed.entries()){
@@ -250,6 +453,6 @@ const Sailing=(()=>{
       return {c,gain,boat};
     }).sort((a,b)=>b.gain-a.gain);
   }
-  return {read,stats,route,simulate,plan,summary,denominator,hire};
+  return {read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
 })();
 if(typeof module!=="undefined")module.exports=Sailing;

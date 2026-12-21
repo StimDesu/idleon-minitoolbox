@@ -29,8 +29,57 @@ function select(key,label,values){
 const field=(key,label,min,max)=>`<label>${label}<input type="number" step="any" id="${key}" min="${min}" max="${max}" value="${o[key]}"></label>`;
 const tile=(name,val)=>`<div class="box"><small>${name}</small><strong>${val}</strong></div>`;
 const table=(cols,rows)=>`<div class="scroll"><table><thead><tr>${cols.map(x=>"<th>"+x+"</th>").join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+let worker=null,cached=null,failed=false;
+function stopSearch(){
+  if(worker)worker.terminate();
+  worker=null;cached=null;failed=false;
+}
+function result(){
+  if(!cached)cached=Sailing.plan(s,o,pins);
+  return cached;
+}
+function deepSearch(){
+  if(worker)return;
+  failed=false;
+  const code=$("#core").textContent+"\nonmessage=({data})=>postMessage(Sailing.plan(data.s,data.o,data.pins,true));";
+  const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+  function fail(){stopSearch();failed=true;render()}
+  try{
+    const w=worker=new Worker(url);
+    w.onmessage=({data})=>{
+      if(worker!==w)return;
+      stopSearch();cached=Sailing.withThreshold(data,o.threshold);render();
+    };
+    w.onerror=()=>{if(worker===w)fail()};
+    w.postMessage({s,o,pins});
+    render();
+  }catch{fail()}
+  finally{URL.revokeObjectURL(url)}
+}
+const gainText=p=>p.gain===Infinity?tr("с нуля","from zero"):fmt(p.gain)+"%";
+function status(p){
+  const active=p.proposed.some(t=>t.edits);
+  const text=p.blocked?tr("Оставь текущую расстановку. Прирост ","Keep your fleet. Gain ")+gainText(p)+tr(" ниже порога "," is below ")+fmt(o.threshold)+"%.":
+    !active?tr("Оставь текущую расстановку. Выгодных изменений не найдено.","Keep your fleet. No beneficial changes found."):
+    p.noArrival?tr("Оценка долгих рейсов по отдаче за час","Long routes ranked by hourly return"):
+    tr("Прирост по цели · ","Goal improvement · ")+gainText(p);
+  return `<div class="row-in">
+    <button class="btn" id="deep" ${worker?"disabled":""}>${worker?tr("Идёт поиск…","Searching…"):tr("Углублённый расчёт","Deep search")}</button>
+    ${worker?button(tr("Остановить","Stop"),"stop",1):""}
+    <small>${p.deep?tr("Углублённый","Deep"):tr("Быстрый","Quick")} · ${fmt(p.work.trials)} ${tr("проверок","evaluations")}</small>
+    <strong class="ok">${text}</strong></div>
+    ${failed?`<p class="bad">${tr("Не удалось запустить фоновый поиск. Показан быстрый расчёт.","Background search failed. Quick result shown.")}</p>`:""}
+    ${p.loss>0?`<p class="warn">${tr("При смене капитана или острова пропадёт часть пути. Суммарно по кораблям ","Reassignment resets progress. Combined sailing time lost ")}${time(p.loss)}. ${tr("В плане такие рейсы начинаются заново. При равной отдаче сохраняем больше пройденного пути.","Affected trips restart in the forecast. Ties favor preserving progress.")}</p>`:""}`;
+}
+function breakdown(){
+  const a=s.account;
+  return `<details><summary>${tr("Бонусы аккаунта и формулы","Account bonuses & formulas")}</summary>
+    <p>Davey Jones ×${fmt(s.davey)} · ${tr("Божества","Divinity")} ×${fmt(a.divine)} · ${tr("Карты","Cards")} +${fmt(a.shipCards)} · 10 AD Tablet +${fmt(a.tablet)} · Genie Lamp +${fmt(a.lamp)}% · Fauxory Tusk +${fmt(s.tusk)}%</p>
+    <p>${tr("Скорость","Speed")} ×${fmt(a.speedMulti)} = ${fmt(a.divine)} × (1 + ${fmt(a.speedA)}/125) × (1 + ${fmt(a.speedB)}/125) · ${tr("Добыча","Loot")} ×${fmt(a.lootMulti)} · ${tr("Поиск","Find")} +${fmt(a.findExtra)}%, ×${fmt(a.findMulti)}</p>
+    <p class="muted">${tr("Показаны множители до Davey Jones и ручных поправок. В таблице ниже для скорости и добычи указаны база корабля × бонус капитана × общий множитель. Для поиска проценты аккаунта и капитана складываются. Бонусы лаборатории, событий и активного персонажа учитываются не полностью.","Factors above precede Davey Jones and manual adjustments. In the table, speed and loot use boat base × captain × account. Find percentages add before multiplication. Lab, event and active character effects are partial.")}</p></details>`;
+}
 function defaults(){
-  return {hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
+  return {threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
 }
 function targets(){
   if(o.mode==="art")return s.islands.filter(r=>r.open).flatMap(r=>r.arts.filter(a=>!a.locked&&a.level<o.tier).map(a=>[a.id,"#"+(r.i+1)+" "+a.name+" → "+ranks[a.level+1]]));
@@ -53,6 +102,7 @@ function controls(){
   return `<div class="row-in">${select("mode",tr("Цель","Goal"),modes)}
     ${o.mode!=="auto"?select("target",tr("Направление","Destination"),targets()):""}
     ${field("hours",tr("Между сборами, ч","Hours between claims"),.1,720)}
+    ${field("threshold",tr("Мин. прирост плана, %","Min. plan gain, %"),0,10000)}
     <label><input id="clear" type="checkbox" ${o.clear?"checked":""}>${tr("Сначала забрать сундуки","Claim all chests first")}</label></div>
     <details id="settings" ${o.settings?"open":""}><summary>${tr("Бонусы и допущения расчёта","Bonuses and assumptions")}</summary><div class="row-in">
     ${field("min",tr("Мин. рейс, мин","Min trip, min"),15,120)}
@@ -63,21 +113,22 @@ function controls(){
     ${field("find",tr("Поиск ×","Find ×"),.01,1e30)}
     ${field("odd","AncientOddPerIsland",0,1e6)}${field("pct","AncientArtiPCT",0,1e6)}
     <button id="reset">${tr("Сбросить","Reset")}</button></div>
-    <p class="muted">${tr("Учтены уровни кораблей, бонусы капитанов, Davey Jones, Fauxory Tusk и Arrowhead. Дополнительные множители аккаунта по умолчанию ×1. Для калибровки подели скорость корабля в игре до ограничения на скорость в таблице флота при ×1. Параметры сервера для высоких ступеней заданы как сценарий 960 и 0%. Время без ускорений, переотправка начинает рейс с нуля.","Includes ship levels, captain bonuses, Davey Jones, Fauxory Tusk and Arrowhead. Extra account multipliers default to ×1. Divide in-game uncapped speed by the Fleet speed at ×1 to calibrate. Higher tiers use scenario server values of 960 and 0%. No time skips. Reassignment restarts the voyage.")}</p></details>`;
+    <p class="muted">${tr("Подробный расчёт доступен во вкладке «Мой флот». Дополнительные множители аккаунта по умолчанию ×1. Для калибровки подели скорость корабля в игре до ограничения на скорость в таблице флота при ×1. Параметры сервера для высоких ступеней заданы как сценарий 960 и 0%. Время без ускорений, переотправка начинает рейс с нуля.","See My fleet for the bonus breakdown. Extra account multipliers default to ×1. Divide in-game uncapped speed by the Fleet speed at ×1 to calibrate. Higher tiers use scenario server values of 960 and 0%. No time skips. Reassignment restarts the voyage.")}</p></details>`;
 }
 function fleet(){
   const rows=s.boats.map(b=>{
     const c=s.caps.find(x=>x.id===b.cap),r=s.islands[b.dest],st=c&&Sailing.stats(s,b,c,o);
     const t=c&&r&&Sailing.route(s,b,c,r,o);
+    const stat=(base,bonus,factor,total)=>`<b>${fmt(total)}</b><small>${fmt(base)} × ${fmt(1+bonus/100)} × ${fmt(factor)}</small>`;
     return `<tr><td>${ship(b)} #${b.id+1}</td><td>${c?crew(c)+" #"+(c.id+1):"—"}<small>${c?bonuses(c):""}</small></td>
       <td>${r?island(r):tr("В порту","In port")}<small>${b.held>=0?tr("Ждёт разгрузки","Awaiting unloading"):r?(b.scout?tr("Разведка · ","Scouting · "):"")+pct(Math.min(1,b.done/r.distance)):""}</small></td>
-      <td>${st?fmt(st.speed):"—"}<small>Lv ${b.speed}</small></td><td>${st?fmt(st.loot):"—"}<small>Lv ${b.loot}</small></td><td>${st?"×"+fmt(st.find):"—"}</td>
+      <td>${st?stat(st.baseSpeed,c.bonus[0],st.speedFactor,st.speed):"—"}<small>Lv ${b.speed}</small></td><td>${st?stat(st.baseLoot,c.bonus[1],st.lootFactor,st.loot):"—"}<small>Lv ${b.loot}</small></td><td>${st?`×${fmt(st.find)}<small>(1 + ${fmt(st.findBase)}% + ${fmt(c.bonus[3])}%) × ${fmt(st.findFactor)}</small>`:"—"}</td>
       <td>${t&&b.held<0?time(t.first):"—"}</td></tr>`;
   });
-  return table(tr(["Корабль","Капитан","Маршрут","Скорость, м/ч","Базовая добыча","Поиск","До прибытия"],["Boat","Captain","Route","Speed, m/h","Base loot","Find","Arrival"]),rows);
+  return breakdown()+table(tr(["Корабль","Капитан","Маршрут","Скорость, м/ч","Итоговая добыча","Поиск","До прибытия"],["Boat","Captain","Route","Speed, m/h","Total loot","Find","Arrival"]),rows);
 }
 function roster(){
-  const offers=Sailing.hire(s,o,pins);
+  const offers=Sailing.hire(s,o,pins,result());
   function card(c){
     const offer=offers.find(a=>a.c===c);
     const b=s.boats.find(b=>b.cap===c.id);
@@ -99,11 +150,11 @@ function islands(){
     ${r.arts.map(a=>`<button class="art" data-art="${a.id}" ${!r.open||a.locked||a.level>=o.tier?"disabled":""}>${art(a.id)} ${a.name}<small>${a.locked?"🔒":ranks[a.level]+(a.level>=o.tier?" ✓":"")}</small></button>`).join("")}</div>`).join("")}</div>`;
 }
 function planner(){
-  const p=Sailing.plan(s,o,pins),now=Sailing.summary(p.current,o),next=Sailing.summary(p.proposed,o);
+  const p=result(),now=Sailing.summary(p.current,o),next=Sailing.summary(p.proposed,o);
   const title={auto:tr("Ожидаемо новых ступеней","Expected tier gains"),art:tr("Шанс за интервал","Chance over interval"),loot:tr("Ожидаемая добыча","Expected loot"),cloud:tr("Прогресс облаков, суммарно","Combined cloud progress")}[o.mode];
   const format=o.mode==="art"||o.mode==="cloud"?pct:fmt;
   const rows=s.boats.map(b=>{
-    const t=p.proposed.find(x=>x.b===b),c=s.caps.find(x=>x.id===b.cap);
+    const t=p.proposed.find(x=>x.b.id===b.id),c=s.caps.find(x=>x.id===b.cap);
     const start=`<tr><td>${ship(b)} <b>#${b.id+1}</b> ${button(pins.has(b.id)?"🔒":tr("Закрепить","Lock"),"pin",b.id,pins.has(b.id))}</td>`;
     if(!t)return start+`<td colspan="5">${b.held>=0?tr("Забери сундук","Unload chest"):pins.has(b.id)?tr("Закреплён","Locked"):tr("Нет доступного назначения","No available assignment")}</td></tr>`;
     const n=t.stored+t.waiting;
@@ -117,7 +168,7 @@ function planner(){
     return start+`<td>${crew(t.c)} <b>#${t.c.id+1}</b> · Lv ${t.c.level}<small>${bonuses(t.c)}</small>
         ${t.c.id!==b.cap?`<small class="warn">${tr("Был","Was")} ${c?"#"+(c.id+1):"—"}</small>`:""}</td>
       <td><b class="${t.edits?"ok":""}">${island(t.r)}</b><small>${b.dest===t.r.i?tr("Тот же остров","Same island"):tr("Было · ","From · ")+island(s.islands[b.dest])}</small></td>
-      <td>${time(t.hours)}<small>${tr("Первый","First")} · ${time(t.first)}</small><small>${reason}</small></td>
+      <td>${time(t.hours)}<small>${tr("Первый","First")} · ${time(t.first)}</small><small>${reason}</small>${t.lost>0?`<small class="warn">${tr("Сброс пути","Lost progress")} · ${time(t.lost)}</small>`:""}</td>
       <td>${t.cloud?t.trips:n+" / "+t.trips}${t.waiting?`<small class="warn">+1 ${tr("на борту учтён","aboard included")}</small>`:""}</td>
       <td>${goal}</td></tr>`;
   });
@@ -137,7 +188,7 @@ function planner(){
     p.noArrival&&tr("Целевые рейсы дольше интервала. План показывает приоритет по отдаче за час до первого прибытия.","Target trips exceed the interval. Ranking by return per hour to first arrival."),
     o.mode==="cloud"&&s.islands.some(r=>r.scout&&r.progress>=r.cloud)&&tr("Есть полностью разведанное облако. Открой его в игре.","Open the fully explored cloud in game.")
   ].filter(Boolean);
-  return controls()+warnings.map(v=>`<p class="note">${v}</p>`).join("")+
+  return controls()+status(p)+warnings.map(v=>`<p class="note">${v}</p>`).join("")+
     `<div class="cards">${tile(title+" · "+tr("сейчас → план","current → plan"),format(now.score)+" → "+format(next.score))}
      ${tile(tr("Новых на складе / на борту","New in pile / aboard"),next.stored+" / "+next.waiting)}
      ${tile(tr("Смен капитана или цели","Captain or route changes"),next.edits)}</div>
@@ -169,7 +220,7 @@ function render(){
   const panel=$("#settings");if(panel)panel.ontoggle=()=>{if(panel.isConnected)o.settings=panel.open};
 }
 function load(text,nick=""){
-  request++;error=false;loading=false;s=null;tab=0;pins.clear();
+  stopSearch();request++;error=false;loading=false;s=null;tab=0;pins.clear();
   try{s=Sailing.read(text,D);o=defaults()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
@@ -178,7 +229,7 @@ function load(text,nick=""){
 }
 async function loadNick(name){
   if(!name)return;
-  const n=++request;s=null;error=false;loading=true;$("#nick").value=name;render();
+  stopSearch();const n=++request;s=null;error=false;loading=true;$("#nick").value=name;render();
   try{
     const res=await fetch("https://cdn.idleonefficiency.com/profiles/"+encodeURIComponent(name.toLowerCase())+".json?t="+Date.now(),{cache:"no-store"});
     if(!res.ok)throw Error();
@@ -189,20 +240,24 @@ $("#go").onclick=()=>load($("#save").value);
 $("#file").onchange=async e=>{const f=e.target.files[0];if(f){$("#save").value=await f.text();load($("#save").value)}e.target.value=""};
 $("#nickForm").onsubmit=e=>{e.preventDefault();loadNick($("#nick").value.trim())};
 $("#forget").onclick=()=>{
-  request++;loading=error=false;s=null;$("#nick").value=$("#save").value="";
+  stopSearch();request++;loading=error=false;s=null;$("#nick").value=$("#save").value="";
   ["src","nick","save"].forEach(k=>store.set(k,null));history.replaceState(null,"",location.pathname);render();
 };
 $("#main").onchange=({target:t})=>{
   const k=t.id;
+  if(k!=="threshold")stopSearch();
   if(k==="mode"){o.mode=t.value;o.target=-1}
   else if(k==="clear")o.clear=t.checked;
-  else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="capacity")o[k]=Math.round(o[k])}
+  else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="capacity")o[k]=Math.round(o[k]);if(k==="threshold"){store.set("threshold",String(o[k]));if(cached)cached=Sailing.withThreshold(cached,o[k])}}
   else if(k==="target"||k==="tier")o[k]=+t.value;
   render();
 };
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const d=b.dataset;
+  if(b.id==="deep"){deepSearch();return}
+  if(d.stop!=null){stopSearch();render();return}
+  if(d.pin!=null||d.art!=null||d.map!=null||b.id==="reset")stopSearch();
   if(d.lang){lang=d.lang;store.set("lang",lang)}
   else if(d.tab!=null)tab=+d.tab;
   else if(d.pin!=null){if(!pins.delete(+d.pin))pins.add(+d.pin)}
@@ -211,7 +266,7 @@ document.addEventListener("click",e=>{
     const r=s.islands[+d.map];
     if(!r.open&&!r.scout){tab=3;render();$("#isle"+r.i).scrollIntoView({block:"center"});return}
     o.mode=r.open?"loot":"cloud";o.target=r.i;tab=0;
-  }else if(b.id==="reset")o=defaults();
+  }else if(b.id==="reset"){store.set("threshold",null);o=defaults()}
   else return;
   render();
   if(d.art!=null||d.map!=null)$("nav").scrollIntoView({block:"nearest"});

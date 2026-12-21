@@ -447,7 +447,7 @@ progress{width:100%;accent-color:var(--blue)}
     }
   ]
 };
-const Sailing=(()=>{
+</script><script id="core">const Sailing=(()=>{
   function decode(v){
     if(typeof v==="string"){try{return JSON.parse(v)}catch{return v}}
     return v;
@@ -502,9 +502,55 @@ const Sailing=(()=>{
     const capacity=Math.min(99,5+num(gems[129])+num(levels[19])+num(rows("TaskZZ2")[4]?.[2])+has(287)+has(290));
     const level=Math.max(0,...Object.keys(save).filter(k=>/^Lv0_\d+$/.test(k)).map(k=>num(arr(k)[13])));
     const filter=Math.max(0,num(arr("OptLacc")[127]));
-    return {boats,caps,offers,islands,stock,level,maxTier,capacity,filter,extra:has(300),
-      chestList:rows("SailChests").filter(r=>r.length>=4),davey:1+num(gems[8])*.5,
-      min:Math.max(15,120-4*num(gems[8])),tusk:level*num(levels[3]),arrow:[0,0,25,50,70,90,110,150][num(levels[9])]||0,
+    const vault=arr("UpgVault"),div=arr("Divinity"),ola=arr("OptLacc");
+    const spells=rows("Spelunk"),legend=spells[18]||[],brew=rows("CauldronInfo"),vials=brew[4]||[];
+    const get=(a,i)=>num(a?.[i]);
+    const cards=decode(save.Cards0),rift=get(arr("Rift"),0);
+    function stars(id,base){
+      const count=get(cards,id);
+      let lv=Number(count>0);
+      for(let j=0;j<4+Number(rift>=45)+Number(get(spells[0],2)>0);j++){
+        if(count>base*(j+1+Math.floor(j/3)+16*Math.floor(j/4)+100*Math.floor(j/5))**2)lv=j+2;
+      }
+      if(String(ola[603]).split(",").includes(id))return 7;
+      if(String(ola[155]).split(",").includes(id))return Math.max(6,lv);
+      return lv;
+    }
+    const arcade=arr("ArcadeUpg");
+    function arcadeBonus(i,max){
+      const lv=get(arcade,i);
+      return max*lv/(100+lv)*(lv===101?2:lv===102?6:1);
+    }
+    const breeding=rows("Breeding");
+    function shiny(world,index){
+      const days=get(breeding[22+world],index);
+      if(!days)return 0;
+      let lv=1;
+      const limit=rows("Menagerie")[2]?.[11]>0?30:20;
+      while(lv<limit&&days>Math.floor((1+lv**1.6)*1.7**lv))lv++;
+      return lv;
+    }
+    const legendPct=15*get(legend,11);
+    const blessing=1+(emporium.includes("G") ? .05*Math.max(0,get(div,25)-10):0);
+    const slab=(1+get(vault,74)/100)*(1+.15*get(legend,28));
+    const tablet=4*get(levels,10)*slab*Math.floor(Math.max(0,arr("Cards1").length-500)/10);
+    const vialScale=1+(10*get(vault,42)+(rift>34?2*vials.filter(v=>v>=13).length:0))/100;
+    const bubble=get(brew[3],20),stamp=get(rows("StampLv")[1],42);
+    const shipCards=4*stars("w5c1",80)+6*stars("Boss5A",3);
+    const divine=(1+4*get(div,32)*blessing/100)*(1+3*get(div,34)*blessing/100);
+    const speedA=shipCards+135*bubble/(bubble+70);
+    const speedB=5*get(div,37)*blessing+tablet+stamp+.5*get(rows("StatueLevels_0")[24],0)
+      +2*get(rows("Meals")[0],51)+2*get(vials,57)*vialScale+get(vault,62);
+    const speedMulti=divine*(1+speedA/125)*(1+speedB/125);
+    const lamp=2*level*get(levels,5);
+    const lootMulti=1+(lamp+arcadeBonus(33,30)+2*get(vault,67))/100;
+    const findExtra=2*(shiny(1,8)+shiny(2,6)+shiny(3,6))+(arr("BribeStatus")[34]===1?20:0)
+      +arcadeBonus(32,50)+arcadeBonus(66,60)+get(vault,63);
+    const findMulti=1+4*get(vials,74)*vialScale/100;
+    const account={speedMulti,lootMulti,findExtra,findMulti,divine,speedA,speedB,tablet,lamp,shipCards};
+    return {account,boats,caps,offers,islands,stock,level,maxTier,capacity,filter,extra:has(300),
+      chestList:rows("SailChests").filter(r=>r.length>=4),davey:1+num(gems[8])*.5+legendPct/100,
+      min:Math.round(Math.max(15,120/(1+(legendPct+shiny(3,5))/100)-4*num(gems[8]))),tusk:level*num(levels[3]),arrow:[0,0,25,50,70,90,110,150][num(levels[9])]||0,
       incomplete:!fog.length||!levels.length||!save.Boats||!save.Captains};
   }
   // Denominators in Sailing(AncientChances ... VerisimilitudeChances).
@@ -523,13 +569,17 @@ const Sailing=(()=>{
   }
   function stats(s,b,c,o){
     const bonus=c.bonus, m=s.davey*(b.frame>=6?3:1);
-    const speed=(10+(5+Math.floor(b.speed/7)**2)*b.speed)*(1+bonus[0]/100)*m*o.speed;
-    const loot=(5+(2+Math.floor(b.loot/8)**2)*b.loot)*(1+bonus[1]/100)*m*o.loot;
-    const find=Math.max(1,(1+(s.tusk+bonus[3])/100)*m*o.find);
+    const baseSpeed=10+(5+Math.floor(b.speed/7)**2)*b.speed;
+    const baseLoot=5+(2+Math.floor(b.loot/8)**2)*b.loot;
+    const speedFactor=m*s.account.speedMulti*o.speed,lootFactor=m*s.account.lootMulti*o.loot;
+    const findFactor=m*s.account.findMulti*o.find,findBase=s.tusk+s.account.findExtra;
+    const speed=baseSpeed*(1+bonus[0]/100)*speedFactor;
+    const loot=baseLoot*(1+bonus[1]/100)*lootFactor;
+    const find=Math.max(1,(1+(findBase+bonus[3])/100)*findFactor);
     const rare=1+(bonus[4]+s.arrow)/200;
     const limits=[1,.2,.04,.006,.00023,1e-8,0].map(t=>Math.min(1,t*rare));
     const chances=limits.slice(0,6).map((t,j)=>t-limits[j+1]);
-    return {speed,loot,find,chances};
+    return {speed,loot,find,chances,baseSpeed,baseLoot,speedFactor,lootFactor,findBase,findFactor};
   }
   function route(s,b,c,r,o){
     const st=stats(s,b,c,o),cloud=!r.open;
@@ -588,7 +638,7 @@ const Sailing=(()=>{
     const score=o.mode==="loot"?loot:o.mode==="cloud"?sum(clouds):Object.values(logFail).reduce((n,f)=>n-Math.expm1(f),0);
     return {score,stored,waiting,edits,trips};
   }
-  function plan(s,o,pins=new Set()){
+  function seed(s,o,pins){
     const held=s.boats.filter(b=>b.held>=0).length;
     const space=o.clear?o.capacity:Math.max(0,o.capacity-s.chestList.length-held);
     const base=[],choices=[],busy=new Set(),used=new Set();
@@ -684,9 +734,162 @@ const Sailing=(()=>{
     }
     return {current,proposed,space,available,held,noArrival};
   }
+  // Evaluate every candidate against the same global chest queue. The original
+  // voyage retains its head start only if both captain and destination match.
+  function refine(s,o,pins,deep,work){
+    const p=seed(s,o,pins);
+    const original=new Map(p.current.map(t=>[t.b.id,t]));
+    const movable=p.proposed.filter(t=>!pins.has(t.b.id));
+    const pool=s.caps.filter(c=>!s.boats.some(b=>b.cap===c.id&&(pins.has(b.id)||(b.held>=0&&!o.clear))));
+    const cache=new Map();
+    function option(b,c,r){
+      const k=(b.id*64+c.id)*32+r.i;
+      if(!cache.has(k))cache.set(k,route(s,b,c,r,o));
+      return cache.get(k);
+    }
+    function evaluate(routes){
+      work.trials++;
+      const results=simulate(routes,p.space);
+      const m=summary(results,o);
+      let loss=0;
+      for(const t of routes){
+        const prev=original.get(t.b.id);
+        if(t.edits&&prev)loss+=prev.hours-prev.first;
+      }
+      return {results,score:m.score,loss,edits:m.edits};
+    }
+    const before=evaluate(p.current);
+    let best=evaluate(p.proposed);
+    function better(x,y){
+      const eps=1e-12*Math.max(x.score,y.score);
+      return x.score>y.score+eps||Math.abs(x.score-y.score)<=eps&&
+        (x.loss<y.loss-1e-9||Math.abs(x.loss-y.loss)<=1e-9&&x.edits<y.edits);
+    }
+    if(!p.noArrival&&p.current.length===p.proposed.length&&better(before,best))best=before;
+    if(!p.noArrival&&p.available.length&&movable.length){
+      const improve=(pair)=>{
+        const start=best,rows=start.results;
+        const assigned=new Set(rows.map(t=>t.c.id));
+        const spare=pool.filter(c=>!assigned.has(c.id));
+        const mutable=rows.map((t,i)=>pins.has(t.b.id)?-1:i).filter(i=>i>=0);
+        function trial(i,x,j,y){
+          const copy=rows.slice();
+          copy[i]=x;
+          if(y)copy[j]=y;
+          const val=evaluate(copy);
+          if(better(val,best))best=val;
+        }
+        for(const i of mutable){
+          const a=rows[i];
+          if(!pair)for(const c of [a.c,...spare])for(const r of p.available){
+            if(c.id!==a.c.id||r.i!==a.r.i)trial(i,option(a.b,c,r));
+          }
+          for(const j of mutable){
+            if(j<=i)continue;
+            const b=rows[j];
+            if(!pair){
+              trial(i,option(a.b,b.c,a.r),j,option(b.b,a.c,b.r));
+              trial(i,option(a.b,a.c,b.r),j,option(b.b,b.c,a.r));
+              trial(i,option(a.b,b.c,b.r),j,option(b.b,a.c,a.r));
+            }else{
+              // Simultaneous changes escape plateaus caused by arrival order.
+              for(const r of p.available)for(const q of p.available){
+                trial(i,option(a.b,b.c,r),j,option(b.b,a.c,q));
+                trial(i,option(a.b,a.c,r),j,option(b.b,b.c,q));
+              }
+            }
+          }
+        }
+        return best!==start;
+      };
+      function climb(){
+        for(let n=0;n<40;n++){
+          if(improve(false))continue;
+          if(!deep||work.trials>180000||!improve(true))break;
+        }
+      }
+      climb();
+      if(deep){
+        // Reproducible restarts. Keep the best configuration across all basins.
+        let randomState=1739;
+        const pick=n=>Math.floor(((randomState=Math.imul(randomState,1664525)+1013904223>>>0)/4294967296)*n);
+        for(let seed=0;seed<32&&work.trials<145000;seed++){
+          const incumbent=best;
+          const crew=incumbent.results.filter(t=>!pins.has(t.b.id)).map(t=>t.c);
+          const shuffled=incumbent.results.map(t=>{
+            if(pins.has(t.b.id))return t;
+            const c=crew.splice(pick(crew.length),1)[0];
+            const r=seed%2===0?t.r:p.available[pick(p.available.length)];
+            return option(t.b,c,r);
+          });
+          best=evaluate(shuffled);
+          climb();
+          if(!better(best,incumbent))best=incumbent;
+        }
+      }
+    }
+    return {...p,proposed:best.results,loss:best.loss};
+  }
+
+  function applyPlan(s,routes){
+    const byId=new Map(routes.map(t=>[t.b.id,t]));
+    return {...s,boats:s.boats.map(b=>{
+      const t=byId.get(b.id);
+      if(!t||!t.edits)return b;
+      return {...b,cap:t.c.id,dest:t.r.i,scout:t.cloud,held:-1,done:0};
+    })};
+  }
+  function plan(s,o,pins=new Set(),deep=false){
+    const work={trials:0,passes:0};
+    let state=s,initial,final,baseline,metric;
+    function value(routes){
+      if(!initial.noArrival)return summary(routes,o).score;
+      // Beyond the selected interval, compare rates for the actual target only.
+      let sum=0;
+      for(const t of routes){
+        if(!initial.available.some(r=>r.i===t.r.i))continue;
+        const reward=t.cloud?t.explore/t.r.cloud:o.mode==="loot"?t.value:t.odds.reduce((v,a)=>v+a.chance,0);
+        sum+=reward/Math.max(.00001,t.first);
+      }
+      return sum;
+    }
+    const visited=new Set();
+    // Replay the whole assignment, including progress resets, before displaying it.
+    for(let n=0;n<16;n++){
+      work.passes++;
+      const step=refine(state,o,pins,deep,work);
+      if(!initial){
+        initial=step;final=step.current;
+        metric=baseline=value(final);
+      }
+      const signature=step.proposed.map(t=>[t.b.id,t.c.id,t.r.i].join("/")).join(",");
+      if(visited.has(signature)||!step.proposed.some(t=>t.edits))break;
+      visited.add(signature);
+      const candidate=simulate(step.proposed.map(t=>{
+        const b=s.boats.find(b=>b.id===t.b.id);
+        return route(s,b,t.c,t.r,o);
+      }),initial.space);
+      const score=value(candidate);
+      if(score<=metric*(1+1e-12))break;
+      final=candidate;metric=score;
+      state=applyPlan(s,final);
+    }
+    const gain=baseline>0?100*(metric/baseline-1):metric>0?Infinity:0;
+    let loss=0;
+    for(const t of final){
+      const old=initial.current.find(x=>x.b.id===t.b.id);
+      t.lost=t.edits&&old?old.hours-old.first:0;
+      loss+=t.lost;
+    }
+    return withThreshold({...initial,final,gain,totalLoss:loss,work,deep},o.threshold);
+  }
+  function withThreshold(p,threshold){
+    const blocked=p.gain>0&&p.gain+1e-9<num(threshold);
+    return {...p,blocked,proposed:blocked?p.current:p.final,loss:blocked?0:p.totalLoss};
+  }
   // Compare an offer at its listed level on each proposed route, holding the rest fixed.
-  function hire(s,o,pins){
-    const p=plan(s,o,pins),base=summary(p.proposed,o).score;
+  function hire(s,o,pins,p=plan(s,o,pins)){
+    const base=summary(p.proposed,o).score;
     return s.offers.map(c=>{
       let gain=0,boat=null;
       for(const [i,t] of p.proposed.entries()){
@@ -699,10 +902,11 @@ const Sailing=(()=>{
       return {c,gain,boat};
     }).sort((a,b)=>b.gain-a.gain);
   }
-  return {read,stats,route,simulate,plan,summary,denominator,hire};
+  return {read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
 })();
 if(typeof module!=="undefined")module.exports=Sailing;
-
+</script>
+<script>
 const $=q=>document.querySelector(q);
 const store={get:k=>{try{return localStorage.getItem("sea-"+k)}catch{}},set:(k,v)=>{try{if(v===null)localStorage.removeItem("sea-"+k);else localStorage.setItem("sea-"+k,v)}catch{}}};
 let lang=store.get("lang")||(navigator.language.startsWith("ru")?"ru":"en");
@@ -734,8 +938,57 @@ function select(key,label,values){
 const field=(key,label,min,max)=>`<label>${label}<input type="number" step="any" id="${key}" min="${min}" max="${max}" value="${o[key]}"></label>`;
 const tile=(name,val)=>`<div class="box"><small>${name}</small><strong>${val}</strong></div>`;
 const table=(cols,rows)=>`<div class="scroll"><table><thead><tr>${cols.map(x=>"<th>"+x+"</th>").join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+let worker=null,cached=null,failed=false;
+function stopSearch(){
+  if(worker)worker.terminate();
+  worker=null;cached=null;failed=false;
+}
+function result(){
+  if(!cached)cached=Sailing.plan(s,o,pins);
+  return cached;
+}
+function deepSearch(){
+  if(worker)return;
+  failed=false;
+  const code=$("#core").textContent+"\nonmessage=({data})=>postMessage(Sailing.plan(data.s,data.o,data.pins,true));";
+  const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+  function fail(){stopSearch();failed=true;render()}
+  try{
+    const w=worker=new Worker(url);
+    w.onmessage=({data})=>{
+      if(worker!==w)return;
+      stopSearch();cached=Sailing.withThreshold(data,o.threshold);render();
+    };
+    w.onerror=()=>{if(worker===w)fail()};
+    w.postMessage({s,o,pins});
+    render();
+  }catch{fail()}
+  finally{URL.revokeObjectURL(url)}
+}
+const gainText=p=>p.gain===Infinity?tr("с нуля","from zero"):fmt(p.gain)+"%";
+function status(p){
+  const active=p.proposed.some(t=>t.edits);
+  const text=p.blocked?tr("Оставь текущую расстановку. Прирост ","Keep your fleet. Gain ")+gainText(p)+tr(" ниже порога "," is below ")+fmt(o.threshold)+"%.":
+    !active?tr("Оставь текущую расстановку. Выгодных изменений не найдено.","Keep your fleet. No beneficial changes found."):
+    p.noArrival?tr("Оценка долгих рейсов по отдаче за час","Long routes ranked by hourly return"):
+    tr("Прирост по цели · ","Goal improvement · ")+gainText(p);
+  return `<div class="row-in">
+    <button class="btn" id="deep" ${worker?"disabled":""}>${worker?tr("Идёт поиск…","Searching…"):tr("Углублённый расчёт","Deep search")}</button>
+    ${worker?button(tr("Остановить","Stop"),"stop",1):""}
+    <small>${p.deep?tr("Углублённый","Deep"):tr("Быстрый","Quick")} · ${fmt(p.work.trials)} ${tr("проверок","evaluations")}</small>
+    <strong class="ok">${text}</strong></div>
+    ${failed?`<p class="bad">${tr("Не удалось запустить фоновый поиск. Показан быстрый расчёт.","Background search failed. Quick result shown.")}</p>`:""}
+    ${p.loss>0?`<p class="warn">${tr("При смене капитана или острова пропадёт часть пути. Суммарно по кораблям ","Reassignment resets progress. Combined sailing time lost ")}${time(p.loss)}. ${tr("В плане такие рейсы начинаются заново. При равной отдаче сохраняем больше пройденного пути.","Affected trips restart in the forecast. Ties favor preserving progress.")}</p>`:""}`;
+}
+function breakdown(){
+  const a=s.account;
+  return `<details><summary>${tr("Бонусы аккаунта и формулы","Account bonuses & formulas")}</summary>
+    <p>Davey Jones ×${fmt(s.davey)} · ${tr("Божества","Divinity")} ×${fmt(a.divine)} · ${tr("Карты","Cards")} +${fmt(a.shipCards)} · 10 AD Tablet +${fmt(a.tablet)} · Genie Lamp +${fmt(a.lamp)}% · Fauxory Tusk +${fmt(s.tusk)}%</p>
+    <p>${tr("Скорость","Speed")} ×${fmt(a.speedMulti)} = ${fmt(a.divine)} × (1 + ${fmt(a.speedA)}/125) × (1 + ${fmt(a.speedB)}/125) · ${tr("Добыча","Loot")} ×${fmt(a.lootMulti)} · ${tr("Поиск","Find")} +${fmt(a.findExtra)}%, ×${fmt(a.findMulti)}</p>
+    <p class="muted">${tr("Показаны множители до Davey Jones и ручных поправок. В таблице ниже для скорости и добычи указаны база корабля × бонус капитана × общий множитель. Для поиска проценты аккаунта и капитана складываются. Бонусы лаборатории, событий и активного персонажа учитываются не полностью.","Factors above precede Davey Jones and manual adjustments. In the table, speed and loot use boat base × captain × account. Find percentages add before multiplication. Lab, event and active character effects are partial.")}</p></details>`;
+}
 function defaults(){
-  return {hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
+  return {threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
 }
 function targets(){
   if(o.mode==="art")return s.islands.filter(r=>r.open).flatMap(r=>r.arts.filter(a=>!a.locked&&a.level<o.tier).map(a=>[a.id,"#"+(r.i+1)+" "+a.name+" → "+ranks[a.level+1]]));
@@ -758,6 +1011,7 @@ function controls(){
   return `<div class="row-in">${select("mode",tr("Цель","Goal"),modes)}
     ${o.mode!=="auto"?select("target",tr("Направление","Destination"),targets()):""}
     ${field("hours",tr("Между сборами, ч","Hours between claims"),.1,720)}
+    ${field("threshold",tr("Мин. прирост плана, %","Min. plan gain, %"),0,10000)}
     <label><input id="clear" type="checkbox" ${o.clear?"checked":""}>${tr("Сначала забрать сундуки","Claim all chests first")}</label></div>
     <details id="settings" ${o.settings?"open":""}><summary>${tr("Бонусы и допущения расчёта","Bonuses and assumptions")}</summary><div class="row-in">
     ${field("min",tr("Мин. рейс, мин","Min trip, min"),15,120)}
@@ -768,21 +1022,22 @@ function controls(){
     ${field("find",tr("Поиск ×","Find ×"),.01,1e30)}
     ${field("odd","AncientOddPerIsland",0,1e6)}${field("pct","AncientArtiPCT",0,1e6)}
     <button id="reset">${tr("Сбросить","Reset")}</button></div>
-    <p class="muted">${tr("Учтены уровни кораблей, бонусы капитанов, Davey Jones, Fauxory Tusk и Arrowhead. Дополнительные множители аккаунта по умолчанию ×1. Для калибровки подели скорость корабля в игре до ограничения на скорость в таблице флота при ×1. Параметры сервера для высоких ступеней заданы как сценарий 960 и 0%. Время без ускорений, переотправка начинает рейс с нуля.","Includes ship levels, captain bonuses, Davey Jones, Fauxory Tusk and Arrowhead. Extra account multipliers default to ×1. Divide in-game uncapped speed by the Fleet speed at ×1 to calibrate. Higher tiers use scenario server values of 960 and 0%. No time skips. Reassignment restarts the voyage.")}</p></details>`;
+    <p class="muted">${tr("Подробный расчёт доступен во вкладке «Мой флот». Дополнительные множители аккаунта по умолчанию ×1. Для калибровки подели скорость корабля в игре до ограничения на скорость в таблице флота при ×1. Параметры сервера для высоких ступеней заданы как сценарий 960 и 0%. Время без ускорений, переотправка начинает рейс с нуля.","See My fleet for the bonus breakdown. Extra account multipliers default to ×1. Divide in-game uncapped speed by the Fleet speed at ×1 to calibrate. Higher tiers use scenario server values of 960 and 0%. No time skips. Reassignment restarts the voyage.")}</p></details>`;
 }
 function fleet(){
   const rows=s.boats.map(b=>{
     const c=s.caps.find(x=>x.id===b.cap),r=s.islands[b.dest],st=c&&Sailing.stats(s,b,c,o);
     const t=c&&r&&Sailing.route(s,b,c,r,o);
+    const stat=(base,bonus,factor,total)=>`<b>${fmt(total)}</b><small>${fmt(base)} × ${fmt(1+bonus/100)} × ${fmt(factor)}</small>`;
     return `<tr><td>${ship(b)} #${b.id+1}</td><td>${c?crew(c)+" #"+(c.id+1):"—"}<small>${c?bonuses(c):""}</small></td>
       <td>${r?island(r):tr("В порту","In port")}<small>${b.held>=0?tr("Ждёт разгрузки","Awaiting unloading"):r?(b.scout?tr("Разведка · ","Scouting · "):"")+pct(Math.min(1,b.done/r.distance)):""}</small></td>
-      <td>${st?fmt(st.speed):"—"}<small>Lv ${b.speed}</small></td><td>${st?fmt(st.loot):"—"}<small>Lv ${b.loot}</small></td><td>${st?"×"+fmt(st.find):"—"}</td>
+      <td>${st?stat(st.baseSpeed,c.bonus[0],st.speedFactor,st.speed):"—"}<small>Lv ${b.speed}</small></td><td>${st?stat(st.baseLoot,c.bonus[1],st.lootFactor,st.loot):"—"}<small>Lv ${b.loot}</small></td><td>${st?`×${fmt(st.find)}<small>(1 + ${fmt(st.findBase)}% + ${fmt(c.bonus[3])}%) × ${fmt(st.findFactor)}</small>`:"—"}</td>
       <td>${t&&b.held<0?time(t.first):"—"}</td></tr>`;
   });
-  return table(tr(["Корабль","Капитан","Маршрут","Скорость, м/ч","Базовая добыча","Поиск","До прибытия"],["Boat","Captain","Route","Speed, m/h","Base loot","Find","Arrival"]),rows);
+  return breakdown()+table(tr(["Корабль","Капитан","Маршрут","Скорость, м/ч","Итоговая добыча","Поиск","До прибытия"],["Boat","Captain","Route","Speed, m/h","Total loot","Find","Arrival"]),rows);
 }
 function roster(){
-  const offers=Sailing.hire(s,o,pins);
+  const offers=Sailing.hire(s,o,pins,result());
   function card(c){
     const offer=offers.find(a=>a.c===c);
     const b=s.boats.find(b=>b.cap===c.id);
@@ -804,11 +1059,11 @@ function islands(){
     ${r.arts.map(a=>`<button class="art" data-art="${a.id}" ${!r.open||a.locked||a.level>=o.tier?"disabled":""}>${art(a.id)} ${a.name}<small>${a.locked?"🔒":ranks[a.level]+(a.level>=o.tier?" ✓":"")}</small></button>`).join("")}</div>`).join("")}</div>`;
 }
 function planner(){
-  const p=Sailing.plan(s,o,pins),now=Sailing.summary(p.current,o),next=Sailing.summary(p.proposed,o);
+  const p=result(),now=Sailing.summary(p.current,o),next=Sailing.summary(p.proposed,o);
   const title={auto:tr("Ожидаемо новых ступеней","Expected tier gains"),art:tr("Шанс за интервал","Chance over interval"),loot:tr("Ожидаемая добыча","Expected loot"),cloud:tr("Прогресс облаков, суммарно","Combined cloud progress")}[o.mode];
   const format=o.mode==="art"||o.mode==="cloud"?pct:fmt;
   const rows=s.boats.map(b=>{
-    const t=p.proposed.find(x=>x.b===b),c=s.caps.find(x=>x.id===b.cap);
+    const t=p.proposed.find(x=>x.b.id===b.id),c=s.caps.find(x=>x.id===b.cap);
     const start=`<tr><td>${ship(b)} <b>#${b.id+1}</b> ${button(pins.has(b.id)?"🔒":tr("Закрепить","Lock"),"pin",b.id,pins.has(b.id))}</td>`;
     if(!t)return start+`<td colspan="5">${b.held>=0?tr("Забери сундук","Unload chest"):pins.has(b.id)?tr("Закреплён","Locked"):tr("Нет доступного назначения","No available assignment")}</td></tr>`;
     const n=t.stored+t.waiting;
@@ -822,7 +1077,7 @@ function planner(){
     return start+`<td>${crew(t.c)} <b>#${t.c.id+1}</b> · Lv ${t.c.level}<small>${bonuses(t.c)}</small>
         ${t.c.id!==b.cap?`<small class="warn">${tr("Был","Was")} ${c?"#"+(c.id+1):"—"}</small>`:""}</td>
       <td><b class="${t.edits?"ok":""}">${island(t.r)}</b><small>${b.dest===t.r.i?tr("Тот же остров","Same island"):tr("Было · ","From · ")+island(s.islands[b.dest])}</small></td>
-      <td>${time(t.hours)}<small>${tr("Первый","First")} · ${time(t.first)}</small><small>${reason}</small></td>
+      <td>${time(t.hours)}<small>${tr("Первый","First")} · ${time(t.first)}</small><small>${reason}</small>${t.lost>0?`<small class="warn">${tr("Сброс пути","Lost progress")} · ${time(t.lost)}</small>`:""}</td>
       <td>${t.cloud?t.trips:n+" / "+t.trips}${t.waiting?`<small class="warn">+1 ${tr("на борту учтён","aboard included")}</small>`:""}</td>
       <td>${goal}</td></tr>`;
   });
@@ -842,7 +1097,7 @@ function planner(){
     p.noArrival&&tr("Целевые рейсы дольше интервала. План показывает приоритет по отдаче за час до первого прибытия.","Target trips exceed the interval. Ranking by return per hour to first arrival."),
     o.mode==="cloud"&&s.islands.some(r=>r.scout&&r.progress>=r.cloud)&&tr("Есть полностью разведанное облако. Открой его в игре.","Open the fully explored cloud in game.")
   ].filter(Boolean);
-  return controls()+warnings.map(v=>`<p class="note">${v}</p>`).join("")+
+  return controls()+status(p)+warnings.map(v=>`<p class="note">${v}</p>`).join("")+
     `<div class="cards">${tile(title+" · "+tr("сейчас → план","current → plan"),format(now.score)+" → "+format(next.score))}
      ${tile(tr("Новых на складе / на борту","New in pile / aboard"),next.stored+" / "+next.waiting)}
      ${tile(tr("Смен капитана или цели","Captain or route changes"),next.edits)}</div>
@@ -874,7 +1129,7 @@ function render(){
   const panel=$("#settings");if(panel)panel.ontoggle=()=>{if(panel.isConnected)o.settings=panel.open};
 }
 function load(text,nick=""){
-  request++;error=false;loading=false;s=null;tab=0;pins.clear();
+  stopSearch();request++;error=false;loading=false;s=null;tab=0;pins.clear();
   try{s=Sailing.read(text,D);o=defaults()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
@@ -883,7 +1138,7 @@ function load(text,nick=""){
 }
 async function loadNick(name){
   if(!name)return;
-  const n=++request;s=null;error=false;loading=true;$("#nick").value=name;render();
+  stopSearch();const n=++request;s=null;error=false;loading=true;$("#nick").value=name;render();
   try{
     const res=await fetch("https://cdn.idleonefficiency.com/profiles/"+encodeURIComponent(name.toLowerCase())+".json?t="+Date.now(),{cache:"no-store"});
     if(!res.ok)throw Error();
@@ -894,20 +1149,24 @@ $("#go").onclick=()=>load($("#save").value);
 $("#file").onchange=async e=>{const f=e.target.files[0];if(f){$("#save").value=await f.text();load($("#save").value)}e.target.value=""};
 $("#nickForm").onsubmit=e=>{e.preventDefault();loadNick($("#nick").value.trim())};
 $("#forget").onclick=()=>{
-  request++;loading=error=false;s=null;$("#nick").value=$("#save").value="";
+  stopSearch();request++;loading=error=false;s=null;$("#nick").value=$("#save").value="";
   ["src","nick","save"].forEach(k=>store.set(k,null));history.replaceState(null,"",location.pathname);render();
 };
 $("#main").onchange=({target:t})=>{
   const k=t.id;
+  if(k!=="threshold")stopSearch();
   if(k==="mode"){o.mode=t.value;o.target=-1}
   else if(k==="clear")o.clear=t.checked;
-  else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="capacity")o[k]=Math.round(o[k])}
+  else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="capacity")o[k]=Math.round(o[k]);if(k==="threshold"){store.set("threshold",String(o[k]));if(cached)cached=Sailing.withThreshold(cached,o[k])}}
   else if(k==="target"||k==="tier")o[k]=+t.value;
   render();
 };
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const d=b.dataset;
+  if(b.id==="deep"){deepSearch();return}
+  if(d.stop!=null){stopSearch();render();return}
+  if(d.pin!=null||d.art!=null||d.map!=null||b.id==="reset")stopSearch();
   if(d.lang){lang=d.lang;store.set("lang",lang)}
   else if(d.tab!=null)tab=+d.tab;
   else if(d.pin!=null){if(!pins.delete(+d.pin))pins.add(+d.pin)}
@@ -916,7 +1175,7 @@ document.addEventListener("click",e=>{
     const r=s.islands[+d.map];
     if(!r.open&&!r.scout){tab=3;render();$("#isle"+r.i).scrollIntoView({block:"center"});return}
     o.mode=r.open?"loot":"cloud";o.target=r.i;tab=0;
-  }else if(b.id==="reset")o=defaults();
+  }else if(b.id==="reset"){store.set("threshold",null);o=defaults()}
   else return;
   render();
   if(d.art!=null||d.map!=null)$("nav").scrollIntoView({block:"nearest"});

@@ -87,3 +87,59 @@ test("candidates remain separate from hired captains",()=>{
   assert.ok(S.hire(s,o,new Set())[0].gain>0);
   assert.equal(S.hire(s,o,new Set([0,1]))[0].gain,0);
 });
+
+test("ship base is independent of captain and account multipliers",()=>{
+  const save=sample();
+  save.UpgVault={62:25,63:10,67:10};
+  save.Divinity={32:5};
+  save.Sailing[3][5]=2;
+  save.Lv0_0={13:10};
+  const s=read(save),b=s.boats[0];
+  const [a,c]=s.caps.map(cap=>S.stats(s,b,cap,options));
+  assert.equal(a.baseSpeed,c.baseSpeed);
+  assert.equal(a.baseLoot,c.baseLoot);
+  assert.equal(a.speedFactor,1.2*1.2);
+  assert.equal(a.lootFactor,1.6);
+  assert.equal(a.findBase,10);
+  assert.ok(Math.abs(a.speed/c.speed-1.2)<1e-10);
+  assert.ok(Math.abs(c.loot/a.loot-1.15)<1e-10);
+});
+test("threshold applies to the whole plan and can be changed without a rerun",()=>{
+  const save=sample();
+  save.Boats[0][1]=1;
+  const s=read(save),p=S.plan(s,options);
+  assert.ok(p.gain>0&&Number.isFinite(p.gain));
+  const blocked=S.withThreshold(p,p.gain+1);
+  assert.equal(S.summary(blocked.proposed,options).edits,0);
+  assert.equal(blocked.loss,0);
+  assert.equal(S.withThreshold(blocked,p.gain).blocked,false);
+  assert.deepEqual(S.withThreshold(blocked,0).proposed,p.proposed);
+});
+test("a reassigned boat forfeits its head start while unchanged routes keep progress",()=>{
+  const s=read(sample()),o={...options,hours:1.5};
+  const [a,b]=s.boats;
+  const current=S.route(s,a,s.caps[0],s.islands[0],o);
+  const moved=S.route(s,a,s.caps[1],s.islands[0],o);
+  assert.equal(current.trips,1);
+  assert.equal(moved.trips,0);
+  assert.equal(S.applyPlan(s,[current]).boats[0].done,12.5);
+  assert.equal(S.applyPlan(s,[moved]).boats[0].done,0);
+  assert.equal(S.applyPlan(s,[moved]).boats[1],b);
+  assert.equal(a.done,12.5);
+});
+test("replaying a plan in a fresh save converges without a minimum gain",()=>{
+  for(const deep of [false,true]){
+    const save=sample();
+    save.Boats[0][1]=1;
+    const s=read(save);
+    const p=S.plan(s,options,new Set(),deep);
+    assert.ok(p.work.passes>=2);
+    for(const t of p.proposed)if(t.edits){
+      const r=save.Boats[t.b.id];
+      r[0]=t.c.id;r[1]=t.r.i;r[2]=Number(t.cloud);r[4]=0;
+    }
+    const replay=S.plan(read(JSON.parse(JSON.stringify(save))),options,new Set(),deep);
+    assert.equal(S.summary(replay.proposed,options).edits,0);
+    assert.equal(replay.blocked,false);
+  }
+});
