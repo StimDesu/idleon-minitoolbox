@@ -23,3 +23,9 @@ The minimum gain defaults to 5% of the current objective, stored locally under s
 A reassignment loses the current voyage's elapsed fraction. This affects the first arrival and all subsequent arrivals in the shared queue. Lost time is summed across affected ships, not elapsed wall time. Ties prefer less lost progress, then fewer changes.
 
 Additional save bonuses include Vault, Divinity blessings, Slab and 10 AD Tablet, Genie Lamp, cards, Popped Corn, sailing stamp and statue, Boaty Bubble, vials, arcade, bribe, shiny pets and Davey Jones Returns. Base effects are used where character, lab or event multipliers are unavailable. These are estimates, not complete in-game stats.
+
+## Boat upgrades
+
+The Upgrades tab uses BoatUpgCostType and BoatUpgCostQty, including EventShopOwned(55) and fractional prices from one million. The budget percentage applies separately to each treasure. A greedy planner ranks gains per fraction of starting stock spent, testing bundles up to the next stat jump and the 400-level research bonus within 16 levels. It does not guarantee a global optimum. Each purchase reduces the shared balance. Shortfalls are independent alternatives after the plan.
+
+Hourly loot assumes regular collection on current crewed routes to open islands, ignoring pile limits and partial progress. Loot and speed goals sum individual stats across all boats. The planner changes no save data.

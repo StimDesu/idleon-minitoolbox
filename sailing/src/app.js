@@ -79,7 +79,7 @@ function breakdown(){
     <p class="muted">${tr("Показаны множители до Davey Jones и ручных поправок. В таблице ниже для скорости и добычи указаны база корабля × бонус капитана × общий множитель. Для поиска проценты аккаунта и капитана складываются. Бонусы лаборатории, событий и активного персонажа учитываются не полностью.","Factors above precede Davey Jones and manual adjustments. In the table, speed and loot use boat base × captain × account. Find percentages add before multiplication. Lab, event and active character effects are partial.")}</p></details>`;
 }
 function defaults(){
-  return {threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
+  return {upgradeGoal:'routes',spend:100,threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
 }
 function targets(){
   if(o.mode==="art")return s.islands.filter(r=>r.open).flatMap(r=>r.arts.filter(a=>!a.locked&&a.level<o.tier).map(a=>[a.id,"#"+(r.i+1)+" "+a.name+" → "+ranks[a.level+1]]));
@@ -114,6 +114,46 @@ function controls(){
     ${field("odd","AncientOddPerIsland",0,1e6)}${field("pct","AncientArtiPCT",0,1e6)}
     <button id="reset">${tr("Сбросить","Reset")}</button></div>
     <p class="muted">${tr("Подробный расчёт доступен во вкладке «Мой флот». Дополнительные множители аккаунта по умолчанию ×1. Для калибровки подели скорость корабля в игре до ограничения на скорость в таблице флота при ×1. Параметры сервера для высоких ступеней заданы как сценарий 960 и 0%. Время без ускорений, переотправка начинает рейс с нуля.","See My fleet for the bonus breakdown. Extra account multipliers default to ×1. Divide in-game uncapped speed by the Fleet speed at ×1 to calibrate. Higher tiers use scenario server values of 960 and 0%. No time skips. Reassignment restarts the voyage.")}</p></details>`;
+}
+function upgradePanel(){
+  const p=Sailing.upgrades(s,o),routes=o.upgradeGoal==="routes";
+  const stat=k=>k==="loot"?tr("Добыча","Loot"):tr("Скорость","Speed");
+  const unit=routes?tr("Добыча в час","Loot per hour"):stat(o.upgradeGoal);
+  const amount=x=>`<span title="${x.toLocaleString(lang,{maximumFractionDigits:4})}">${fmt(x)}</span>`;
+  const source=i=>{
+    if(!i)return tr("Золото · любой остров","Gold · any island");
+    const r=s.islands[Math.floor((i-1)/2)];
+    return (i%2?tr("Обычный","Common"):tr("Редкий","Rare"))+" · "+
+      (r.open?button(island(r),"map",r.i):island(r)+" 🔒");
+  };
+  const action=t=>`#${t.id+1} · ${stat(t.key)} <b>${t.from} → ${t.to}</b>${t.boost?" ×3":""}`;
+  const budget=p.stock.map(x=>x*o.spend/100);
+  const row=(t,i)=>{
+    const need=t.short!=null;
+    if(!need)budget[t.type]=Math.max(0,budget[t.type]-t.total);
+    return `<tr><td>${i+1}</td><td>${ship(s.boats.find(b=>b.id===t.id))} ${action(t)}</td>
+      <td>${loot(t.type)} ${amount(t.total)}</td><td class="${need?"warn":"ok"}">${amount(need?Math.ceil(t.short):budget[t.type])}</td>
+      <td>+${pct(t.gain/p.before)}</td><td>${source(t.type)}</td></tr>`;
+  };
+  const list=(items,need,offset=0)=>table(["№",tr("Корабль и уровни","Boat and levels"),tr("Цена","Cost"),
+    need?tr("Не хватает","Short by"):tr("Остаток бюджета","Budget left"),tr("Прирост флота","Fleet gain"),tr("Источник","Source")],items.map((t,i)=>row(t,i+offset)));
+  const first=p.steps[0];
+  return `<h2>${tr("Прокачка кораблей","Boat upgrades")}</h2>
+    <div class="row-in">${select("upgradeGoal",tr("Цель","Goal"),[
+      ["routes",tr("Добыча в час на текущих маршрутах","Hourly loot on current routes")],
+      ["loot",tr("Добыча за рейс","Loot per trip")],["speed",tr("Скорость флота","Fleet speed")]])}
+      ${field("spend",tr("Тратить из каждого запаса, %","Spend per resource, %"),0,100)}
+      ${routes?field("min",tr("Мин. рейс, мин","Min trip, min"),15,120)+field("speed",tr("Скорость ×","Speed ×"),.01,1e15):""}</div>
+    <p>${routes?tr("Учитываются рейсы на открытые острова с капитаном и минимальное время пути. Расчёт предполагает регулярный сбор сундуков.","Uses crewed routes to open islands and the trip time floor. Assumes regular chest collection."):tr("Учитываются все корабли независимо от маршрута. Для свободных кораблей бонус капитана равен нулю.","Includes all boats regardless of route. Uncrewed boats have no captain bonus.")}</p>
+    <div class="metrics">${tile(unit,fmt(p.before)+" → "+fmt(p.after))}${tile(tr("Прирост флота","Fleet gain"),p.before?"+"+pct((p.after-p.before)/p.before):"—")}
+    ${tile(tr("Кораблей в расчёте","Boats included"),p.count+" / "+s.boats.length)}${tile(tr("Всего уровней","Levels to buy"),p.steps.reduce((v,t)=>v+t.to-t.from,0))}</div>
+    <details><summary>${tr("Запасы и остаток после покупок","Stock before and after purchases")}</summary>
+    <div class="cards">${p.stock.map((x,i)=>x||p.missing.some(t=>t.type===i)?
+      `<div class="box">${loot(i)} ${amount(x)} → ${amount(x*(1-o.spend/100)+p.left[i])}<small>${source(i)}</small></div>`:"").join("")}</div></details>
+    <p>${s.discount?tr("Учтена скидка магазина событий. ","Event shop discount applied. "):""}${tr("Приоритет получают уровни с большим приростом на долю запаса. Цены складываются за все указанные уровни. Прирост указан от исходного показателя флота.","Ranks gains per share of stock spent. Prices cover all levels shown. Gains are relative to the starting fleet.")}</p>
+    ${!p.count?tr("Нет подходящих кораблей. Проверь маршруты или смени цель.","No eligible boats. Check routes or change the goal."):first?`<h2 class="ok">${tr("Сначала","First")} · ${action(first)} · ${loot(first.type)} ${amount(first.total)}</h2>
+    ${list(p.steps.slice(0,10),false)}${p.steps.length>10?`<details><summary>${tr("Остальные шаги","Remaining steps")} · ${p.steps.length-10}</summary>${list(p.steps.slice(10),false,10)}</details>`:""}`:tr("В рамках бюджета нет доступных улучшений для этой цели.","No affordable upgrades for this goal.")}
+    ${p.missing.length?`<h2>${tr("На что копить","What to save for")}</h2><p>${tr("После всех покупок, с учётом резерва. Сверху — варианты, на которые собрано больше всего в процентах. Нажми на открытый остров для подбора рейсов.","After the plan, excluding reserves. Closest to affordable first. Select an open island to plan voyages.")}</p>${list(p.missing,true)}`:""}`;
 }
 function fleet(){
   const rows=s.boats.map(b=>{
@@ -209,14 +249,14 @@ function render(){
   $("#go").textContent=tr("Загрузить JSON","Load JSON");$("#forget").textContent=tr("Сбросить профиль","Forget profile");
   $("#fileText").textContent=tr("Открыть файл","Open file");
   if(!s){
-    $("#main").innerHTML=`<section class="card hero"><div><h2>${tr("Мореплавание","Sailing")}</h2><p class="${error?"bad":"muted"}">${loading?tr("Загрузка…","Loading…"):error?tr("Не удалось прочитать профиль. Проверь JSON и поле Sailing.","Could not load profile. Check JSON and Sailing data."):tr("Загрузи профиль, чтобы подобрать капитанов и маршруты.","Load a profile to plan routes and captain assignments.")}</p></div><div class="map"></div></section>`;return;
+    $("#main").innerHTML=`<section class="card hero"><div><h2>${tr("Мореплавание","Sailing")}</h2><p class="${error?"bad":"muted"}">${loading?tr("Загрузка…","Loading…"):error?tr("Не удалось прочитать профиль. Проверь JSON и поле Sailing.","Could not load profile. Check JSON and Sailing data."):tr("Загрузи профиль, чтобы подобрать улучшения, капитанов и маршруты.","Load a profile to plan upgrades, routes and captain assignments.")}</p></div><div class="map"></div></section>`;return;
   }
   const opts=targets();
   if(!opts.some(([v])=>v===o.target))o.target=opts[0]?.[0]??-1;
-  const tabs=tr(["План рейсов","Мой флот","Капитаны","Острова и артефакты","Сундуки"],["Voyage plan","My fleet","Captains","Islands & artifacts","Chests"]);
-  const pile=()=>`<h2>${tabs[4]} · ${s.chestList.length} / ${o.capacity}</h2><div class="cards">${s.chestList.map(r=>`<div class="box">${chest(+r[3])} ${island(s.islands[+r[1]])}<p>${tr("Добыча","Loot")} ${fmt(+r[0])} · ${tr("Поиск","Find")} ×${fmt(+r[2])}</p></div>`).join("")||tr("На складе пусто","Pile empty")}</div>`;
+  const tabs=tr(["План рейсов","Прокачка","Мой флот","Капитаны","Острова и артефакты","Сундуки"],["Voyage plan","Upgrades","My fleet","Captains","Islands & artifacts","Chests"]);
+  const pile=()=>`<h2>${tabs[5]} · ${s.chestList.length} / ${o.capacity}</h2><div class="cards">${s.chestList.map(r=>`<div class="box">${chest(+r[3])} ${island(s.islands[+r[1]])}<p>${tr("Добыча","Loot")} ${fmt(+r[0])} · ${tr("Поиск","Find")} ×${fmt(+r[2])}</p></div>`).join("")||tr("На складе пусто","Pile empty")}</div>`;
   $("#main").innerHTML=overview()+`<section class="card"><nav class="row-in">${tabs.map((t,i)=>button(t,"tab",i,tab===i)).join("")}</nav>
-    ${[planner,fleet,roster,islands,pile][tab]()}</section>`;
+    ${[planner,upgradePanel,fleet,roster,islands,pile][tab]()}</section>`;
   const panel=$("#settings");if(panel)panel.ontoggle=()=>{if(panel.isConnected)o.settings=panel.open};
 }
 function load(text,nick=""){
@@ -246,7 +286,8 @@ $("#forget").onclick=()=>{
 $("#main").onchange=({target:t})=>{
   const k=t.id;
   if(k!=="threshold")stopSearch();
-  if(k==="mode"){o.mode=t.value;o.target=-1}
+  if(k==="upgradeGoal")o.upgradeGoal=t.value;
+  else if(k==="mode"){o.mode=t.value;o.target=-1}
   else if(k==="clear")o.clear=t.checked;
   else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="capacity")o[k]=Math.round(o[k]);if(k==="threshold"){store.set("threshold",String(o[k]));if(cached)cached=Sailing.withThreshold(cached,o[k])}}
   else if(k==="target"||k==="tier")o[k]=+t.value;
@@ -264,7 +305,7 @@ document.addEventListener("click",e=>{
   else if(d.art!=null){o.mode="art";o.target=+d.art;tab=0}
   else if(d.map!=null){
     const r=s.islands[+d.map];
-    if(!r.open&&!r.scout){tab=3;render();$("#isle"+r.i).scrollIntoView({block:"center"});return}
+    if(!r.open&&!r.scout){tab=4;render();$("#isle"+r.i).scrollIntoView({block:"center"});return}
     o.mode=r.open?"loot":"cloud";o.target=r.i;tab=0;
   }else if(b.id==="reset"){store.set("threshold",null);o=defaults()}
   else return;

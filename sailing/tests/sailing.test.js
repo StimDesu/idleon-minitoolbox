@@ -143,3 +143,47 @@ test("replaying a plan in a fresh save converges without a minimum gain",()=>{
     assert.equal(replay.blocked,false);
   }
 });
+
+test("boat currencies, price rounding and event discount",()=>{
+  assert.deepEqual(Array.from({length:6},(_,i)=>S.upgradeCost(i,"loot",1).type),[0,0,0,0,1,3]);
+  assert.deepEqual(Array.from({length:7},(_,i)=>S.upgradeCost(i,"speed",1).type),[0,1,1,3,5,2,4]);
+  assert.equal(S.upgradeCost(19,"loot",1).type,30);
+  assert.equal(S.upgradeCost(0,"loot",10).cost,205);
+  assert.equal(S.upgradeCost(1,"speed",10).cost,97);
+  assert.equal(S.upgradeCost(5,"speed",10).cost,36);
+  assert.ok(Math.abs(S.upgradeCost(0,"loot",200).cost-934096269624.8091)<.01);
+  const s=read({...sample(),OptLacc:{311:"\u8096"}});
+  assert.equal(s.discount,true);
+  assert.equal(S.upgradeCost(0,"loot",10,s.discount).cost,144);
+});
+test("shared gold buys only one level with a 50% budget, without mutating the profile",()=>{
+  const s=read(sample());
+  s.boats.forEach(b=>b.loot=10);
+  s.stock=[410];
+  const snapshot=JSON.stringify(s);
+  const p=S.upgrades(s,{...options,upgradeGoal:"loot",spend:50});
+  assert.equal(p.steps.length,1);
+  assert.equal(p.steps[0].id,1);
+  assert.equal(p.left[0],0);
+  assert.equal(p.missing[0].short,205);
+  assert.equal(JSON.stringify(s),snapshot);
+});
+test("route floor suppresses speed, standalone speed includes idle boats",()=>{
+  const s=read(sample());
+  s.boats[1].dest=-1;
+  s.stock=[5000,100];
+  const p=S.upgrades(s,options);
+  assert.equal(p.count,1);
+  assert.ok(p.steps.length && p.steps.every(t=>t.key==="loot"));
+  assert.ok(S.upgrades(s,{...options,upgradeGoal:"speed"}).steps.some(t=>t.id===1));
+});
+test("a speed level can triple loot at 400 with research",()=>{
+  const s=read({...sample(),Research:[{105:1}]});
+  s.boats=[{...s.boats[1],loot:200,speed:199}];
+  s.stock=[0,S.upgradeCost(1,"speed",199).cost];
+  const p=S.upgrades(s,{...options,upgradeGoal:"loot"});
+  assert.ok(p.steps[0].boost);
+  assert.ok(Math.abs(p.after/p.before-3)<1e-10);
+  s.research400=false;
+  assert.equal(S.upgrades(s,{...options,upgradeGoal:"loot"}).steps.length,0);
+});
