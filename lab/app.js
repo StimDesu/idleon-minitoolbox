@@ -222,10 +222,12 @@ function refreshAutoLineWidths() {
   });
 }
 
+const nodeImage = (entry,type) => `${ASSET_ROOT}/${type==='bonus'?'LabBonus':'ConsoleJwl'}${entry.id}.png`;
 function renderJewels() {
   if (!layout) return;
   $('#jewel-controls').innerHTML = layout.jewels.map((jewel) => `<label class="jewel-toggle" data-node="j${jewel.id}">
     <input type="checkbox" data-jewel="${jewel.id}" ${acquiredJewels.has(jewel.id) ? 'checked' : ''}>
+    <img alt="" src="${nodeImage(jewel,'jewel')}">
     <span>J${String(jewel.id).padStart(2, '0')} · ${escapeHtml(nodeName(jewel, 'jewel'))}</span></label>`).join('');
   $('#jewel-controls').querySelectorAll('[data-jewel]').forEach((input) => input.addEventListener('change', () => {
     const id = Number(input.dataset.jewel);
@@ -755,9 +757,7 @@ function drawRoute(widths) {
     const label = `${type === 'bonus' ? 'B' : 'J'}${entry.id}`;
     const size = type === 'bonus' ? 82 : 68;
     const half = size / 2;
-    const icon = type === 'bonus'
-      ? `<image class="target-icon" href="${ASSET_ROOT}/LabBonus${entry.id}.png" x="-28" y="-28" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`
-      : `<path d="M0-22 17-8 12 15 0 24-12 15-17-8Z" fill="${locked ? '#445263' : '#77cbe0'}" stroke="${active ? '#d4ff84' : '#c3e6ef'}" stroke-width="3"/>`;
+    const icon = `<image class="target-icon" href="${nodeImage(entry,type)}" x="-28" y="-28" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`;
     const opacity = locked ? '.38' : '1';
     const rect = `<rect x="${type === 'bonus' ? -38 : -half}" y="${type === 'bonus' ? -38 : -half}" width="${size}" height="${size}" rx="1" fill="${active ? '#253b2b' : '#172735'}" stroke="${active ? '#c6f36b' : '#8298a8'}" stroke-width="2"/>`;
     const labelY = entry.y + half + 13 <= 466 ? half + 13 : -half - 4;
@@ -838,7 +838,7 @@ function drawRoute(widths) {
     const gap = Number.isFinite(slack) ? `${Math.max(0, -slack)} px` : '—';
     const mode = targetModes.get(key) || 'excluded';
     const detail = locked ? t('d_locked') : active ? t('d_on', slack) : mode === 'excluded' ? t('d_excluded') : t('d_short', gap);
-    const icon = entry.type === 'bonus' ? `<img class="node-icon" loading="lazy" src="${ASSET_ROOT}/LabBonus${entry.id}.png" alt="" onerror="this.style.display='none'">` : '<span class="diamond" aria-hidden="true"></span>';
+    const icon = `<img class="node-icon" src="${nodeImage(entry,entry.type)}" alt="">`;
     const status = active ? `● ${slack} px` : (locked ? t('s_closed') : mode === 'excluded' ? t('s_excl') : gap);
     return `<div class="node-line ${active ? 'lit' : ''}" data-node="${key}"><span class="node-id">${entry.type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')}</span><select class="target-mode ${mode}" data-target-mode="${key}" ${locked ? 'disabled' : ''} aria-label="${escapeHtml(t('mode_aria', nodeName(entry, entry.type)))}"><option value="required" ${mode === 'required' ? 'selected' : ''}>${t('m_req')}</option><option value="optional" ${mode === 'optional' ? 'selected' : ''}>${t('m_opt')}</option><option value="excluded" ${mode === 'excluded' ? 'selected' : ''}>${t('m_exc')}</option></select>${icon}<div><strong>${escapeHtml(nodeName(entry, entry.type))}</strong><small>${entry.x}, ${entry.y} px · ${detail}</small></div><span class="node-state">${status}</span></div>`;
   }).join('');
@@ -898,7 +898,7 @@ function nodeTipHtml(key) {
   const target = route?.targets.find((item) => item.key === key);
   const locked = type === 'jewel' && !acquiredJewels.has(entry.id);
   const on = route?.connected.some((item) => item.key === key);
-  const icon = type === 'bonus' ? `<img src="${ASSET_ROOT}/LabBonus${entry.id}.png" alt="">` : '<span class="diamond" aria-hidden="true"></span>';
+  const icon = `<img class="node-icon" src="${nodeImage(entry,type)}" alt="">`;
   return `<div class="hd">${icon}<div><b>${escapeHtml(name)}</b>${name !== entry.name ? `<small>${escapeHtml(entry.name)}</small>` : ''}<small>${type === 'bonus' ? 'B' : 'J'}${String(entry.id).padStart(2, '0')} · ${t(type === 'bonus' ? 'tip_bonus' : 'tip_jewel')}</small></div></div>`
     + `<p>${escapeHtml(nodeDesc(entry, type)).replace(/\n/g, '<br>')}</p>`
     + `<small>${[locked ? t('d_locked') : on ? t('tip_on') : t('tip_off'), target ? t('tip_range', target.reach) : '', `${entry.x}, ${entry.y}`].filter(Boolean).join(' · ')}</small>`;
@@ -934,6 +934,21 @@ $('#load-profile').addEventListener('click', async () => {
 $('#tab-raw').addEventListener('click', () => { $('#tab-raw').classList.add('selected'); $('#tab-name').classList.remove('selected'); $('#raw-panel').hidden = false; $('#name-panel').hidden = true; });
 $('#tab-name').addEventListener('click', () => { $('#tab-name').classList.add('selected'); $('#tab-raw').classList.remove('selected'); $('#raw-panel').hidden = true; $('#name-panel').hidden = false; });
 $('#add-character').addEventListener('click', () => { characters.push({ name: t('char_n', characters.length + 1), labLevel: 0, current: null, lineWidth: 50, imported: false }); renderCharacters(); markDirty(); });
+function setNodeRanges(on) {
+  const button = $('#node-ranges');
+  $('#map').classList.toggle('hide-ranges', !on);
+  button.setAttribute('aria-pressed',String(on));
+  button.dataset.i = on ? 'ranges_on' : 'ranges_off';
+  button.textContent = t(button.dataset.i);
+}
+let initialRanges = true;
+try { initialRanges = localStorage.getItem('lr-ranges') !== 'off'; } catch {}
+setNodeRanges(initialRanges);
+$('#node-ranges').addEventListener('click', () => {
+  const on = $('#map').classList.contains('hide-ranges');
+  setNodeRanges(on);
+  try { localStorage.setItem('lr-ranges',on?'on':'off'); } catch {}
+});
 $('#solve').addEventListener('click', calculateRoute);
 $('#order').addEventListener('change', () => { $('#calc-hint').hidden = false; });
 $('#reset-route').addEventListener('click', () => { if (solvedPlacement && !solving) showPlacement(solvedPlacement, false); });

@@ -125,6 +125,15 @@ a{color:var(--blue)}
 .barcell .barstate{margin-top:auto;color:var(--blue)}
 @media(max-width:900px){.bargrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:485px){.bargrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.decksets{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.deckset{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:4px 12px 4px 4px}
+.deckset .sheet{transform:scale(1.6)}
+.deckgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.deckcard{display:flex;align-items:center;flex-direction:column;gap:4px;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;overflow-wrap:anywhere}
+.deckcard small{margin-top:auto;color:var(--blue)}
+.decktop{display:flex;justify-content:space-between;width:100%;color:var(--blue)}
+.starcount{color:var(--gold);font-weight:bold}
+@media(max-width:720px){.deckgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body><div class="wrap">
 <header><h1>Account Advisor</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>

@@ -5,7 +5,7 @@ const html=require("node:fs").readFileSync(require.resolve("../index.html"),"utf
 // Exercise the published bundle including all inlined calculation modules.
 const data=html.split("<script>const D=")[1].split("</script>")[0];
 const code=html.split('<script id="core">')[1].split("</script>")[0];
-const A=vm.runInNewContext("const D="+data+";"+code+";Object.assign(Advisor,{Builds})");
+const A=vm.runInNewContext("const D="+data+";"+code+";Object.assign(Advisor,{Builds,CardPlan})");
 function fixture(){
  return {CharacterClass_0:40,Lv0_0:[550],SM_0:{588:155},SL_0:{588:110,593:100,539:100},SLpre_0:{588:90,593:50},
    companions:[{id:1,level:1}],Dream:{12:17},TaskZZ4:{6:2},TaskZZ2:{5:{0:0}},OptLacc:{73:38},DungUpg:{5:{1:0}}};
@@ -145,4 +145,34 @@ test("profession bar keeps sampling separate from attack moves and storage",()=>
  const {bar}=A.Builds.calculate(s,s.chars[0],2,0,{1:1500,4:0,5:100});
  assert.equal(bar.known,false);
  assert.deepEqual(Array.from(bar.slots,x=>x.id),[460,635]);
+});
+
+test("cards respect strict thresholds, star overrides, sets and missing saves",()=>{
+ const C=A.CardPlan;
+ const r={...fixture(),Cards0:JSON.stringify({mushG:5,mushR:1,mimicA:1,demonP:1,Boss3B:2}),OptLacc:{155:"0,mimicA",603:"0,demonP"}};
+ const s=A.read(JSON.stringify(r)),find=id=>[...s.cards.pool,...s.cards.auto].find(x=>x.id===id);
+ assert.equal(find("mushG").lv,1);
+ assert.equal(find("Boss3B").lv,2);
+ assert.equal(find("mimicA").lv,6);
+ assert.equal(find("demonP").lv,7);
+ assert.equal(s.cards.sets[0].lv,0);
+ assert.equal(C.pick(s,s.chars[0],0).sets.length,0);
+ assert.equal(A.read(JSON.stringify(fixture())).cards,null);
+});
+test("Rift mastery and passive cards do not occupy equipment slots",()=>{
+ const r={...fixture(),Lv0_0:[550,300],Rift:[15],Cards0:{Iron:15,wolfA:12,Boss4B:10,Boss3B:3}};
+ const s=A.read(JSON.stringify(r)),p=A.CardPlan.pick(s,s.chars[0],2,0,1);
+ assert.ok(p.passive.some(x=>x.id==="Iron"));
+ assert.ok(!p.cards.some(x=>["Iron","Boss3B"].includes(x.id)));
+ assert.equal(p.cards.length,2);
+});
+test("doubled eighth slot, saved deck positions and active set",()=>{
+ const r={...fixture(),Cards0:{mimicA:1,demonP:50000,poopSmall:5},Lab:{1:[21]},CardEquip_0:["mimicA"],GemItemsPurchased:{63:4},CSetEq_0:{"{%_урона,_дропа_и_опыта":12}};
+ const s=A.read(JSON.stringify(r)),a=A.CardPlan.pick(s,s.chars[0],0,5),b=A.CardPlan.pick(s,s.chars[0],1);
+ assert.equal(a.current,12);
+ assert.equal(a.cards.find(x=>x.id==="mimicA").slot,0);
+ const d=a.cards.find(x=>x.id==="demonP");
+ assert.equal(d.slot,7);
+ assert.equal(d.bonus,d.value*2);
+ assert.ok(!b.cards.some(x=>x.stat===14));
 });

@@ -38,7 +38,7 @@ function effect(r,a,b){
  return esc(tr(r.talent[4]||r.talent[1],r.talent[1]).replaceAll("{",calc(0)).replaceAll("}",calc(3)));
 }
 function defaults(){
- return {char:s.moves[0]?.c.i??s.chars[0]?.i??0,mode:0,minimum:false,changed:false,budgets:{},preset:0,goal:0,merits:1,focus:-1,spare:0,pins:new Set(),old:null,bad:false};
+ return {char:s.moves[0]?.c.i??s.chars[0]?.i??0,mode:0,cardGoals:{},cardJobs:{},minimum:false,changed:false,budgets:{},preset:0,goal:0,merits:1,focus:-1,spare:0,pins:new Set(),old:null,bad:false};
 }
 function reason(r){
  if(r.id===588)return tr("Каждые 50 итоговых уровней добавляют монстра в волну. Выше ближайшего порога очки пока не нужны.","Each 50 effective levels adds one enemy per wave. Stop at this breakpoint.");
@@ -260,6 +260,11 @@ function previous(text){
   render();
 }
 $("#main").onchange=async({target:t})=>{
+  if(t.id==="cardFocus"||t.id==="cardJob"){
+    if(t.id==="cardFocus")o.cardGoals[o.mode]=+t.value;
+    else o.cardJobs[o.char]=+t.value;
+    return render();
+  }
   if(t.dataset.budget!=null){
     const map=o.budgets[o.char]??={};
     if(t.value==="")delete map[t.dataset.budget];
@@ -284,13 +289,14 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const d=b.dataset;
   if(d.lang){lang=d.lang;store.set("lang",lang)}
+  else if(d.exportcards)return exportCards();
   else if(d.exportbuilds)return exportBuilds();
   else if(d.resetbase!=null)delete o.budgets[o.char][d.resetbase];
   else if(d.mode!=null)o.mode=+d.mode;
   else if(d.minimum)o.minimum=!o.minimum;
   else if(d.changed)o.changed=!o.changed;
   else if(d.tab!=null)tab=+d.tab;
-  else if(d.char!=null){tab=1;o={...defaults(),char:+d.char,old:o.old,minimum:o.minimum,budgets:o.budgets}}
+  else if(d.char!=null){tab=1;o={...defaults(),char:+d.char,old:o.old,cardGoals:o.cardGoals,cardJobs:o.cardJobs,minimum:o.minimum,budgets:o.budgets}}
   else if(d.pin!=null){
     const i=+d.pin;
     if(!o.pins.delete(i))o.pins.add(i);

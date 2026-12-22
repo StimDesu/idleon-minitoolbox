@@ -45,6 +45,7 @@ function buildPanel(){
  <details><summary>${tr("Как сверить очки с игрой","Checking the budget in game")}</summary>
  <p>${tr("Режим «Только подтверждённые очки» берёт минимум по вложениям без расчётных свободных очков. Ручная база важнее обоих режимов. JSON не всегда содержит точный остаток. Берём большее из расчёта по уровням и бонусам и минимума по обоим пресетам. Некоторые усилители могут быть пропущены. После сброса введи доступные очки без прибавки от связанных талантов в поле «База». Поправка действует на три сборки персонажа до смены профиля или перезагрузки. Остатки разных вкладок не складываются. Все страницы ★ используют общий запас.","Use invested minimum skips estimated extra points. Manual entries override both modes. Free points may be unavailable in the save. We use the higher of the level and bonus estimate and the minimum implied by both presets. Some multipliers may be missing. After a reset, enter the available points excluding talent grants in Base. Overrides apply to all three builds for this character until reload or profile change. Tabs have separate pools. Star pages share one pool.")}</p></details></section>
  ${barView(plan)}
+ ${cardsView(c)}
  ${plan.sections.map(section).join("")}`;
 }
 function exportBuilds(){
@@ -54,10 +55,13 @@ function exportBuilds(){
    const bar=new Map(plan.bar.slots.map(x=>[x.id,[1+Math.floor(x.index/6),1+x.index%6,x.manual?"Yes":"No"]]));
    for(const x of plan.sections)for(const r of x.rows)rows.push([c.name,D.classes[c.c],"P"+(plan.pid+1),role,(x.t===5?"★":"T")+r.page,r.slot,r.talent[0],r.talent[3]||r.talent[0],r.n,r.target,r.target-r.n,r.cap,r.after,x.base+x.linked,x.remaining,x.manual?"manual":x.minimum?"minimum":"estimate",...(bar.get(r.id)||["","",""])]);
  });
+ exportTable(rows,"IdleOn-builds.csv");
+}
+function exportTable(rows,file){
  const cell=v=>typeof v==="number"?v:'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"';
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
- a.download="IdleOn-builds.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+ a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 }
 
 function barView(plan){
@@ -103,4 +107,52 @@ function barView(plan){
  <p>${tr("Первая цифра — страница, вторая — ячейка. Полезные ручные навыки можно оставить на свободных местах.","Page.slot in the save. Keep useful manual actions in spare slots.")}</p>
  <div class="row-in">${extra.map(x=>`<span class="barslot">${pos(x.index)} ${icon(x.id,true)} ${title(D.talents[x.id])}</span>`).join("")}</div></details>`:""}
  </section>`;
+}
+
+function cardSettings(c,mode){
+ const goal=o.cardGoals[mode]||0;
+ const job=o.cardJobs[c.i]??CardPlan.jobFor(c);
+ return CardPlan.pick(s,c,mode,goal,job);
+}
+function cardsView(c){
+ const plan=cardSettings(c,o.mode);
+ const header=tr("Карты и набор","Cards and set");
+ if(!plan)return `<section class="card"><h3>${header}</h3>${tr("В JSON нет коллекции Cards0.","Missing Cards0 collection.")}</section>`;
+ const {slots,cards,current,sets,passive}=plan;
+ const jobNames=tr(["Все навыки","Горное дело","Рубка","Рыбалка","Ловля насекомых","Ловушки","Поклонение","Кулинария","Лаборатория","Спелеология"],["All skills","Mining","Chopping","Fishing","Catching","Trapping","Worship","Cooking","Laboratory","Spelunking"]);
+ const focusNames=tr(["По сборке","Дроп","Опыт класса","Убийства и урон","Монеты","Кристальные монстры"],["Build default","Drops","Class EXP","Kills & damage","Coins","Crystal mobs"]);
+ const selectCard=(id,options,value)=>`<select id="${id}" aria-label="${tr("Цель подбора","Card goal")}">${options.map(([i,v])=>`<option value="${i}" ${value===i?"selected":""}>${v}</option>`).join("")}</select>`;
+ const bonus=(x,v)=>esc(tr(x.ru||x.en,x.en).replaceAll("{",fmt(v)));
+ const selected=s.cards.sets[current];
+ const setLine=(x,tag)=>`<div class="deckset">${icon("set"+x.id)}<div><small>${tag} · Lv ${x.lv} · ${x.owned}/${x.size} ${tr("карт","cards")}</small><b>${bonus(x,x.value)}</b>
+ <small>${esc(D.cardGroups[x.id].cards.slice(0,2).map(card=>card.name).join(" · "))} …</small>
+ <small>${tr("Сумма уровней","Level sum")} ${x.total} ÷ ${x.size} → ${x.lv}</small></div></div>`;
+ return `<section class="card cardplan"><div class="row-in"><h3>${header}</h3>
+ ${o.mode===2?selectCard("cardJob",[0,1,3,4,6,7,9,10,14,19].map((id,i)=>[id,jobNames[i]]),plan.job):selectCard("cardFocus",focusNames.slice(0,o.mode===1?5:6).map((x,i)=>[i,x]),o.cardGoals[o.mode]||0)}
+ ${button(tr("Все карты · CSV","All decks · CSV"),"exportcards",1)}
+ <span>${cards.length}/${slots} · ${tr("В коллекции","Collected")} ${s.cards.pool.length+s.cards.auto.length}</span></div>
+ <div class="decksets">${sets.length?setLine(sets[0],current===sets[0].id?tr("Набор уже выбран","Set already active"):tr("Рекомендуемый набор","Recommended set")):tr("Нет доступного набора под эту цель.","No unlocked set for this goal.")}
+ ${selected&&selected.id!==sets[0]?.id?setLine(selected,tr("Сейчас","Current")):""}</div>
+ <div class="deckgrid">${cards.map(x=>`<div class="deckcard">
+ <div class="decktop">#${x.slot+1} ${x.double?'<b>×2 · '+tr("Чип","Chip")+'</b>':""}</div>
+ ${icon("card"+x.id)}<b>${esc(x.name)}</b><span class="starcount">Lv ${x.lv} · ${x.lv-1} ★</span>
+ <div>${bonus(x,x.bonus)}</div>
+ <small>${x.from<0?tr("Поставить","Equip"):x.from===x.slot?tr("На месте","In place"):tr("Сейчас #","Currently #")+(x.from+1)}</small></div>`).join("")}</div>
+ <p>${tr("Приоритеты ориентировочные. Показаны бонусы карт с учётом чипов ×2 до общих усилителей. Обычные ячейки взаимозаменяемы.","Priorities are estimates. Values include ×2 chips before global boosts. Regular slots are interchangeable.")}</p>
+ ${!cards.length?tr("Подходящих карт в коллекции пока нет.","No matching cards owned yet."):""}
+ ${sets.length>1?`<details><summary>${tr("Другие доступные наборы для цели","Other eligible sets")} · ${sets.length-1}</summary><div class="decksets">${sets.slice(1).map(x=>setLine(x,tr("Вариант","Alternative"))).join("")}</div></details>`:""}
+ ${passive.length?`<details><summary>${tr("Уже работают без экипировки","Already active without equipping")} · ${passive.length}</summary><div class="row-in">${passive.map(x=>`<span class="barslot">${icon("card"+x.id,true)} ${esc(x.name)} · ${bonus(x,x.value)}</span>`).join("")}</div></details>`:""}
+ </section>`;
+}
+
+function exportCards(){
+ const rows=[["Character","Class","Build","Goal","Slot","Card","Stars","Chip","Bonus","Old slot","Set bonus","Set level"]];
+ for(const c of s.chars)roles().forEach((role,m)=>{
+   const plan=cardSettings(c,m);
+   const set=plan.sets[0];
+   const goal=m===2?({0:"General",1:"Mining",3:"Chopping",4:"Fishing",6:"Catching",7:"Trapping",9:"Worship",10:"Cooking",14:"Lab",19:"Spelunking"})[plan.job]:
+     ["Default","Drops","Class EXP","Kills","Coins","Crystals"][o.cardGoals[m]||0];
+   for(const x of plan.cards)rows.push([c.name,D.classes[c.c],role,goal,x.slot+1,x.name,x.lv-1,x.double?"x2":"",x.en.replace("{",x.bonus),x.from<0?"":x.from+1,set?.en.replace("{",set.value)||"",set?.lv||0]);
+ });
+ exportTable(rows,"IdleOn-cards.csv");
 }

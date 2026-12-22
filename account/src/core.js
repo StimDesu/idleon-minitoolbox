@@ -205,6 +205,7 @@ const Advisor=(()=>{
        return Array.from({length:6},(_,i)=>D.moves[Number(slots[i])]?Number(slots[i]):null);
      });
    });
+   s.cards=CardPlan.read(chars,get,n,list);
    s.buildInfo=Builds.inputs(player,chars,n,(k,...idx)=>k==="companions"?parse(player.companions):get(k,...idx));
    return s;
  }

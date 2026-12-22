@@ -49,6 +49,21 @@ for i in [8,9,11,13,17,21,22]:
     r=al[3][i]
     add('bubble'+str(i),img('aUpgradesY'+str(i)))
     data['bubbles'].append(dict(i=i,name=clean(r[0]).title(),a=float(r[1]),b=float(r[2]),type=r[3],icon='bubble'+str(i)))
+mobs=dict(re.findall(r'addNewMonster\("(\w+)",\{Name:"([^"]*)"',s))
+mapping=s.split('.IDforCardBonus=function()',1)[1].split('},',1)[0]
+codes={v:int(k) for k,v in re.findall(r'e.h\[(\d+)\]="([^"]+)"',mapping)}
+data['cardGroups']=[]
+sets=literal(s,'CardSets')
+for i,group in enumerate(literal(s,'CardStuff')):
+    desc,amount,file=sets[i]
+    add('set'+str(i),img(file[:-4]))
+    cards=[]
+    for key,code,req,text,value in group:
+        if key=='Blank':continue
+        add('card'+key,img('2Cards'+code))
+        cards.append(dict(id=key,name=clean(mobs.get(key,key)),req=float(req),stat=codes.get(text,0),
+                          value=float(value),en=clean(text),ru=clean(ru.get(text,''))))
+    data['cardGroups'].append(dict(en=clean(desc),ru=clean(ru.get(desc,'')),value=float(amount),cards=cards))
 sheet=Image.new('RGBA',(112*16,72*((len(sprites)+15)//16)))
 for i,im in enumerate(sprites):
     assert im.width<=112 and im.height<=72
