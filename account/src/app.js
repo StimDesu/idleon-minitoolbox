@@ -95,7 +95,7 @@ function talentPanel(){
  </section>`;
 }
 const numLevel=c=>Number(c.lv[0])||0;
-const systems=["Tesseract","Compass","Grimoire"];
+const systems=["Tesseract","Compass","Grimoire","Royal Armory"];
 function dashboard(){
  const now=[],wait=[],later=[];
  function add(dest,key,source,action,cost,gain,tag="",master=false){
@@ -176,7 +176,7 @@ function dashboard(){
  ${[now,wait,later].map((list,i)=>`<h2>${tr(["Доступно сейчас","Накопление","Долгие цели"],["Available now","Save up","Long-term goals"])[i]} · ${list.length}</h2><div>${list.join("")||"—"}</div>`).join("")}</section>`;
 }
 function compare(){
- const a=o.old,stats={lab:"Lab Lv",stars:"Star Chart ★",flurbo:"Flurbo · Talent Pts",level:tr("Уровни персонажей","Character levels"),stamps:"Stamps",alchemy:"Alchemy",meals:"Meals",kitchen:tr("Уровни кухонь","Kitchen levels"),slab:"Slab",artifacts:tr("Ступени артефактов","Artifact tiers"),books:tr("Выдачи","Checkouts"),maxBook:tr("Максимум книги","Book cap"),checkout:"Checkout Takeout",merit5:"Merit W5 · T4",merit6:"Merit W6 · T5",tree0:systems[0],tree1:systems[1],tree2:systems[2]};
+ const a=o.old,stats={lab:"Lab Lv",stars:"Star Chart ★",flurbo:"Flurbo · Talent Pts",level:tr("Уровни персонажей","Character levels"),stamps:"Stamps",alchemy:"Alchemy",meals:"Meals",kitchen:tr("Уровни кухонь","Kitchen levels"),slab:"Slab",artifacts:tr("Ступени артефактов","Artifact tiers"),books:tr("Выдачи","Checkouts"),maxBook:tr("Максимум книги","Book cap"),checkout:"Checkout Takeout",merit5:"Merit W5 · T4",merit6:"Merit W6 · T5",tree0:systems[0],tree1:systems[1],tree2:systems[2],tree3:systems[3]};
  const rows=[];
  const put=(name,v,w)=>{if(v!=null&&w!=null)rows.push([name,fmt(v),fmt(w),delta(v,w)])};
  if(a){

@@ -184,12 +184,13 @@ const Advisor=(()=>{
        }
      }catch{warnings.push("Cooking")}
    }
-   if(r.Arcane||r.Compass||r.Grimoire){
+   if(r.Arcane||r.Compass||r.Grimoire||r.RoyalG){
      try{
        for(const t of Master.read(player,D.master).trees){
          if(!t.known)continue;
          metrics["tree"+t.k]=t.total;
          const owner=t.owners[0];if(!owner||!t.equipped)continue;
+         if(t.k===3){const {row,wait}=Master.royalPlan(t);s.masters.push({t,owner,row,wait});continue}
          Object.assign(t,Master.gearStats(owner.gear));
          const b=owner.builds[0],p=Master.plan(t,D.master,b.lv,0,40,10);
          s.masters.push({t,owner,row:p.queue[0],wait:p.missing[0]});

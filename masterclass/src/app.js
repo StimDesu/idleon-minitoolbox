@@ -14,15 +14,15 @@ function select(key,label,values){
 const field=(key,label,min,max)=>`<label>${label}<input type="number" step="any" id="${key}" min="${min}" max="${max}" value="${o[key]}"></label>`;
 const tile=(name,val)=>`<div class="box"><small>${name}</small><strong>${val}</strong></div>`;
 const esc=x=>String(x).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-const names=["Arcane Cultist","Wind Walker","Death Bringer"];
+const names=["Arcane Cultist","Wind Walker","Death Bringer","Royal Guardian"];
 const trees=["Tesseract","Compass","Grimoire"];
-const starts=[585,420,195];
+const starts=[585,420,195,225];
 const loc=x=>esc(tr(x[1]||x[0],x[0]));
 const icon=(id,small=false)=>`<span class="icon ${small?"mini":""}"><span class="sheet" style="background-position:-${id%18*72}px -${Math.floor(id/18)*72}px"></span></span>`;
 const listTable=(headers,rows)=>`<div class="scroll"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 function defaults(){
   tab=Math.max(0,s.trees.findIndex(t=>t.owners.length&&t.known));
-  return {owner:0,preset:0,mode:0,steps:40,reserve:10,view:0,extra:0,stacks:10,points:50,titan:0};
+  return {royalMode:0,resource:-1,owner:0,preset:0,mode:0,steps:40,reserve:10,view:0,extra:0,stacks:10,points:50,titan:0};
 }
 function label(t){
   return `<b>${loc(t.name)}</b>${lang==="ru"&&t.name[1]?`<small>${esc(t.name[0])}</small>`:""}`;
@@ -145,6 +145,7 @@ function panel(){
   const t={...s.trees[tab]},c=t.owners[o.owner],b=c?.builds[o.preset];
   const nav=`<section class="card"><nav class="row-in">${names.map((n,i)=>button(icon(D.talents[starts[i]].icon,true)+n,"tab",i,tab===i)).join("")}</nav>`;
   if(!c||!t.known)return nav+`<p>${tr("В JSON нет этого мастер-класса или данных улучшений.","This class or its upgrade data is absent from the save.")}</p></section>`;
+  if(tab===3)return royalPanel(nav,t,c,b);
   const bonus=Math.max(0,b.bonus+o.extra);
   const build={...b,bonus,lv:Object.fromEntries(Object.entries(b.lv).map(([id,v])=>[id,v?Math.max(+b.points[id],v+bonus-b.bonus):0]))};
   Object.assign(t,Master.gearStats(c.gear));

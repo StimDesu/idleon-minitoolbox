@@ -162,8 +162,8 @@ const TOOLS = [
   { id:"masterclass", icon:"masterclass.png", url:"masterclass/", hashNick:true,
     langKey:"mc-lang", srcKey:"mc-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
-    en:{ name:"MasterClass Advisor", desc:"Plan Tesseract, Compass and Grimoire upgrades and compare talent builds." },
-    ru:{ name:"Мастер-классы", desc:"Тессеракт, компас и гримуар. Порядок покупок, таланты и сравнение сборок." },
+    en:{ name:"MasterClass Advisor", desc:"Plan Tesseract, Compass, Grimoire and Royal Armory upgrades and compare talent builds." },
+    ru:{ name:"Мастер-классы", desc:"Тессеракт, компас, гримуар и королевская оружейная. Порядок покупок, таланты и сравнение сборок." },
     tags:["nick","raw","enru"] },
   { id:"library", icon:"library.png", url:"library/", hashNick:true,
     langKey:"lib-lang", srcKey:"lib-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
@@ -352,7 +352,7 @@ function focusAdvice(id,args){
     const retry=()=>setTimeout(apply,100);
     if(!doc)return retry();
     let target;
-    if(id==="masterclass"&&/^[012]$/.test(args[0])){
+    if(id==="masterclass"&&/^[0123]$/.test(args[0])){
       const b=doc.querySelector('button[data-tab="'+args[0]+'"]');
       if(!b)return retry();
       b.click();doc.querySelector('[data-view="0"]')?.click();

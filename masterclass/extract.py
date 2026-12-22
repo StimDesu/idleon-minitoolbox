@@ -44,8 +44,28 @@ for k,v in it.items():
     if 'Tempest' in k or k in ('EquipmentWandsArc0','EquipmentRingsArc0'):
         data['equip'][k]=dict(tree=1 if 'Tempest' in k else 0,extra=v.get('UQ2val',0),name=clean(v['displayName']),wp=v.get('Weapon_Power',0),stat=clean(v.get('UQ1txt','')),base=v.get('UQ1val',0),icon=add(img(k)))
 names,desc=L('TalentIconNames'),L('TalentDescriptions')
-for i in [*range(585,600),*range(420,435),*range(195,210),483,529]:
+for i in [*range(585,600),*range(420,435),*range(195,210),483,529,165,167,168,*map(int,L("TalentOrder")[225:240])]:
+    if i in data["talents"]:continue
     data['talents'][i]=dict(name=info(names[i]),icon=add(img('UISkillIcon'+str(i))),params=desc[i][1],desc=info(desc[i][0][0]))
+# The armory uses the display position for costs' currency and gates,
+# but the Research permutation for saved levels and effects.
+arm=L('ArmoryUpg')
+order=list(map(int,L('Research')[43]))
+def resource(i):
+    im=img('RGres'+str(i))
+    im.thumbnail((72,72),Image.Resampling.NEAREST)
+    return dict(name='RGres'+str(i),icon=add(im))
+currencies=[resource(i) for i in range(1+max(int(r[3]) for r in arm[:len(order)]))]
+rows=[]
+for pos,i in enumerate(order):
+    r=arm[i]
+    currency=int(arm[pos][3])
+    rows.append(dict(id=i,pos=pos,name=info(r[0]),desc=info(r[-1]),currency=currency,
+                     icon=currencies[currency]['icon'],req=int(arm[pos][6]),base=float(r[1]),
+                     rate=float(r[2]),cap=int(r[4]),value=float(r[5])))
+data['trees'].append(dict(rows=rows,currencies=currencies))
+data['royal']=dict(jelly=list(map(float,L('Research')[47])),xy=[row[:2] for row in L('RoyalResources')],nodes=[int(row[3]) for row in L('RoyalResources')],
+                   talents=list(map(int,L('TalentOrder')[225:240])))
 sheet=Image.new('RGBA',(72*18,72*((len(icons)+17)//18)))
 for i,im in enumerate(icons):
     assert max(im.size)<=72

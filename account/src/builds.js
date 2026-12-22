@@ -56,7 +56,7 @@ const Builds=(()=>{
        3*(lv-249)+skill(5)+personal];
      const budget=levels.map((x,j)=>integer(x+common[j]+(j<4?bubble:0)));
      if(c.c===4)budget[3]=1+companion;
-     if(c.c===16)budget[4]=0; // Armory uses a different currency model; rely on spent points.
+     if(c.c===16)budget[4]=Master.royalPoints(D.master,n,get);
      budget.push(integer(lv-1+skill(1)-3+starBase));
      pools[c.i]={budget,hasFormula:hasFormula&&lv>0};
    }
@@ -145,7 +145,9 @@ const Builds=(()=>{
      if(star&&byId.has(622))give(622,31);
      if(c.c===4)give(34);
      const targets=[...new Set([...order(c,mode,star),...group])].filter(id=>byId.has(id)&&id!==505&&!risky.has(id)&&id!==622);
-     for(const id of targets)give(id,1);
+     if(c.c===16&&t===4){
+       for(const [id,limit] of Master.royalSteps(mode))give(id,limit);
+     }else for(const id of targets)give(id,1);
      for(const id of [38,81,293,488,143,368,533,51,52,53,54])give(id);
      if(!star){
        if(mode===0)for(const id of [588,599,483,197]){

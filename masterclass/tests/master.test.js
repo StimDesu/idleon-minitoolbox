@@ -53,7 +53,7 @@ test("gear, preset and horde sensitivity",()=>{
   assert.ok(M.stats(g,D,{200:50}).damage>M.stats(g,D,{}).damage);
 });
 test("replay queued purchases without overspending, violating caps or skipping unlocks",()=>{
-  for(const t of read(save())){
+  for(const t of read(save()).filter(t=>t.known)){
     const p=M.plan(t,D,{},0,100,25);
     assert.ok(p.queue.length);
     const start=t.cash.slice();
@@ -69,4 +69,27 @@ test("replay queued purchases without overspending, violating caps or skipping u
     assert.deepEqual(t.cash,p.s.cash);
     assert.ok(t.cash.every((n,i)=>n>=start[i]*.25));
   }
+});
+
+test("Royal Armory gates and prices use positions while levels use upgrade IDs",()=>{
+  const t=read({RoyalG:JSON.stringify({1:[2],2:{30:1}}),CharacterClass_0:16})[3];
+  const p=M.royalPlan(t);
+  assert.equal(p.row.r.id,46);
+  assert.equal(p.row.r.currency,0);
+  assert.equal(p.row.price,2);
+  assert.equal(p.next.req,4);
+  assert.equal(t.owners.length,1);
+});
+test("Royal outposts, currency shortfall and class-specific budget",()=>{
+  const t=read({RoyalG:{1:[0,1],2:{30:1,31:1,46:24}},RoyalMaps:{1:[0,1,0,0,0,0,0,0,7,-1]},
+    TaskZZ2:{5:[1]},companions:[{id:20,level:1}],Research:{7:{9:7}}})[3];
+  const p=M.royalPlan(t);
+  assert.equal(t.points,1+24+5+30+15);
+  assert.deepEqual(t.maps[0].nodes,[7]);
+  const x=p.options.find(x=>x.r.id===70);
+  assert.equal(x.money,1);
+  assert.ok(Math.abs(x.price-25*1.24**6*33)<1e-6);
+  assert.equal(p.next.req,40);
+  assert.equal(p.row,undefined);
+  for(const mode of [0,1,2])assert.deepEqual(new Set(M.royalOrder(mode)),new Set(D.royal.talents));
 });

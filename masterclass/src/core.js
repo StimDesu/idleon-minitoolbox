@@ -11,7 +11,7 @@ const Master=(()=>{
     const src=decode(input),r=decode(src?.data)||src;
     const get=(k,...idx)=>idx.reduce((v,i)=>decode(v)?.[i],decode(r?.[k]));
     const n=(...args)=>num(get(...args)), opt=i=>n("OptLacc",i);
-    if(!["Arcane","Compass","Grimoire"].some(k=>typeof get(k)==="object"&&get(k)))throw Error("profile");
+    if(!["Arcane","Compass","Grimoire","RoyalG"].some(k=>typeof get(k)==="object"&&get(k)))throw Error("profile");
     const player={...r,playerNames:src.playerNames||r.playerNames,companions:src.companions||r.companions};
     for(let i=0;i<12;i++){
       player["SL_"+i]??={};player["SM_"+i]??={};
@@ -22,16 +22,16 @@ const Master=(()=>{
     const discount=(n("BundlesReceived","bon_p")===1 ? .25 : 1)/(1+opt(499)/100)/
       (1+n("RoyalG",3,2)*n("RoyalG",2,79)/100)/(1+Math.floor(10*n("RoyalG",23,7))/100);
     const trees=D.trees.map(({rows,currencies},k)=>{
-      const key=["Arcane","Compass","Grimoire"][k],offset=[388,357,330][k];
+      const key=["Arcane","Compass","Grimoire","RoyalG"][k],offset=[388,357,330][k];
       const levels=rows.map((_,i)=>k===1?n(key,0,i):n(key,i));
-      const owners=chars.filter(c=>c.c===[40,29,14][k]).map(c=>{
+      const owners=chars.filter(c=>c.c===[40,29,14,16][k]).map(c=>{
         const gear=[1,5,7].map(j=>{
           const item=D.equip[get("EquipOrder_"+c.i,0,j)];
           if(!item||item.tree!==k)return null;
           return {...item,extra:item.extra+n("EMm0_"+c.i,j,"UQ2val"),wp:item.wp+n("EMm0_"+c.i,j,"Weapon_Power"),base:item.base+n("EMm0_"+c.i,j,"UQ1val")};
         }).filter(Boolean);
         const builds=c.points.map((p,j)=>{
-          const sym=lib.symbol(num(p[[539,374,149][k]]));
+          const sym=lib.symbol(num(p[[539,374,149,149][k]]));
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const bonus=c.base+profile.slug+sym+div;
           const lv={};
@@ -40,6 +40,7 @@ const Master=(()=>{
         });
         return {gear,builds,name:c.name,i:c.i,cap:c.cap};
       });
+      if(k===3)return royalState({k,rows,currencies,owners,cheap},D,n,get);
       return {k,rows,currencies,levels,total:sum(levels),owners,paths:D.paths,known:get(key,0)!=null,
         cash:currencies.map((_,i)=>Math.max(0,opt(offset+i))),cheap,discount,dust:Math.max(6.2,n("servervars","DustCost")),
         titans:rows.map((_,i)=>n("Compass",1,i)),medals:Object.keys(get("Compass",3)||{}).filter(x=>/^\d+$/.test(x)).length,
@@ -47,6 +48,57 @@ const Master=(()=>{
         ko:[opt(334),opt(335),opt(336)],mastery:opt(232),equipped:get("OptLacc")!=null,unknown:profile.unknown};
     });
     return {trees};
+  }
+  function royalPoints(D,n,get){
+    const jelly=i=>n("Research",7,9)>i?D.royal.jelly[i]:0;
+    const pet=num((get("companions")||[]).find?.(p=>+p.id===20)?.level);
+    return 1+n("RoyalG",23,2)+Math.max(0,n("Spelunk",5,62))+(n("Spelunk",0,9)>=1?50:0)
+      +5*n("TaskZZ2",5,0)+n("Grimoire",45)+n("Compass",0,46)+(pet>1?40:pet?30:0)
+      +sum([46,47,48,49].map(i=>n("RoyalG",2,i)))+jelly(6)+jelly(59);
+  }
+  function royalState(t,D,n,get){
+    const jelly=i=>n("Research",7,9)>i?D.royal.jelly[i]:0;
+    const points=royalPoints(D,n,get);
+    const maps=[],worlds=1+sum([2,3,4,5,6,7,8].map(i=>n("RoyalG",2,i)));
+    D.maps.forEach((name,i)=>{
+      const map=get("RoyalMaps",i);
+      if(!map||map[3]==null)return;
+      const nodes=[map[8],map[9]].filter(x=>x!=null&&+x>=0&&D.royal.nodes[x]>=0).map(Number);
+      maps.push({name,i,nodes,slots:Math.min(7,1+num(map[0]))});
+    });
+    const order=t.rows.map(r=>r.id);
+    return {...t,points,maps,worlds,known:get("RoyalG",2)!=null,equipped:get("RoyalG",1)!=null,
+      levels:t.rows.map(r=>n("RoyalG",2,r.id)),total:sum(Object.values(get("RoyalG",2)||{}).map(num)),
+      cash:t.currencies.map((_,i)=>n("RoyalG",1,i)),
+      discount:(n("BundlesReceived","bon_p")===1 ? .25:1)/(1+Math.floor(10*n("RoyalG",23,7))/100),
+      reductions:t.rows.map(({pos})=>{
+        const i=order.indexOf(pos);
+        return 1+(Math.max(0,Math.ceil((5-i)/5))*jelly(11)+Math.max(0,Math.ceil((10-i)/10))*jelly(26))/100;
+      })};
+  }
+  function royalPlan(t){
+    const priority=[30,58,31,70,9,41,37,78,32,2,3,4,5,6,7,8];
+    const open=t.rows.filter(r=>r.req<=t.total).length;
+    const options=t.rows.slice(0,open).flatMap(r=>{
+      const {id,pos,currency}=r,from=t.levels[pos],money=t.cash[currency];
+      if(from>=r.cap)return [];
+      const price=id===46&&from<3?2:id===58&&!from?3:
+        25*t.discount*(t.cheap>0 ? .2:1)*1.24**pos*(3+5*pos)*r.base*r.rate**from/t.reductions[pos];
+      const rank=!from&&priority.includes(id)?priority.indexOf(id):[46,47,48,49].includes(id)?20:30;
+      return [{r,from,to:from+1,after:r.value*(from+1),money,price,rank}];
+    }).sort((a,b)=>a.rank-b.rank||a.price-b.price);
+    return {options,next:t.rows[open],row:options.find(x=>x.money>=x.price),wait:options.find(x=>x.money<x.price)};
+  }
+  // Common first points activate the saved account bonuses, then specialize.
+  function royalOrder(mode){
+    return [[231,229,228,227,234,230,225,226,232,239,235,203,236,237,238],
+      [230,225,226,231,232,239,235,203,234,228,229,227,236,237,238],
+      [236,237,238,230,225,226,231,232,235,239,203,234,227,228,229]][mode];
+  }
+  function royalSteps(mode){
+    const order=royalOrder(mode);
+    const first=mode===0?[225,226,227,228,229,234,230,231,232]:mode===1?[225,226,230,231,232]:[236,237,238,225,226,230];
+    return [...first.map(i=>[i,1]),...order.slice(0,3).map(i=>[i,10]),...order.map(i=>[i,Infinity])];
   }
   function gearStats(gear){
     const val=key=>sum(gear.filter(x=>x.stat.includes(key)).map(x=>x.base));
@@ -187,6 +239,6 @@ const Master=(()=>{
     const future=candidates(s,D,lv,mode);
     return {queue,s,future,missing:future.filter(x=>x.money<x.price)};
   }
-  return {read,gearStats,stats,open,bonus,cost,plan,candidates,mapBonus,talent,roots};
+  return {read,royalPoints,royalOrder,royalSteps,royalPlan,gearStats,stats,open,bonus,cost,plan,candidates,mapBonus,talent,roots};
 })();
 if(typeof module!=="undefined")module.exports=Master;

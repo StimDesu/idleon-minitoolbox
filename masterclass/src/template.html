@@ -89,6 +89,10 @@ details{min-width:0}
 table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}
 td,th{padding:7px;border-top:1px solid var(--line)}
 @media(max-width:900px){.entry{grid-template-columns:24px 56px minmax(0,1fr);padding:10px 4px;gap:8px}.entry>div:nth-child(n+4){grid-column:2/-1}}
+#main td b+small,#main p b+small{display:block}
+.royal-map{position:relative;min-width:660px;max-width:900px;aspect-ratio:9/5;background:var(--panel2);border:1px solid var(--line);border-radius:12px;margin:6px auto}
+.royal-map>span{position:absolute;transform:translate(-50%,-50%);border-radius:50%;color:var(--ok);font-weight:bold}
+.royal-map .needed{outline:3px solid var(--gold);background:var(--gold-bg);z-index:1}
 </style></head>
 <body><div class="wrap">
 <header><h1>MasterClass Advisor</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>
