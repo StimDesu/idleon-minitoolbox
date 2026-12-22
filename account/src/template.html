@@ -134,6 +134,16 @@ a{color:var(--blue)}
 .decktop{display:flex;justify-content:space-between;width:100%;color:var(--blue)}
 .starcount{color:var(--gold);font-weight:bold}
 @media(max-width:720px){.deckgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.signrows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin:10px 0}
+.signpick{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.signitem{display:flex;align-items:center;gap:8px;margin:6px 0;overflow-wrap:anywhere}
+.signitem img{flex:none;object-fit:contain;image-rendering:pixelated;background:#102441;border-radius:6px}
+.signscroll{overflow:auto;max-width:100%}
+.skymap{position:relative;width:948px;height:397px;image-rendering:pixelated;margin:auto}
+.skypoint{position:absolute;display:flex}
+.skypoint.chosen{border-radius:50%;box-shadow:0 0 0 2px #ffc956,0 0 10px 3px #ffc95685;z-index:1}
+.skypoint b{position:absolute;background:#ffc956;color:#152246;left:25px;top:-9px;border-radius:50%;width:21px;text-align:center;line-height:21px}
+.infsign{position:absolute;left:20px;top:22px}
 </style></head>
 <body><div class="wrap">
 <header><h1>Account Advisor</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>

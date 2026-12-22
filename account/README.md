@@ -29,3 +29,9 @@ Attack definitions from the installed game gate all recommendations. Active prio
 The illustrated deck and set suggestions use the shared collection, current equipment per character, card slots and first/eighth-slot Lab chips. The game level formula uses copy thresholds, Rift and Spelunk unlocks, Boss3B's special threshold, and the two starred-card lists. Each set uses the floored average level across all nonblank cards, counting missing cards as zero. Innate passives, Rift skill mastery and Vault card-drop passives do not consume slots.
 
 Weights rank bonuses for the selected activity. They do not predict exact per-map yields, caps, global amplifiers or survivability. The profession defaults to a class specialty and can be changed per character. Goals for active and AFK combat apply across the roster. Card equipment in the JSON is per character, independent of the talent preset. The separate deck CSV reflects the chosen goals.
+
+## Star signs
+
+The planner reads StarSg and PVtStarSign per character. Chronus and Hydron unlock alignment slots. Seraph is also account-wide. The Rift threshold is five plus shiny bonuses starting at Rift 10. Only unlocked signs with IDs below this limit become infinite. Map positions come from SSignInfoUI, whose ordering differs from the IDs. The chart uses the original background and star sprites, with numbered markers added for the recommendation.
+
+Combat goals and profession choices follow the cards section. Sign priorities are heuristic and display base descriptions before account multipliers. The Forsaken requires a per-character opt-in for AFK because of its HP and defence penalties.

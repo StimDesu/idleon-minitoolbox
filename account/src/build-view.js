@@ -46,6 +46,7 @@ function buildPanel(){
  <p>${tr("Режим «Только подтверждённые очки» берёт минимум по вложениям без расчётных свободных очков. Ручная база важнее обоих режимов. JSON не всегда содержит точный остаток. Берём большее из расчёта по уровням и бонусам и минимума по обоим пресетам. Некоторые усилители могут быть пропущены. После сброса введи доступные очки без прибавки от связанных талантов в поле «База». Поправка действует на три сборки персонажа до смены профиля или перезагрузки. Остатки разных вкладок не складываются. Все страницы ★ используют общий запас.","Use invested minimum skips estimated extra points. Manual entries override both modes. Free points may be unavailable in the save. We use the higher of the level and bonus estimate and the minimum implied by both presets. Some multipliers may be missing. After a reset, enter the available points excluding talent grants in Base. Overrides apply to all three builds for this character until reload or profile change. Tabs have separate pools. Star pages share one pool.")}</p></details></section>
  ${barView(plan)}
  ${cardsView(c)}
+ ${signView(c)}
  ${plan.sections.map(section).join("")}`;
 }
 function exportBuilds(){
@@ -155,4 +156,65 @@ function exportCards(){
    for(const x of plan.cards)rows.push([c.name,D.classes[c.c],role,goal,x.slot+1,x.name,x.lv-1,x.double?"x2":"",x.en.replace("{",x.bonus),x.from<0?"":x.from+1,set?.en.replace("{",set.value)||"",set?.lv||0]);
  });
  exportTable(rows,"IdleOn-cards.csv");
+}
+
+function signSettings(c,mode){
+ return SignPlan.pick(s,c,mode,o.cardGoals[mode],o.cardJobs[c.i],!!o.forsaken[c.i]);
+}
+function signView(c){
+ const plan=signSettings(c,o.mode);
+ const header=tr("Звёздные знаки","Star signs");
+ if(!plan)return `<section class="card"><h3>${header}</h3>${tr("Нет списка открытых знаков StarSg.","Missing StarSg unlock data.")}</section>`;
+ const {slots,open,passive,limit,global}=s.signs;
+ const {selected,remove,alternatives,offer}=plan;
+ const includes=(a,x)=>a.some(v=>v.id===x.id);
+ const label=x=>esc(x.key.replaceAll("_"," "));
+ const src=(x,status)=>{
+   const letter="abc"[x.page];
+   return "img/signs/SignStar"+(includes(global,x)?letter.toUpperCase()+"2":status+letter)+".png";
+ };
+ const description=x=>esc(tr(x.ru,x.en).filter(v=>!includes(passive,x)||!v.startsWith("-")).join(" ").replaceAll("&"," ≥ "));
+ const pic=x=>`<img width="30" height="30" alt="" src="${src(x,includes(selected,x)?3:2)}">`;
+ const page=x=>tr("Карта ","Chart ")+(x.page+1);
+ const item=x=>`<div class="signitem">${pic(x)}<div><b>${label(x)}</b> · ${page(x)}<small>${description(x)}</small></div></div>`;
+ function chart(p){
+   const group=D.signs.filter(x=>x.page===p);
+   return `<h4>${tr("Карта ","Chart ")}${p+1}</h4>
+   <div class="signscroll"><div class="skymap">
+   <img alt="" width="948" height="397" src="img/signs/SignBG${p+1}.png">
+   ${group.map(x=>{
+     const n=selected.findIndex(r=>r.id===x.id),inf=includes(passive,x);
+     return `<span class="skypoint ${n>=0?"chosen":""}" style="left:${x.x}px;top:${x.y}px" title="${label(x)} · ${description(x)}">
+      <img alt="${label(x)}" src="${!includes(open,x)?"img/signs/SignStar0"+"abc"[p]+".png":src(x,n>=0?3:2)}">
+      ${inf?`<img class="infsign" src="img/signs/SignStarInf${p}.png" alt="∞">`:""}
+      ${n>=0?`<b>${n+1}</b>`:""}</span>`;
+   }).join("")}</div></div>`;
+ }
+ const status=x=>!c.signs.known?"":c.signs.ids.includes(x.id)?tr("Оставить","Keep"):tr("Поставить","Equip");
+ return `<section class="card signplan"><div class="row-in"><h3>${header}</h3>
+ <span>${tr("Открыто","Unlocked")} ${open.length} · ∞ ${passive.length} · ${tr("Места","Slots")} ${selected.length}/${slots}</span>
+ ${button(tr("Все знаки · CSV","All signs · CSV"),"exportsigns",1)}</div>
+ <p>${tr("Цель и профессия те же, что в подборе карт. Знаки общие для обоих пресетов персонажа. Показаны базовые бонусы.","Uses the card goal and profession. Both talent presets share the same signs. Base bonuses shown.")}</p>
+ ${c.signs.chip?'<p>'+tr("Установлен Silkrode Nanochip. Значения в списке указаны до усилений.","Silkrode Nanochip equipped. Listed values are before boosts.")+'</p>':""}
+ <div class="signrows">${selected.map((x,i)=>`<div class="signpick"><div class="decktop"><b>#${i+1} · ${page(x)}</b>${status(x)}</div><div class="signitem">${pic(x)}<b>${label(x)}</b></div>${description(x)}</div>`).join("")}</div>
+ ${selected.length<slots?`<p>${tr("Остальные места свободны. Других подходящих открытых знаков для этой цели нет.","Remaining slots are free. No more suitable unlocked signs for this goal.")}</p>`:""}
+ ${remove.length?`<h4>${tr("Снять","Unequip")}</h4><div class="row-in">${remove.map(x=>`<div class="signitem">${pic(x)}<div>${label(x)}${includes(passive,x)?`<small>∞ ${tr("Уже работает пассивно","Already passive")}</small>`:""}</div></div>`).join("")}</div>`:""}
+ ${offer?`<div class="row-in">${button(tr("Учитывать The Forsaken","Include The Forsaken"),"forsaken",1,!!o.forsaken[c.i])}<span>${tr("+6% АФК в бою, −80% HP и −50% защиты. Проверь выживаемость на карте.","+6% combat AFK, −80% HP and −50% defence. Check map survival.")}</span></div>`:""}
+ <details><summary>${tr("Где найти знаки на карте","Find signs on the chart")}</summary>${[...new Set(selected.map(x=>x.page))].sort().map(chart).join("")||"—"}</details>
+ <details><summary>${tr("Работают без ячейки","Active without a slot")} · ∞ ${passive.length} + ${global.length}</summary>
+ <p>${tr("Разлом и блестящие питомцы охватывают первые ","Rift and shiny pets cover the first ")}${limit}${tr(" знаков. Учитываются только открытые. Знаки Cosmos действуют на весь аккаунт."," signs if unlocked. Cosmos unlocks are account-wide.")}</p>
+ <div class="signrows">${passive.map(item).join("")}${global.map(item).join("")}</div></details>
+ ${alternatives.length?`<details><summary>${tr("Варианты для замены","Alternatives")}</summary><div class="signrows">${alternatives.map(item).join("")}</div></details>`:""}
+ </section>`;
+}
+function exportSigns(){
+ const rows=[["Character","Class","Build","Priority","Chart","Sign","Base effect","Action","Passive signs"]];
+ for(const c of s.chars)roles().forEach((role,m)=>{
+   const {selected,remove}=signSettings(c,m);
+   const passive=s.signs.passive.map(x=>x.key.replaceAll("_"," ")).join(", ");
+   for(const [i,x] of [...selected,...remove].entries()){
+     rows.push([c.name,D.classes[c.c],role,i<selected.length?i+1:"",x.page+1,x.key.replaceAll("_"," "),x.en.join(" "),i>=selected.length?"Remove":c.signs.ids.includes(x.id)?"Keep":"Equip",passive]);
+   }
+ });
+ exportTable(rows,"IdleOn-signs.csv");
 }

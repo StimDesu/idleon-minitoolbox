@@ -5,7 +5,7 @@ const html=require("node:fs").readFileSync(require.resolve("../index.html"),"utf
 // Exercise the published bundle including all inlined calculation modules.
 const data=html.split("<script>const D=")[1].split("</script>")[0];
 const code=html.split('<script id="core">')[1].split("</script>")[0];
-const A=vm.runInNewContext("const D="+data+";"+code+";Object.assign(Advisor,{Builds,CardPlan})");
+const A=vm.runInNewContext("const D="+data+";"+code+";Object.assign(Advisor,{Builds,CardPlan,SignPlan})");
 function fixture(){
  return {CharacterClass_0:40,Lv0_0:[550],SM_0:{588:155},SL_0:{588:110,593:100,539:100},SLpre_0:{588:90,593:50},
    companions:[{id:1,level:1}],Dream:{12:17},TaskZZ4:{6:2},TaskZZ2:{5:{0:0}},OptLacc:{73:38},DungUpg:{5:{1:0}}};
@@ -175,4 +175,33 @@ test("doubled eighth slot, saved deck positions and active set",()=>{
  assert.equal(d.slot,7);
  assert.equal(d.bonus,d.value*2);
  assert.ok(!b.cards.some(x=>x.stat===14));
+});
+
+test("sign maps use sign IDs, Rift and shiny thresholds, not map or unlock order",()=>{
+ const r={...fixture(),StarSg:JSON.stringify({Grim_Reaper:1,Pie_Seas:1,Shoe_Fly:1,Chronus_Cosmos:1,Hydron_Cosmos:1,The_Buff_Guy:"1"}),
+  PVtStarSign_0:"0,26,_,",Rift:[10],Breeding:{22:{}}};
+ const s=A.read(JSON.stringify(r));
+ assert.equal(s.signs.slots,3);
+ assert.equal(s.signs.limit,5);
+ assert.equal(s.signs.passive.length,1);
+ assert.equal(A.SignPlan.pick(s,s.chars[0],2,0,4).selected[0].id,6);
+ const shinyIndex=require("../src/data.json").shiny[0].indexOf(3);
+ r.Breeding[22][shinyIndex]=1;
+ const b=A.read(JSON.stringify(r));
+ assert.equal(b.signs.limit,7);
+ assert.deepEqual(Array.from(b.signs.passive,x=>x.id),[0,6]);
+ const p=A.SignPlan.pick(b,b.chars[0],2,0,6);
+ assert.deepEqual(Array.from(p.selected,x=>x.id),[7]);
+ assert.deepEqual(Array.from(p.remove,x=>x.id),[0,26]);
+});
+test("sign plans enforce slots, conditional levels, risk opt-in and missing data",()=>{
+ const r={...fixture(),StarSg:{The_Forsaken:1,Silly_Snoozer:1,"S._Snoozer_Major":1,Seraph_Cosmos:1},Lv0_0:[99]};
+ const a=A.read(JSON.stringify(r));
+ assert.equal(a.signs.slots,1);
+ assert.equal(A.SignPlan.pick(a,a.chars[0],1).selected[0].id,19);
+ assert.equal(A.SignPlan.pick(a,a.chars[0],1,0,0,true).selected[0].id,28);
+ r.Lv0_0=[100];r.StarSg.Chronus_Cosmos=1;
+ const b=A.read(JSON.stringify(r));
+ assert.deepEqual(Array.from(A.SignPlan.pick(b,b.chars[0],1).selected,x=>x.id),[56,19]);
+ assert.equal(A.read(JSON.stringify(fixture())).signs,null);
 });

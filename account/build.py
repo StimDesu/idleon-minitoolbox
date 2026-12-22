@@ -22,6 +22,6 @@ const acct=parseSave(text);
 return {acct,upgCost,speed:k=>kSpeed(k,acct.lv,acct.qty),cabbage:(catSums(acct.lv).KitchenEff||0)/100};
 }'''
 core='\n'.join(read(x+'/src/core.js') for x in ('library','masterclass','sailing'))
-core+='\n'+read('cooking/src/pets.js')+'\n'+read('cooking/src/optimizer.js')+'\n'+kitchen+'\n'+read('account/src/core.js')+'\n'+read('account/src/builds.js')+'\n'+read('account/src/cards.js')
+core+='\n'+read('cooking/src/pets.js')+'\n'+read('cooking/src/optimizer.js')+'\n'+kitchen+'\n'+read('account/src/core.js')+'\n'+read('account/src/builds.js')+'\n'+read('account/src/cards.js')+'\n'+read('account/src/signs.js')
 page=read('account/src/template.html').replace('__DATA__',json.dumps(d,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')).replace('__CORE__',core).replace('__APP__',read('account/src/build-view.js')+'\n'+read('account/src/app.js'))
 (root/'index.html').write_text(page,'utf8')

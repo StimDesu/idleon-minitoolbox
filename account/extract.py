@@ -18,6 +18,7 @@ def img(k):
     return a.image('assets/data/'+k+'.png')
 data=dict(order=literal(s,'TalentOrder'),talents={},bubbles=[],stamps=[],icons={})
 r=literal(s,'RANDOlist')
+data['shinySigns']=float(r[92][3])
 data['shiny']=[[int(r[90][int(x[5])]) for x in world] for world in literal(s,'PetStats')[:4]]
 # Only talents with an attack definition can be assigned to the bar.
 moves=dict(re.findall(r'\.addAtkMoveDef\("([^"]+)",\{([^}]+)\}',s))
@@ -64,6 +65,21 @@ for i,group in enumerate(literal(s,'CardStuff')):
         cards.append(dict(id=key,name=clean(mobs.get(key,key)),req=float(req),stat=codes.get(text,0),
                           value=float(value),en=clean(text),ru=clean(ru.get(text,''))))
     data['cardGroups'].append(dict(en=clean(desc),ru=clean(ru.get(desc,'')),value=float(amount),cards=cards))
+# SSignInfoUI is in map order, not sign ID order.
+sky=root/'img'/'signs'
+sky.mkdir(exist_ok=True)
+data['signs']=[]
+for page,letter in enumerate("abc"):
+    for file in ['SignBG'+str(page+1),'SignStarInf'+str(page),'SignStar'+letter.upper()+'2',*['SignStar'+str(k)+letter for k in (0,2,3)]]:
+        img(file).save(sky/(file+'.png'),optimize=True)
+signs=literal(s,'StarSigns')
+for pos,(key,x,y,*_) in enumerate(literal(s,'SSignInfoUI')):
+    i=int(key)
+    if i>=80:continue
+    name,*parts=signs[i]
+    parts=[t for t in parts if clean(t)]
+    data['signs'].append(dict(id=i,key=name,page=0 if pos<34 else 1 if pos<64 else 2,x=int(x)-6,y=int(y)-37,
+        en=[clean(t) for t in parts],ru=[clean(ru.get(t) or t) for t in parts]))
 sheet=Image.new('RGBA',(112*16,72*((len(sprites)+15)//16)))
 for i,im in enumerate(sprites):
     assert im.width<=112 and im.height<=72
