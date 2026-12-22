@@ -38,7 +38,7 @@ function effect(r,a,b){
  return esc(tr(r.talent[4]||r.talent[1],r.talent[1]).replaceAll("{",calc(0)).replaceAll("}",calc(3)));
 }
 function defaults(){
- return {char:s.moves[0]?.c.i??s.chars[0]?.i??0,preset:0,goal:0,merits:1,focus:-1,spare:0,pins:new Set(),old:null,bad:false};
+ return {char:s.moves[0]?.c.i??s.chars[0]?.i??0,mode:0,minimum:false,changed:false,budgets:{},preset:0,goal:0,merits:1,focus:-1,spare:0,pins:new Set(),old:null,bad:false};
 }
 function reason(r){
  if(r.id===588)return tr("Каждые 50 итоговых уровней добавляют монстра в волну. Выше ближайшего порога очки пока не нужны.","Each 50 effective levels adds one enemy per wave. Stop at this breakpoint.");
@@ -209,12 +209,12 @@ function panel(){
  ${tile(tr("Персонажи","Characters"),s.chars.length)}
  ${tile(tr("Merit · вкладка 5","Merit · tab 5"),"+"+pt(s.merits.find(x=>x.world===6)?.gain||0))}
  ${tile(tr("Предметы Slab","Slab items"),s.metrics.slab??"—")}</div>
- <nav class="row-in">${tr(["План аккаунта","Таланты и переносы","Сравнить JSON"],["Account plan","Talent transfers","Compare saves"]).map((n,i)=>button(n,"tab",i,tab===i)).join("")}</nav>
+ <nav class="row-in">${tr(["План аккаунта","Таланты и переносы","Сравнить JSON","Полные сборки"],["Account plan","Talent transfers","Compare saves","Full builds"]).map((n,i)=>button(n,"tab",i,tab===i)).join("")}</nav>
  ${s.warnings.length?`<span class="warn">${tr("Недостаточно данных","Unavailable")} · ${s.warnings.join(", ")}</span>`:""}
  ${s.slab.length?`<details><summary>Slab · ${s.slab.map(x=>esc(D.sea.arts[x.id].name)+" Lv "+x.tier).join(" · ")}</summary>
  ${s.slab.map(x=>`<p>${esc(D.sea.arts[x.id].name)} · Lv ${x.tier} · +${fmt(x.bonus)}${x.id===18?"% Divinity":"% Bits"}</p>`).join("")}
  <small>${tr("Базовые бонусы за полные десятки свыше 500, без усилителей. При расхождении после находки перезайди в игру.","Base bonuses per full ten above 500, before multipliers. If the game shows stale values after a find, log back in.")}</small></details>`:""}
- </section>${[dashboard,talentPanel,compare][tab]()}`;
+ </section>${[dashboard,talentPanel,compare,buildPanel][tab]()}`;
 }
 function render(){
   document.documentElement.lang=lang;
@@ -260,6 +260,12 @@ function previous(text){
   render();
 }
 $("#main").onchange=async({target:t})=>{
+  if(t.dataset.budget!=null){
+    const map=o.budgets[o.char]??={};
+    if(t.value==="")delete map[t.dataset.budget];
+    else map[t.dataset.budget]=Math.min(99999,Math.max(0,Math.floor(+t.value)));
+    return render();
+  }
   if(t.id==="previous"){
     const id=request;if(!t.files[0])return;
     const text=await t.files[0].text();
@@ -278,8 +284,13 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const d=b.dataset;
   if(d.lang){lang=d.lang;store.set("lang",lang)}
+  else if(d.exportbuilds)return exportBuilds();
+  else if(d.resetbase!=null)delete o.budgets[o.char][d.resetbase];
+  else if(d.mode!=null)o.mode=+d.mode;
+  else if(d.minimum)o.minimum=!o.minimum;
+  else if(d.changed)o.changed=!o.changed;
   else if(d.tab!=null)tab=+d.tab;
-  else if(d.char!=null){tab=1;o={...defaults(),char:+d.char,old:o.old}}
+  else if(d.char!=null){tab=1;o={...defaults(),char:+d.char,old:o.old,minimum:o.minimum,budgets:o.budgets}}
   else if(d.pin!=null){
     const i=+d.pin;
     if(!o.pins.delete(i))o.pins.add(i);

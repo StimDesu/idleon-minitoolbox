@@ -105,6 +105,17 @@ a{color:var(--blue)}
 .toolpic{width:50px;height:50px;object-fit:contain;image-rendering:pixelated}
 #past{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:80px;padding:8px}
 @media(max-width:720px){.skill{grid-template-columns:40px 1fr}.task{grid-template-columns:22px 56px minmax(0,1fr)}.skill>div:nth-child(3),.skill button,.task>div:last-child{grid-column:2/-1}.task,.skill{padding:10px 4px;gap:8px}}
+.skillgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:12px}
+.allocation-cell{border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--panel2);overflow-wrap:anywhere;display:flex;flex-direction:column;gap:4px}
+.alloc-title{display:flex;gap:6px;align-items:center;margin-bottom:auto;padding-bottom:4px}
+.alloc-title>div{min-width:0}
+.allocation-cell strong{font-size:18px}
+.allocation-cell.raise strong{color:var(--ok)}
+.allocation-cell.lower strong{color:var(--bad)}
+.allocation input{width:90px}
+.allocation h3{margin:0 auto 0 0}
+@media(max-width:950px){.skillgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.skillgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.alloc-title{align-items:start;flex-direction:column}.allocation-cell{padding:6px}#char{max-width:70vw}}
 </style></head>
 <body><div class="wrap">
 <header><h1>Account Advisor</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>

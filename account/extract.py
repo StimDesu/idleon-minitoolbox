@@ -17,11 +17,13 @@ def clean(v):
 def img(k):
     return a.image('assets/data/'+k+'.png')
 data=dict(order=literal(s,'TalentOrder'),talents={},bubbles=[],stamps=[],icons={})
+r=literal(s,'RANDOlist')
+data['shiny']=[[int(r[90][int(x[5])]) for x in world] for world in literal(s,'PetStats')[:4]]
 sprites=[]
 def add(key,im):
     data['icons'][key]=len(sprites)
     sprites.append(im)
-for i,n in enumerate(names[:615]):
+for i,n in enumerate(names[:659]):
     if not clean(n):continue
     text=desc[i][0][0]
     data['talents'][i]=[clean(n).title(),clean(text),desc[i][1],clean(ru.get(n,'')).capitalize(),clean(ru.get(text,''))]

@@ -5,7 +5,7 @@ const html=require("node:fs").readFileSync(require.resolve("../index.html"),"utf
 // Exercise the published bundle including all inlined calculation modules.
 const data=html.split("<script>const D=")[1].split("</script>")[0];
 const code=html.split('<script id="core">')[1].split("</script>")[0];
-const A=vm.runInNewContext("const D="+data+";"+code+";Advisor");
+const A=vm.runInNewContext("const D="+data+";"+code+";Object.assign(Advisor,{Builds})");
 function fixture(){
  return {CharacterClass_0:40,Lv0_0:[550],SM_0:{588:155},SL_0:{588:110,593:100,539:100},SLpre_0:{588:90,593:50},
    companions:[{id:1,level:1}],Dream:{12:17},TaskZZ4:{6:2},TaskZZ2:{5:{0:0}},OptLacc:{73:38},DungUpg:{5:{1:0}}};
@@ -71,4 +71,55 @@ test("account honors only unlocked stars, no duplicate clicks",()=>{
  const s=A.read(r);
  assert.equal(s.metrics.stars,3);
  assert.ok(!s.stars.some(x=>x.i===0));
+});
+
+test("full plans balance separate pools, both presets, caps and role priorities",()=>{
+ const r=fixture();
+ r.SM_0[621]=60;
+ r.SM_0[632]=70;
+ const s=A.read(JSON.stringify(r)),c=s.chars[0];
+ for(const p of [0,1]){
+  const choices=new Set();
+  for(const mode of [0,1,2]){
+   const plan=A.Builds.calculate(s,c,mode,p,{0:130,3:450,4:420,5:50});
+   assert.equal(plan.pid,c.active^p);
+   for(const x of plan.sections){
+    assert.equal(x.spent+x.remaining,x.base+x.linked);
+    assert.ok(x.remaining>=0);
+    assert.equal(new Set(x.rows.map(r=>r.id)).size,x.rows.length);
+    for(const row of x.rows){
+      assert.ok(row.target>=0&&row.target<=row.cap);
+      assert.equal(row.after,row.target?row.target+row.bonus:0);
+    }
+   }
+   const rows=plan.sections.flatMap(x=>x.rows);
+   choices.add(rows.map(x=>x.target).join());
+   const arc=rows.find(x=>x.id===588);
+   assert.equal(arc.cap,155);
+   assert.equal(arc.n,p?90:110);
+   if(mode===0)assert.equal(arc.after%50,0);
+   assert.equal(rows.filter(x=>x.id>=615).length,2);
+  }
+  assert.equal(choices.size,3);
+ }
+});
+test("minimum excludes inferred points, recalculates Symbols, star grants and manual zero",()=>{
+ const r={...fixture(),CYTalentPoints:[0],CauldronInfo:[],SM_0:{588:155,632:100},SLpre_0:{588:120,593:110}};
+ const s=A.read(JSON.stringify(r)),c=s.chars[0];
+ const plan=(budget,min=true)=>A.Builds.calculate(s,c,0,0,budget,min).sections;
+ const sec=(a,t)=>a.find(x=>x.t===t);
+ assert.equal(sec(plan({}),4).base,230);
+ assert.ok(sec(plan({},false),4).base>230);
+ const a=plan({0:0,3:0}),b=plan({0:500,3:100});
+ assert.equal(sec(a,5).linked,0);
+ assert.ok(sec(b,5).linked>0);
+ const bonus=x=>sec(x,4).rows.find(r=>r.id===588).bonus;
+ assert.equal(bonus(b)-bonus(a),6);
+ assert.equal(sec(plan({4:0}),4).spent,0);
+});
+test("Voidwalker portals unlock only with trial and points from Maestro",()=>{
+ const s=A.read(JSON.stringify({CharacterClass_0:4,Lv0_0:[500],OptLacc:{158:37},SL_0:{45:1,34:100},SM_0:{49:155}}));
+ const v=A.Builds.calculate(s,s.chars[0],0,0,{2:100,3:1}).sections.find(x=>x.t===3);
+ assert.equal(v.linked,1210);
+ assert.equal(v.rows.find(r=>r.id===49).target,150);
 });

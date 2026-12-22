@@ -11,3 +11,11 @@ The static page combines local calculation modules. Build also imports the save 
 - Transfers use SL / SLpre, PlayerStuff and SM, never cross tabs, protect point sources and leave one point. Automatic goals and donors are curated. Free points are entered manually for a selected target. A reset and acceptable stat losses are prerequisites. Current effects are estimates using Library's bonus model. Reimport after a change.
 - The advisor proposes one book, one fleet plan with default parameters, one pet swap and speed purchases selected from one shared kitchen plan. During Daily Shopping Spree only one class is shown using that discount. Other costs use independent class currencies.
 - Alchemy goals show base effects for ten levels. Check current prices, stamp caps and lab connections in game. Slab values are base effects before external multipliers. The estimates do not simulate entire fights or guarantee an optimal build.
+
+## Full builds
+
+The three role plans are independent alternatives for the selected preset. Priorities are heuristics for combat, AFK kills and class skilling. They do not simulate DPS, hotbar placement or map-specific accuracy. The planner uses current SM book caps, both SL allocations, preset-specific bonuses and calculated cap increases. Unopened books and future purchases are not included. Hover over a talent to compare its formula values.
+
+Base pools are estimates using levels and known account bonuses, floored at the larger recorded investment after removing talent grants. Some amplification sources, cards and legacy bonuses are missing. Royal Guardian T5 uses recorded spending only. Minimum mode skips the level estimate. A manual base overrides both modes for one character and tier. The calculation reapplies grants from proposed talents and shares a single budget across all star pages. It keeps Polytheism and the sailing toggle when affordable. Star converters and talents with drawbacks can be left unspent.
+
+CSV export runs in the browser for all characters and modes using the same preset choice and overrides. No save or export is bundled in the repository.

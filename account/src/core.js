@@ -198,6 +198,7 @@ const Advisor=(()=>{
    }
    if(!Object.keys(metrics).length)throw Error("profile");
    s.moves=chars.flatMap(c=>skills(s,c,0,0).moves.map(move=>({c,move}))).sort((a,b)=>a.move.to.targetRank-b.move.to.targetRank);
+   s.buildInfo=Builds.inputs(player,chars,n,(k,...idx)=>k==="companions"?parse(player.companions):get(k,...idx));
    return s;
  }
  return {read,skills,effect,flurboPrice};
