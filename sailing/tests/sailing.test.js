@@ -187,3 +187,18 @@ test("a speed level can triple loot at 400 with research",()=>{
   s.research400=false;
   assert.equal(S.upgrades(s,{...options,upgradeGoal:"loot"}).steps.length,0);
 });
+
+test("eight loot levels consume the sum of all intermediate prices",()=>{
+  const s=read(sample());
+  s.boats=[{...s.boats[0],loot:40}];
+  const prices=[44197,51294,59462,68852,79638,92015,106205,122459];
+  assert.deepEqual(prices.map((_,i)=>S.upgradeCost(0,"loot",40+i,false).cost),prices);
+  for(const gold of [624122,624121]){
+    s.stock=[gold];
+    const p=S.upgrades(s,{...options,upgradeGoal:"loot"});
+    assert.equal(p.steps.length,1);
+    assert.equal(p.steps[0].to,gold===624122?48:47);
+    assert.equal(p.steps[0].total,gold===624122?624122:501663);
+    assert.equal(p.left[0],gold-p.steps[0].total);
+  }
+});

@@ -127,15 +127,31 @@ function upgradePanel(){
       (r.open?button(island(r),"map",r.i):island(r)+" 🔒");
   };
   const action=t=>`#${t.id+1} · ${stat(t.key)} <b>${t.from} → ${t.to}</b>${t.boost?" ×3":""}`;
+  const totals=new Map();
+  for(const t of p.steps){
+    const key=t.id+"-"+t.key,prev=totals.get(key);
+    totals.set(key,{...t,from:prev?.from??t.from,total:(prev?.total||0)+t.total,boost:t.boost||prev?.boost});
+  }
+  const exact=x=>x.toLocaleString(lang,{maximumFractionDigits:2});
+  const price=t=>{
+    const count=t.to-t.from;
+    const label=loot(t.type)+" "+exact(t.total);
+    if(count===1)return label;
+    const levels=Array.from({length:count},(_,i)=>{
+      const n=t.from+i;
+      return `<div>${n} → ${n+1} · ${exact(Sailing.upgradeCost(t.id,t.key,n,s.discount).cost)}</div>`;
+    });
+    return `<details><summary>${label} <small>${tr("Уровней","Levels")} +${count}</small></summary>${levels.join("")}</details>`;
+  };
   const budget=p.stock.map(x=>x*o.spend/100);
   const row=(t,i)=>{
     const need=t.short!=null;
     if(!need)budget[t.type]=Math.max(0,budget[t.type]-t.total);
     return `<tr><td>${i+1}</td><td>${ship(s.boats.find(b=>b.id===t.id))} ${action(t)}</td>
-      <td>${loot(t.type)} ${amount(t.total)}</td><td class="${need?"warn":"ok"}">${amount(need?Math.ceil(t.short):budget[t.type])}</td>
+      <td>${price(t)}</td><td class="${need?"warn":"ok"}">${amount(need?Math.ceil(t.short):budget[t.type])}</td>
       <td>+${pct(t.gain/p.before)}</td><td>${source(t.type)}</td></tr>`;
   };
-  const list=(items,need,offset=0)=>table(["№",tr("Корабль и уровни","Boat and levels"),tr("Цена","Cost"),
+  const list=(items,need,offset=0)=>table(["№",tr("Корабль и уровни","Boat and levels"),tr("Цена за весь шаг","Step total"),
     need?tr("Не хватает","Short by"):tr("Остаток бюджета","Budget left"),tr("Прирост флота","Fleet gain"),tr("Источник","Source")],items.map((t,i)=>row(t,i+offset)));
   const first=p.steps[0];
   return `<h2>${tr("Прокачка кораблей","Boat upgrades")}</h2>
@@ -151,7 +167,11 @@ function upgradePanel(){
     <div class="cards">${p.stock.map((x,i)=>x||p.missing.some(t=>t.type===i)?
       `<div class="box">${loot(i)} ${amount(x)} → ${amount(x*(1-o.spend/100)+p.left[i])}<small>${source(i)}</small></div>`:"").join("")}</div></details>
     <p>${s.discount?tr("Учтена скидка магазина событий. ","Event shop discount applied. "):""}${tr("Приоритет получают уровни с большим приростом на долю запаса. Цены складываются за все указанные уровни. Прирост указан от исходного показателя флота.","Ranks gains per share of stock spent. Prices cover all levels shown. Gains are relative to the starting fleet.")}</p>
-    ${!p.count?tr("Нет подходящих кораблей. Проверь маршруты или смени цель.","No eligible boats. Check routes or change the goal."):first?`<h2 class="ok">${tr("Сначала","First")} · ${action(first)} · ${loot(first.type)} ${amount(first.total)}</h2>
+    ${!p.count?tr("Нет подходящих кораблей. Проверь маршруты или смени цель.","No eligible boats. Check routes or change the goal."):first?`<h2 class="ok">${tr("Сначала","First")} · ${action(first)} · ${loot(first.type)} ${exact(first.total)}</h2>
+    <h3>${tr("До какого уровня качать","Target levels")} · ${tr("весь план","full plan")}</h3>
+    <div class="cards">${[...totals.values()].sort((a,b)=>a.id-b.id).map(t=>`<div class="box">${action(t)}<div>${price(t)}</div></div>`).join("")}</div>
+    <p>${tr("Нажми на сумму, чтобы увидеть цену каждого уровня. Ниже те же покупки по порядку. Если изменил прокачку или потратил ресурсы, загрузи свежее сохранение.","Expand a total for individual prices. The same purchases appear in order below. Reload your save after changing levels or spending resources.")}</p>
+    <h3>${tr("Порядок покупок","Purchase order")}</h3>
     ${list(p.steps.slice(0,10),false)}${p.steps.length>10?`<details><summary>${tr("Остальные шаги","Remaining steps")} · ${p.steps.length-10}</summary>${list(p.steps.slice(10),false,10)}</details>`:""}`:tr("В рамках бюджета нет доступных улучшений для этой цели.","No affordable upgrades for this goal.")}
     ${p.missing.length?`<h2>${tr("На что копить","What to save for")}</h2><p>${tr("После всех покупок, с учётом резерва. Сверху — варианты, на которые собрано больше всего в процентах. Нажми на открытый остров для подбора рейсов.","After the plan, excluding reserves. Closest to affordable first. Select an open island to plan voyages.")}</p>${list(p.missing,true)}`:""}`;
 }
