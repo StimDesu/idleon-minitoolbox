@@ -14,7 +14,10 @@ function royalPanel(nav,t,c,b){
   const currencies=[...new Set(options.map(x=>x.r.currency))];
   const focus=currencies.includes(o.resource)?o.resource:(wait||row)?.r.currency;
   const nodes=D.royal.nodes,linked=t.maps.flatMap(m=>m.nodes);
-  const worlds=[...new Set(nodes.flatMap((id,i)=>id===focus?[Math.floor(i/20)]:[]))];
+  const worlds=Array.from({length:Math.ceil(nodes.length/20)},(_,w)=>w);
+  const preferred=focus==null?0:Math.max(0,Math.floor(nodes.indexOf(focus)/20));
+  const w=worlds.includes(o.world)?o.world:preferred;
+  const worldName=i=>"W"+(i+1)+" · "+esc(D.maps[i*50])+(i>=t.worlds?" 🔒":"");
   const stock=i=>t.equipped?fmt(t.cash[i]):"—";
   const level=id=>t.levels[t.rows.findIndex(r=>r.id===id)]||0;
   const plan=Master.royalOrder(o.royalMode);
@@ -45,11 +48,15 @@ function royalPanel(nav,t,c,b){
     <section class="card"><div class="row-in"><h2>${tr("Добыча аванпостов","Outpost resources")}</h2>
     ${currencies.length?select("resource",tr("Найти ресурс","Find resource"),[[-1,tr("По приоритету","Priority")],...currencies.map(i=>[i,"#"+i+" · "+loc(options.find(x=>x.r.currency===i).r.name)])]):""}</div>
     ${focus!=null?`<p>${res(focus)} · ${tr("В запасе","Stock")} ${stock(focus)} · ${tr("Подключено аванпостов","Connected outposts")} ${t.maps.filter(m=>m.nodes.some(i=>nodes[i]===focus)).length}</p>`:""}
-    ${worlds.map(w=>`<b>W${w+1} ${w>=t.worlds?"🔒":""}</b><div class="scroll"><div class="royal-map">${nodes.map((id,i)=>{
+    <div class="row-in">${select("world",tr("Карта мира","World map"),[[-1,tr("Авто","Auto")+" · "+worldName(preferred)],...worlds.map(i=>[i,worldName(i)])])}
+    ${w!==preferred&&focus!=null?tr("Выбранный ресурс находится в ","Selected resource is in ")+worldName(preferred):""}</div>
+    <div class="scroll"><div class="royal-map">
+    <img src="${D.royal.images?.[w]||'img/world'+(w+1)+'.png'}" alt="${worldName(w)}" width="811" height="433">
+    ${nodes.map((id,i)=>{
       if(id<0||Math.floor(i/20)!==w||!t.currencies[id])return "";
       const [x,y]=D.royal.xy[i];
-      return `<span class="${id===focus?"needed":""}" style="left:${x/9}%;top:${y/5}%" title="#${id} · X ${x} Y ${y}">${icon(t.currencies[id].icon,true)}${linked.includes(i)?"✓":""}</span>`;
-    }).join("")}</div></div>`).join("")}
+      return `<span class="${id===focus?"needed":""}" style="left:${100*(x+14-75)/811}%;top:${100*(y+12-27)/433}%" title="#${id} · X ${x} Y ${y}">${icon(t.currencies[id].icon,true)}${linked.includes(i)?"<b>✓</b>":""}</span>`;
+    }).join("")}</div></div>
     <small>${tr("Рамка — нужный ресурс, ✓ — узел уже подключён. Схема показывает расположение, доступность по радиусу проверь в игре.","Outlined nodes match your selection. ✓ indicates an existing link. Check range in game.")}</small>
     ${listTable([tr("Карта","Map"),tr("Слоты отряда","Unit slots"),tr("Подключено","Connected")],t.maps.map(m=>["W"+(1+Math.floor(m.i/50))+" · "+esc(m.name),m.slots,m.nodes.map(i=>res(nodes[i])).join(" ")||"—"]))}</section>
     <section class="card"><div class="row-in"><h2>${tr("Таланты Стража","Guardian talents")}</h2>

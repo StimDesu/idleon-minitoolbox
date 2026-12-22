@@ -22,7 +22,7 @@ const icon=(id,small=false)=>`<span class="icon ${small?"mini":""}"><span class=
 const listTable=(headers,rows)=>`<div class="scroll"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 function defaults(){
   tab=Math.max(0,s.trees.findIndex(t=>t.owners.length&&t.known));
-  return {royalMode:0,resource:-1,owner:0,preset:0,mode:0,steps:40,reserve:10,view:0,extra:0,stacks:10,points:50,titan:0};
+  return {royalMode:0,world:-1,resource:-1,owner:0,preset:0,mode:0,steps:40,reserve:10,view:0,extra:0,stacks:10,points:50,titan:0};
 }
 function label(t){
   return `<b>${loc(t.name)}</b>${lang==="ru"&&t.name[1]?`<small>${esc(t.name[0])}</small>`:""}`;
@@ -201,6 +201,7 @@ $("#main").onchange=({target:t})=>{
   if(t.tagName==="SELECT")o[t.id]=+t.value;
   else if(t.type==="number")o[t.id]=Math.max(+t.min,Math.min(+t.max,Math.round(+t.value)));
   else return;
+  if(t.id==="resource")o.world=-1;
   if(t.id==="owner"||t.id==="preset")o.extra=0;
   render();
 };

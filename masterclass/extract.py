@@ -66,6 +66,8 @@ for pos,i in enumerate(order):
 data['trees'].append(dict(rows=rows,currencies=currencies))
 data['royal']=dict(jelly=list(map(float,L('Research')[47])),xy=[row[:2] for row in L('RoyalResources')],nodes=[int(row[3]) for row in L('RoyalResources')],
                    talents=list(map(int,L('TalentOrder')[225:240])))
+for world in range(1,1+(len(data['royal']['nodes'])+19)//20):
+    img('UImap'+str(world)).save(root/'img'/f'world{world}.png',optimize=True)
 sheet=Image.new('RGBA',(72*18,72*((len(icons)+17)//18)))
 for i,im in enumerate(icons):
     assert max(im.size)<=72
