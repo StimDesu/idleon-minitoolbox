@@ -170,7 +170,39 @@ const Builds=(()=>{
      r.page=sec.t===5?starPage(r.id):sec.t+1;
      r.slot=D.order.indexOf(r.id,sec.t===5?615:15*(c.tabs[sec.t]-1))%15+1;
    }
-   return {sections:sections.sort((a,b)=>a.t-b.t),pid,mode};
+   return {bar:hotbar(sections,mode,c.bars[preset]),sections:sections.sort((a,b)=>a.t-b.t),pid,mode};
+ }
+ // Auto checks the first four pages in order. AFK damage and kill factors
+ // multiply across all pages. Utility actions are deliberately opt-in.
+ const active=[
+   168,167,227,165,318,498,529,198,423,302,19,
+   94,273,288,490,481,526,315,135,107,468,
+   525,482,527,480,497,467,495,496,466,465,
+   316,317,360,286,285,362,363,361,300,301,270,
+   120,121,136,137,105,106,91,90,46,15,30,451,450,122
+ ];
+ const controls=[585,588,195,420,225,586,196,421,226,234,429];
+ const jobs=[94,273,100,115,460,635,310,130,639,370,586,196,421,226];
+ function hotbar(sections,mode,current){
+   const learned=new Map(sections.flatMap(x=>x.rows).filter(r=>r.target>0&&D.moves[r.id]).map(r=>[r.id,r]));
+   const attacks=[...learned.keys()].filter(id=>{
+     const [activity,d,k]=D.moves[id];
+     return activity===0&&(d>1||k>1);
+   });
+   const weight=id=>{
+     const [,d,k]=D.moves[id],lv=learned.get(id).after;
+     return d*k*(1+lv/(lv+100))**((d>1)+(k>1));
+   };
+   // Keep short cooldown loops free of filler casts once the core is learned.
+   const rotation=[529,481,526,525].every(id=>learned.has(id))?[529,490,481,525,526,482]:
+     [168,167,165,120].every(id=>learned.has(id))?[168,167,227,165,94,120,121]:active;
+   const priority=mode===2?jobs:mode===1?attacks.sort((a,b)=>weight(b)-weight(a)):[...rotation,...controls];
+   const slots=priority.filter(id=>learned.has(id)).slice(0,24).map((id,i)=>{
+     const row=learned.get(id),from=current?.indexOf(id)??-1;
+     return {id,index:i,from,level:row.after,unlock:!row.n,manual:D.moves[id][0]===-2};
+   });
+   const extra=(current||[]).flatMap((id,index)=>id!=null&&!slots.some(x=>x.id===id)?[{id,index}]:[]);
+   return {slots,extra,known:current!=null};
  }
  return {inputs,calculate};
 })();

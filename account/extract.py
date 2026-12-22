@@ -1,6 +1,6 @@
 """Run with the IdleOn installation path and sibling RU translation checkout."""
 from pathlib import Path
-import sys,json
+import sys,json,re
 from PIL import Image
 root=Path(__file__).resolve().parent
 sys.path.insert(0,str(root.parent/'shared'))
@@ -19,6 +19,13 @@ def img(k):
 data=dict(order=literal(s,'TalentOrder'),talents={},bubbles=[],stamps=[],icons={})
 r=literal(s,'RANDOlist')
 data['shiny']=[[int(r[90][int(x[5])]) for x in world] for world in literal(s,'PetStats')[:4]]
+# Only talents with an attack definition can be assigned to the bar.
+moves=dict(re.findall(r'\.addAtkMoveDef\("([^"]+)",\{([^}]+)\}',s))
+data['moves']={}
+for i,name in enumerate(names[:659]):
+    if name not in moves or i not in data['order']:continue
+    values=dict(pair.split(':') for pair in moves[name].split(','))
+    data['moves'][i]=[float(values[k]) for k in ('AFKactivity','D','K')]
 sprites=[]
 def add(key,im):
     data['icons'][key]=len(sprites)

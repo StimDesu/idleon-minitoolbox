@@ -123,3 +123,26 @@ test("Voidwalker portals unlock only with trial and points from Maestro",()=>{
  assert.equal(v.linked,1210);
  assert.equal(v.rows.find(r=>r.id===49).target,150);
 });
+
+test("bar tracks preset slots, keeps manual controls and skips unlearned moves",()=>{
+ const r={...fixture(),AttackLoadout_0:JSON.stringify([[529,"Null",481],[585]]),AttackLoadoutpre_0:[[481,529]]};
+ const s=A.read(JSON.stringify(r)),c=s.chars[0];
+ const bar=(preset,mode,budget={2:1500,3:1500,4:1300})=>A.Builds.calculate(s,c,mode,preset,budget).bar;
+ const a=bar(0,0),b=bar(1,0);
+ assert.equal(a.slots[0].id,529);
+ assert.equal(a.slots[0].from,0);
+ assert.equal(b.slots[0].from,1);
+ assert.equal(a.slots.find(x=>x.id===585).from,6);
+ assert.ok(a.slots.find(x=>x.id===585).manual);
+ assert.ok(a.slots.find(x=>x.id===525).index<a.slots.find(x=>x.id===526).index);
+ assert.equal(bar(0,0,{2:0,3:0,4:0}).slots.length,0);
+ assert.ok(bar(0,1).slots.some(x=>x.id===480));
+ assert.ok(!bar(0,1).slots.some(x=>[585,490].includes(x.id)));
+});
+test("profession bar keeps sampling separate from attack moves and storage",()=>{
+ const r={...fixture(),SM_0:{635:1,634:1},SL_0:{460:1,635:1,634:1}};
+ const s=A.read(JSON.stringify(r));
+ const {bar}=A.Builds.calculate(s,s.chars[0],2,0,{1:1500,4:0,5:100});
+ assert.equal(bar.known,false);
+ assert.deepEqual(Array.from(bar.slots,x=>x.id),[460,635]);
+});

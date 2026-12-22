@@ -198,6 +198,13 @@ const Advisor=(()=>{
    }
    if(!Object.keys(metrics).length)throw Error("profile");
    s.moves=chars.flatMap(c=>skills(s,c,0,0).moves.map(move=>({c,move}))).sort((a,b)=>a.move.to.targetRank-b.move.to.targetRank);
+   for(const c of chars)c.bars=["AttackLoadout_","AttackLoadoutpre_"].map(prefix=>{
+     const raw=get(prefix+c.i);
+     return raw==null?null:list(raw).slice(0,10).flatMap(page=>{
+       const slots=list(page);
+       return Array.from({length:6},(_,i)=>D.moves[Number(slots[i])]?Number(slots[i]):null);
+     });
+   });
    s.buildInfo=Builds.inputs(player,chars,n,(k,...idx)=>k==="companions"?parse(player.companions):get(k,...idx));
    return s;
  }

@@ -14,8 +14,12 @@ The static page combines local calculation modules. Build also imports the save 
 
 ## Full builds
 
-The three role plans are independent alternatives for the selected preset. Priorities are heuristics for combat, AFK kills and class skilling. They do not simulate DPS, hotbar placement or map-specific accuracy. The planner uses current SM book caps, both SL allocations, preset-specific bonuses and calculated cap increases. Unopened books and future purchases are not included. Hover over a talent to compare its formula values.
+The three role plans are independent alternatives for the selected preset. Priorities are heuristics for combat, AFK kills and class skilling. They do not simulate DPS or map-specific accuracy. The planner uses current SM book caps, both SL allocations, preset-specific bonuses and calculated cap increases. Unopened books and future purchases are not included. Hover over a talent to compare its formula values.
 
 Base pools are estimates using levels and known account bonuses, floored at the larger recorded investment after removing talent grants. Some amplification sources, cards and legacy bonuses are missing. Royal Guardian T5 uses recorded spending only. Minimum mode skips the level estimate. A manual base overrides both modes for one character and tier. The calculation reapplies grants from proposed talents and shares a single budget across all star pages. It keeps Polytheism and the sailing toggle when affordable. Star converters and talents with drawbacks can be left unspent.
 
 CSV export runs in the browser for all characters and modes using the same preset choice and overrides. No save or export is bundled in the repository.
+
+## Skill bars
+
+Attack definitions from the installed game gate all recommendations. Active priorities are curated for farming with short loops for Raise Dead and Orb of Remembrance. Auto scans four pages of six slots in order. Special controls with activity -2 require manual input. AFK includes all learned combat moves with D or K above 1 and sorts their individual factors for convenience. Order does not change the AFK product. Skilling prioritizes buffs, resource actions and sampling. The selected preset supplies the saved positions via AttackLoadout or AttackLoadoutpre. The CSV bar columns use one-based pages and slots.

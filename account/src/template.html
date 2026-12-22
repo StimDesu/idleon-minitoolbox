@@ -116,6 +116,15 @@ a{color:var(--blue)}
 .allocation h3{margin:0 auto 0 0}
 @media(max-width:950px){.skillgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.skillgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.alloc-title{align-items:start;flex-direction:column}.allocation-cell{padding:6px}#char{max-width:70vw}}
+.bargrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.barplan h4{margin:12px 0 6px}
+.barcell{border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.barslot{display:flex;align-items:center;gap:7px}
+.barslot>b{color:var(--blue);font-size:16px}
+.barcell .manual{color:var(--act)}
+.barcell .barstate{margin-top:auto;color:var(--blue)}
+@media(max-width:900px){.bargrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:485px){.bargrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body><div class="wrap">
 <header><h1>Account Advisor</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>

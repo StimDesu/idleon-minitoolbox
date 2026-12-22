@@ -44,16 +44,63 @@ function buildPanel(){
  <span>${tr("Сейчас → <b>вложить всего</b> / предел с книгами · Lv с бонусами","Current → <b>target points</b> / cap with books · Lv with bonuses")}</span></div>
  <details><summary>${tr("Как сверить очки с игрой","Checking the budget in game")}</summary>
  <p>${tr("Режим «Только подтверждённые очки» берёт минимум по вложениям без расчётных свободных очков. Ручная база важнее обоих режимов. JSON не всегда содержит точный остаток. Берём большее из расчёта по уровням и бонусам и минимума по обоим пресетам. Некоторые усилители могут быть пропущены. После сброса введи доступные очки без прибавки от связанных талантов в поле «База». Поправка действует на три сборки персонажа до смены профиля или перезагрузки. Остатки разных вкладок не складываются. Все страницы ★ используют общий запас.","Use invested minimum skips estimated extra points. Manual entries override both modes. Free points may be unavailable in the save. We use the higher of the level and bonus estimate and the minimum implied by both presets. Some multipliers may be missing. After a reset, enter the available points excluding talent grants in Base. Overrides apply to all three builds for this character until reload or profile change. Tabs have separate pools. Star pages share one pool.")}</p></details></section>
+ ${barView(plan)}
  ${plan.sections.map(section).join("")}`;
 }
 function exportBuilds(){
- const rows=[["Character","Class","Preset","Build","Tab","Slot","Talent","Talent RU","Current","Target","Change","Cap","Effective","Budget","Left","Base source"]];
+ const rows=[["Character","Class","Preset","Build","Tab","Slot","Talent","Talent RU","Current","Target","Change","Cap","Effective","Budget","Left","Base source","Bar page","Bar slot","Manual"]];
  for(const c of s.chars)roles().forEach((role,i)=>{
    const plan=buildFor(c,i);
-   for(const x of plan.sections)for(const r of x.rows)rows.push([c.name,D.classes[c.c],"P"+(plan.pid+1),role,(x.t===5?"★":"T")+r.page,r.slot,r.talent[0],r.talent[3]||r.talent[0],r.n,r.target,r.target-r.n,r.cap,r.after,x.base+x.linked,x.remaining,x.manual?"manual":x.minimum?"minimum":"estimate"]);
+   const bar=new Map(plan.bar.slots.map(x=>[x.id,[1+Math.floor(x.index/6),1+x.index%6,x.manual?"Yes":"No"]]));
+   for(const x of plan.sections)for(const r of x.rows)rows.push([c.name,D.classes[c.c],"P"+(plan.pid+1),role,(x.t===5?"★":"T")+r.page,r.slot,r.talent[0],r.talent[3]||r.talent[0],r.n,r.target,r.target-r.n,r.cap,r.after,x.base+x.linked,x.remaining,x.manual?"manual":x.minimum?"minimum":"estimate",...(bar.get(r.id)||["","",""])]);
  });
  const cell=v=>typeof v==="number"?v:'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"';
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
  a.download="IdleOn-builds.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+
+function barView(plan){
+ const {slots,known,extra}=plan.bar;
+ const pos=i=>(1+Math.floor(i/6))+"."+(1+i%6);
+ const info=tr([
+   "Автобой ищет первый доступный навык слева направо на страницах 1–4. В начале стоят ключевые умения класса. Метка «Вручную» означает, что автобой навык не запускает.",
+   "Для АФК важен набор атак на всех страницах. Порядок не меняет бонус. Сначала показаны атаки с большим вкладом по коэффициентам урона и убийств. Если они уже на панели, переставлять их не нужно.",
+   "Выбирай навык под текущий ресурс. Перед пробой принтера активируй подходящие усиления. Сбор ловушек и другие действия по ситуации запускай вручную."
+ ],[
+   "Auto checks pages 1–4 from left to right for the first usable skill. Class mechanics come first. Auto skips skills marked Manual.",
+   "AFK counts attacks on all pages regardless of order. Higher damage and kill factors are listed first. No need to move attacks already on the bar.",
+   "Use the skill for your current resource. Activate relevant buffs before sampling. Trigger trap collection and other situational actions manually."
+ ])[plan.mode];
+ const has=id=>slots.some(x=>x.id===id);
+ const form=[585,195,420].find(has);
+ const notes=[];
+ if(form)notes.push(tr("Для фарма в особой форме сначала вручную нажми ","For special-form farming, first manually activate ")+title(D.talents[form])+".");
+ if(has(588))notes.push(tr("Используй Arcane Crystals после заполнения заряда.","Use Arcane Crystals once charged."));
+ if(plan.mode===0&&has(529)&&has(525)&&has(526))notes.push(tr("Raise Dead стоит первым для быстрого возрождения. Chemical Warfare накладывает яд перед Flatulent Spirit. Базовые атаки мага пропущены, чтобы сократить цикл.","Raise Dead leads for faster respawns. Chemical Warfare applies poison before Flatulent Spirit. Basic mage spells are omitted to keep the loop short."));
+ if(plan.mode===0&&has(168)&&has(167))notes.push(tr("Сначала запусти Orb of Remembrance, затем Divine Intervention для возрождения после зачистки карты.","Start Orb of Remembrance, then Divine Intervention for respawns after a full clear."));
+ if(has(490))notes.push(tr("Если копишь Cranium Cooking для отдельного захода, убери его с панели автобоя.","Remove Cranium Cooking from Auto if saving it for a dedicated run."));
+ if(has(100))notes.push(tr("Big Pick — добыча руды.","Big Pick for mining."));
+ if(has(115))notes.push(tr("Worming Undercover — рыбалка.","Worming Undercover for fishing."));
+ if(has(460))notes.push(tr("Log on Logs — рубка деревьев.","Log on Logs for chopping."));
+ const cell=x=>{
+   const t=D.talents[x.id];
+   const status=!known?"":x.from<0?tr("Добавить","Add"):plan.mode===1?tr("На панели","On bar"):x.from===x.index?tr("На месте","In place"):tr("Сейчас ","Now ")+pos(x.from);
+   return `<div class="barcell" title="${effect({talent:t,bonus:0},x.level,x.level)}">
+   <div class="barslot"><b>${1+x.index%6}</b>${icon(x.id,true)}<small>Lv ${x.level}</small></div>
+   <div>${name(t)}</div>
+   ${x.manual?`<small class="manual">${tr("Вручную","Manual")}</small>`:""}
+   <small class="barstate">${x.unlock?tr("Сначала изучить","Learn first"):status}</small></div>`;
+ };
+ return `<section class="card barplan"><h3>${tr("Панель быстрого доступа","Skill bar")} · P${plan.pid+1}</h3>
+ <p>${info}</p>
+ ${!slots.length?tr("В этой сборке пока нет подходящих изученных навыков.","No suitable learned skills in this build yet."):""}
+ ${Array.from({length:Math.ceil(slots.length/6)},(_,i)=>`<h4>${tr("Страница","Page")} ${i+1}</h4>
+ <div class="bargrid">${slots.slice(i*6,i*6+6).map(cell).join("")}</div>`).join("")}
+ ${notes.length?`<p>${notes.join(" ")}</p>`:""}
+ ${!known?tr("В JSON нет панели этого пресета. Показан рекомендуемый порядок.","No saved bar for this preset. Showing recommended order."):""}
+ ${extra.length?`<details><summary>${tr("Уже на панели, вне рекомендации","On your bar, outside this recommendation")} · ${extra.length}</summary>
+ <p>${tr("Первая цифра — страница, вторая — ячейка. Полезные ручные навыки можно оставить на свободных местах.","Page.slot in the save. Keep useful manual actions in spare slots.")}</p>
+ <div class="row-in">${extra.map(x=>`<span class="barslot">${pos(x.index)} ${icon(x.id,true)} ${title(D.talents[x.id])}</span>`).join("")}</div></details>`:""}
+ </section>`;
 }
