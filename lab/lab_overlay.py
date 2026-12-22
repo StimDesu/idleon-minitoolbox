@@ -91,8 +91,8 @@ class Tracker:
         return round(float(np.median(group))) if len(group)>=2 else None
 
 
-def game_rect():
-    hwnd = user.GetForegroundWindow()
+def game_rect(hwnd=None):
+    hwnd = hwnd or user.GetForegroundWindow()
     pid = wt.DWORD()
     user.GetWindowThreadProcessId(hwnd,ct.byref(pid))
     handle = kernel.OpenProcess(0x1000,False,pid)
@@ -110,11 +110,36 @@ def game_rect():
     r,pt = wt.RECT(),wt.POINT()
     user.GetClientRect(hwnd,ct.byref(r))
     user.ClientToScreen(hwnd,ct.byref(pt))
-    scale = min(r.right/960,r.bottom/540)
-    if scale < .5:
+    if r.right < 480 or r.bottom < 270:
         return None
-    w,h = round(scale*960),round(scale*540)
-    return pt.x+(r.right-w)//2,pt.y+(r.bottom-h)//2,w,h
+    return pt.x,pt.y,r.right,r.bottom
+
+
+def focus_game():
+    hwnd=user.FindWindowW(None,'Legends Of Idleon')
+    if hwnd and game_rect(hwnd):
+        if user.IsIconic(hwnd):
+            user.ShowWindow(hwnd,9)
+        user.SetForegroundWindow(hwnd)
+
+
+def locate_canvas(tracker, image, previous=None):
+    """Match the game, accounting for custom title bars and letterboxing."""
+    width,height=image.size
+    for top in dict.fromkeys([previous,32,0,40,48,64,24]):
+        if top is None:
+            continue
+        scale=min(width/960,(height-top)/540)
+        w,h=round(scale*960),round(scale*540)
+        x,y=(width-w)//2,top+(height-top-h)//2
+        pan=tracker.locate(image.crop((x,y,x+w,y+h)))
+        if pan is not None:
+            return top,(x,y,w,h),pan
+    return None
+
+
+def first_move(steps):
+    return next((i for i,s in enumerate(steps) if s.get('start')!=s['end']),0)
 
 
 class Guide:
@@ -123,7 +148,8 @@ class Guide:
         self.tracker=Tracker()
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
         self.steps=load(path)
-        self.index=0
+        self.index=first_move(self.steps)
+        self.bar=None
         self.visible=True
         self.keys=set()
         self.last=None
@@ -135,9 +161,14 @@ class Guide:
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',font=('Segoe UI',11)).pack()
         tk.Label(root,text='Открой лабораторию в игре. Голубой круг — позиция из JSON.\n'
                  'Перетащи персонажа к жёлтому прицелу. Листай карту в игре.\n'
-                 'F8 — следующий   F7 — назад   F9 — скрыть   F10 — выход\n'
+                 'Ctrl + → вперёд    Ctrl + ← назад    Ctrl + ↑ скрыть / показать\n'
                  'Шаги подтверждаются вручную. Исходные места взяты из снимка.',
                  bg='#101e31',fg='white',justify='left').pack(padx=16,pady=10)
+        controls=tk.Frame(root,bg='#101e31')
+        controls.pack()
+        for title,step in [('← Назад',-1),('Далее →',1)]:
+            tk.Button(controls,text=title,command=lambda d=step:self.advance(d)).pack(side='left',padx=4)
+        tk.Button(controls,text='Перейти в игру',command=focus_game).pack(side='left',padx=4)
         tk.Button(root,text='Открыть другой маршрут',command=self.change).pack(pady=8)
         self.win=tk.Toplevel(root)
         self.win.withdraw()
@@ -160,38 +191,45 @@ class Guide:
         if path:
             try:
                 self.steps=load(path)
-                self.index=0
+                self.index=first_move(self.steps)
                 self.last=None
             except Exception as e:
                 messagebox.showerror('Маршрут',str(e))
 
+    def advance(self,delta):
+        self.index=max(0,min(len(self.steps),self.index+delta))
+
     def tick(self):
         rect=game_rect()
-        keys={i for i in range(7,11) if user.GetAsyncKeyState(111+i)&0x8000}
+        keys={i for i in (37,38,39) if user.GetAsyncKeyState(i)&0x8000}
         pressed=keys-self.keys
         self.keys=keys
-        if rect:
-            if 10 in pressed:
-                self.root.destroy()
-                return
-            if 9 in pressed:
+        if rect and user.GetAsyncKeyState(17)&0x8000:
+            if 38 in pressed:
                 self.visible=not self.visible
-            self.index=max(0,min(len(self.steps),self.index+(8 in pressed)-(7 in pressed)))
+            self.advance((39 in pressed)-(37 in pressed))
         pan=None
         if rect and self.visible:
             x,y,w,h=rect
             try:
                 shot=self.capture.grab((x,y,x+w,y+h))
-                pan=self.tracker.locate(Image.frombytes('RGB',(w,h),shot.bgra,'raw','BGRX'))
+                image=Image.frombytes('RGB',(w,h),shot.bgra,'raw','BGRX')
+                found=locate_canvas(self.tracker,image,self.bar)
+                if found:
+                    self.bar,(left,top,w,h),pan=found
+                    x,y=x+left,y+top
+                    rect=(x,y,w,h)
             except mss.exception.ScreenShotError:
                 pass
         if pan is None:
-            self.win.withdraw()
+            if self.last is not None:
+                self.win.withdraw()
             self.last=None
         else:
             if self.last is None:
                 self.win.geometry('%dx%d%+d%+d'%(w,h,x,y))
                 self.win.deiconify()
+                self.win.update_idletasks()
                 self.apply_style()
             user.SetWindowPos(self.hwnd,-1,x,y,w,h,0x10|0x40)
             cursor=wt.POINT()
@@ -201,9 +239,9 @@ class Guide:
             if state!=self.last:
                 self.draw(w/960,pan,mouse)
                 self.last=state
-        self.status.set(('Скрыто · F9' if not self.visible else 'Жду окно лаборатории' if pan is None else 'Карта найдена')+
+        self.status.set(('Скрыто · Ctrl + ↑' if not self.visible else 'Переключись в окно игры' if not rect else 'Открой плату лаборатории' if pan is None else 'Карта найдена')+
                         ' · %d/%d'%(self.index,len(self.steps)))
-        self.root.after(55 if rect else 300,self.tick)
+        self.root.after(40 if rect and pan is not None else 200,self.tick)
 
     def draw(self,k,pan,mouse):
         c=self.canvas
@@ -217,12 +255,12 @@ class Guide:
             c.tag_lower(c.create_rectangle(a-5,b-3,d+5,e+3,fill='#101626',outline=col),item)
         gold,blue='#ffda47','#48faff'
         if self.index==len(self.steps):
-            label(390,28,'Все шаги отмечены · проверь связи в игре · F7 назад · F10 выход',gold)
+            label(390,28,'Все шаги отмечены · проверь связи в игре · Ctrl + ← назад',gold)
             return
         s=self.steps[self.index]
         x,y=s['end']
         dx,dy=x-mouse[0],y-mouse[1]
-        title='%d/%d   #%d %s   →   X %d  Y %d   ·   F7 / F8   ·   F9 скрыть   F10 выход'%(
+        title='%d/%d   #%d %s   →   X %d  Y %d   ·   Ctrl + ← / →   ·   Ctrl + ↑ скрыть'%(
             self.index+1,len(self.steps),s['slot'],s['name'],x,y)
         if s.get('temporary'):
             title='ЭТАП · '+title
@@ -269,6 +307,7 @@ if __name__=='__main__':
         try:
             guide=Guide(root,path)
             root.deiconify()
+            root.after(650,focus_game)
             root.mainloop()
         except Exception as exc:
             messagebox.showerror('Лаборатория',str(exc))
