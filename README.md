@@ -7,6 +7,7 @@ raw save JSON) and the language once; every tool gets them.
 
 | Folder | Tool | Page |
 |---|---|---|
+| [account/](account/) | Account Advisor, cross-world priorities, talent transfers and save comparison | [/account/](https://stimdesu.github.io/idleon-minitoolbox/account/) |
 | [craft/](craft/) | Craft Planner: anvil crafts, materials, forge smelting | [/craft/](https://stimdesu.github.io/idleon-minitoolbox/craft/) |
 | [masterclass/](masterclass/) | MasterClass Advisor, class upgrades, resources and talent comparisons | [/masterclass/](https://stimdesu.github.io/idleon-minitoolbox/masterclass/) |
 | [library/](library/) | Library Advisor, character and preset priorities, talent breakpoints and checkout timing | [/library/](https://stimdesu.github.io/idleon-minitoolbox/library/) |

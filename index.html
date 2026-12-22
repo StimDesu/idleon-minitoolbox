@@ -147,6 +147,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 // into each tool's page: hide its own header, hand it the account and switch its language.
 // The same works in a local preview (python -m http.server in the repository root).
 const TOOLS = [
+  { id:"account", icon:"account.png", url:"account/", hashNick:true,
+    langKey:"aa-lang", srcKey:"aa-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
+    nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
+    en:{ name:"Account Advisor", desc:"Your next upgrades across worlds, talent point transfers and save comparison." },
+    ru:{ name:"Развитие аккаунта", desc:"Порядок улучшений, перенос очков талантов и сравнение двух сохранений." },
+    tags:["nick","raw","enru"] },
   { id:"craft", icon:"craft.png", url:"craft/", hashNick:true,
     langKey:"cp-lang", srcKey:"cp-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
@@ -336,12 +342,51 @@ function render(){
   if (t) { $("#ext").href = toolUrl(t); $("#ext").title = L.ext; }
   document.title = t ? `${t[lang].name} · IdleOn miniToolBox` : "IdleOn miniToolBox";
 }
+// Allow only known actions from account links. Wait for the tool to finish profile loading.
+function focusAdvice(id,args){
+  const hash=location.hash;
+  let left=100;
+  function apply(){
+    if(location.hash!==hash||--left<0)return;
+    const doc=frames[id]?.contentDocument;
+    const retry=()=>setTimeout(apply,100);
+    if(!doc)return retry();
+    let target;
+    if(id==="masterclass"&&/^[012]$/.test(args[0])){
+      const b=doc.querySelector('button[data-tab="'+args[0]+'"]');
+      if(!b)return retry();
+      b.click();doc.querySelector('[data-view="0"]')?.click();
+      target=doc.querySelector("#mode");
+    }else if(id==="library"&&/^\d+$/.test(args[0])){
+      if(!doc.querySelector("#char"))return retry();
+      doc.querySelector('[data-tab="0"]')?.click();
+      for(const [key,value] of [["char",args[0]],["goal","0"],["preset","2"]]){
+        const sel=doc.querySelector("#"+key);sel.value=value;sel.dispatchEvent(new Event("change",{bubbles:true}));
+      }
+      target=doc.querySelector("#query");
+      try{target.value=decodeURIComponent(args[1]||"").slice(0,90)}catch{target.value=""}
+      target.dispatchEvent(new Event("input",{bubbles:true}));
+    }else if(id==="cook"){
+      target=doc.querySelector("#spicePlan:not([hidden])");
+      if(!target)return retry();
+      target.querySelector("#petTabs button")?.click();
+    }else if(id==="sail"){
+      const b=doc.querySelector('[data-tab="0"]');if(!b)return retry();
+      b.click();target=doc.querySelector("#mode");
+    }
+    target?.scrollIntoView({block:"center"});
+  }
+  apply();
+}
 function route(){
-  const id = location.hash.slice(1) || "home";
+  const [id, ...args] = (location.hash.slice(1) || "home").split("/");
   const t = TOOLS.find(x => x.id === id);
   view = t ? id : "home";
   $("#home").hidden = !!t; $("#frames").hidden = !t;
-  if (t) openTool(t);
+  if (t) {
+    openTool(t);
+    if(args.length)focusAdvice(t.id,args);
+  }
   store.set("tb-view", view);
   render();
 }

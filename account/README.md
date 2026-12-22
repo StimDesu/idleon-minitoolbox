@@ -1,0 +1,13 @@
+# Account Advisor
+
+Build with `python account/build.py` from the repository root, then run `node --test account/tests/account.test.js`. Rebuild after changing Library, MasterClass, Sailing, Cooking or Star Chart. To refresh sprites, run `python account/extract.py "<game folder>"` with Pillow and the sibling IdleOn-Rusificator translation checkout.
+
+The static page combines local calculation modules. Build also imports the save parser and kitchen formulas from Cooking. Comparison data lives in the current page. The hub's usual storage and nickname import handle the primary profile.
+
+## Decision rules
+
+- The order is editorial. Shared talent sources come first, followed by transfers, books, class purchases, constellations, fleet and cooking. Purchases, waiting and longer-term targets are separate. No common exchange rate is assumed across currencies.
+- Merit availability uses TaskZZ4 and TaskZZ2. Dungeon talent purchases use DungUpg[5][1], OptLacc[73] and PassiveStatCost2. The budget buys only affordable levels. Projected point grants apply independently per eligible character and tab. Standard T4 grants are excluded for Voidwalker.
+- Transfers use SL / SLpre, PlayerStuff and SM, never cross tabs, protect point sources and leave one point. Automatic goals and donors are curated. Free points are entered manually for a selected target. A reset and acceptable stat losses are prerequisites. Current effects are estimates using Library's bonus model. Reimport after a change.
+- The advisor proposes one book, one fleet plan with default parameters, one pet swap and speed purchases selected from one shared kitchen plan. During Daily Shopping Spree only one class is shown using that discount. Other costs use independent class currencies.
+- Alchemy goals show base effects for ten levels. Check current prices, stamp caps and lab connections in game. Slab values are base effects before external multipliers. The estimates do not simulate entire fights or guarantee an optimal build.
