@@ -1,0 +1,275 @@
+"""Stand-alone Windows Lab guide. Reads only the visible client and exported plan."""
+import ctypes as ct
+from ctypes import wintypes as wt
+import json
+from pathlib import Path
+import sys
+import tkinter as tk
+from tkinter import filedialog, messagebox
+
+import mss
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+KEY = '#ff00ff'
+
+
+def load(path):
+    if Path(path).stat().st_size > 100000:
+        raise ValueError('Выберите экспорт idleon-lab-route, а не сохранение игры.')
+    data = json.loads(Path(path).read_text('utf-8-sig'))
+    if data.get('format') != 'idleon-lab-route-v1':
+        raise ValueError('Нужен маршрут из оптимизатора лаборатории.')
+    steps = data['steps']
+    if not 1 <= len(steps) <= 30:
+        raise ValueError('Нет подходящих шагов.')
+    for s in steps:
+        if not isinstance(s['slot'], int) or not 1 <= s['slot'] <= 30:
+            raise ValueError('Неверный номер персонажа.')
+        s['name'] = ' '.join(str(s['name']).split())[:36]
+        for p in (s.get('start'), s['end']):
+            if p is not None and not (0 <= p[0] <= 2110 and 0 <= p[1] <= 470):
+                raise ValueError('Координаты вне лаборатории.')
+        if s['end'] is None:
+            raise ValueError('Не указана цель.')
+    return split_moves(steps)
+
+
+def split_moves(steps):
+    # The side panel leaves only 771 game pixels visible. Keep both ends of a
+    # drag on screen and avoid placing intermediate stops on other characters.
+    layout = json.loads((HERE/'data/lab-layout.json').read_text('utf8'))
+    obstacles = [(b['x'], b['y']) for b in layout['bonuses'] + layout['jewels']]
+    occupied = [p for s in steps for p in (s.get('start'),s['end']) if p]
+    result = []
+    for step in steps:
+        start, end = step.get('start'), step['end']
+        while start and abs(start[0]-end[0]) > 650:
+            direction = 1 if end[0] > start[0] else -1
+            aim = start[0] + direction * min(500,abs(start[0]-end[0])//2)
+            free = ([x,y] for x in range(aim-140,aim+141,10) for y in range(95,436,10)
+                    if all(abs(x-u)>50 or abs(y-v)>52 for u,v in obstacles+occupied))
+            stop = min(free,key=lambda p:abs(p[0]-aim)+abs(p[1]-240),default=None)
+            if stop is None:
+                break
+            result.append(dict(step,start=start,end=stop,temporary=True))
+            start=stop
+        result.append(dict(step,start=start))
+    return result
+
+
+class Tracker:
+    """Find horizontal pan by matching independent bonus sprites at their fixed heights."""
+    def __init__(self):
+        layout = json.loads((HERE/'data/lab-layout.json').read_text('utf8'))
+        self.tiles = []
+        for b in layout['bonuses']:
+            im = Image.open(HERE/'assets/idleon'/('LabBonus%d.png' % b['id'])).convert('RGBA')
+            y,x = np.where(np.asarray(im)[:,:,3] > 230)
+            step = max(1,len(x)//96)
+            x,y = x[::step],y[::step]
+            v = np.asarray(im.convert('L'))[y,x].astype(np.float32)
+            v -= v.mean()
+            self.tiles.append((b['x'], b['y']-32+y, x-32, v/max(1,np.linalg.norm(v))))
+
+    def locate(self, image):
+        frame = np.asarray(image.resize((960,540)).convert('L'),dtype=np.float32)
+        votes = []
+        for cx,y,x,v in self.tiles:
+            lo,hi = max(32,cx-1300),min(740,cx)
+            cols = np.arange(lo,hi+1)
+            a = frame[y[:,None],x[:,None]+cols]
+            a -= a.mean(axis=0)
+            corr = (a*v[:,None]).sum(axis=0)/np.sqrt((a*a).sum(axis=0)+1)
+            idx = int(corr.argmax())
+            if corr[idx] >= .58:
+                votes.append(int(cx-cols[idx]))
+        if len(votes)<2:
+            return None
+        group = max(([j for j in votes if abs(j-i)<=1] for i in votes),key=len)
+        return round(float(np.median(group))) if len(group)>=2 else None
+
+
+def game_rect():
+    hwnd = user.GetForegroundWindow()
+    pid = wt.DWORD()
+    user.GetWindowThreadProcessId(hwnd,ct.byref(pid))
+    handle = kernel.OpenProcess(0x1000,False,pid)
+    if not handle:
+        return None
+    try:
+        name = ct.create_unicode_buffer(1024)
+        size = wt.DWORD(1024)
+        if not kernel.QueryFullProcessImageNameW(handle,0,name,ct.byref(size)):
+            return None
+        if Path(name.value).name.lower() != 'legendsofidleon.exe':
+            return None
+    finally:
+        kernel.CloseHandle(handle)
+    r,pt = wt.RECT(),wt.POINT()
+    user.GetClientRect(hwnd,ct.byref(r))
+    user.ClientToScreen(hwnd,ct.byref(pt))
+    scale = min(r.right/960,r.bottom/540)
+    if scale < .5:
+        return None
+    w,h = round(scale*960),round(scale*540)
+    return pt.x+(r.right-w)//2,pt.y+(r.bottom-h)//2,w,h
+
+
+class Guide:
+    def __init__(self,root,path):
+        self.root=root
+        self.tracker=Tracker()
+        self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
+        self.steps=load(path)
+        self.index=0
+        self.visible=True
+        self.keys=set()
+        self.last=None
+        root.title('IdleOn · Лаборатория')
+        root.configure(bg='#101e31')
+        tk.Label(root,text='Маршрут лаборатории',bg='#101e31',fg='white',
+                 font=('Segoe UI',15,'bold')).pack(padx=22,pady=8)
+        self.status=tk.StringVar()
+        tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',font=('Segoe UI',11)).pack()
+        tk.Label(root,text='Открой лабораторию в игре. Голубой круг — позиция из JSON.\n'
+                 'Перетащи персонажа к жёлтому прицелу. Листай карту в игре.\n'
+                 'F8 — следующий   F7 — назад   F9 — скрыть   F10 — выход\n'
+                 'Шаги подтверждаются вручную. Исходные места взяты из снимка.',
+                 bg='#101e31',fg='white',justify='left').pack(padx=16,pady=10)
+        tk.Button(root,text='Открыть другой маршрут',command=self.change).pack(pady=8)
+        self.win=tk.Toplevel(root)
+        self.win.withdraw()
+        self.win.overrideredirect(True)
+        self.win.attributes('-topmost',True,'-transparentcolor',KEY)
+        self.canvas=tk.Canvas(self.win,bg=KEY,highlightthickness=0)
+        self.canvas.pack(fill='both',expand=True)
+        self.win.update_idletasks()
+        self.hwnd=user.GetParent(self.win.winfo_id())
+        self.apply_style()
+        self.tick()
+
+    def apply_style(self):
+        hwnd=self.hwnd
+        user.SetWindowLongW(hwnd,-20,user.GetWindowLongW(hwnd,-20)|0x80000|0x20|0x80|0x8000000)
+        user.SetWindowDisplayAffinity(hwnd,0x11)
+
+    def change(self):
+        path=choose()
+        if path:
+            try:
+                self.steps=load(path)
+                self.index=0
+                self.last=None
+            except Exception as e:
+                messagebox.showerror('Маршрут',str(e))
+
+    def tick(self):
+        rect=game_rect()
+        keys={i for i in range(7,11) if user.GetAsyncKeyState(111+i)&0x8000}
+        pressed=keys-self.keys
+        self.keys=keys
+        if rect:
+            if 10 in pressed:
+                self.root.destroy()
+                return
+            if 9 in pressed:
+                self.visible=not self.visible
+            self.index=max(0,min(len(self.steps),self.index+(8 in pressed)-(7 in pressed)))
+        pan=None
+        if rect and self.visible:
+            x,y,w,h=rect
+            try:
+                shot=self.capture.grab((x,y,x+w,y+h))
+                pan=self.tracker.locate(Image.frombytes('RGB',(w,h),shot.bgra,'raw','BGRX'))
+            except mss.exception.ScreenShotError:
+                pass
+        if pan is None:
+            self.win.withdraw()
+            self.last=None
+        else:
+            if self.last is None:
+                self.win.geometry('%dx%d%+d%+d'%(w,h,x,y))
+                self.win.deiconify()
+                self.apply_style()
+            user.SetWindowPos(self.hwnd,-1,x,y,w,h,0x10|0x40)
+            cursor=wt.POINT()
+            user.GetCursorPos(ct.byref(cursor))
+            mouse=(round((cursor.x-x)*960/w)+pan,round((cursor.y-y)*540/h))
+            state=(rect,pan,self.index,mouse)
+            if state!=self.last:
+                self.draw(w/960,pan,mouse)
+                self.last=state
+        self.status.set(('Скрыто · F9' if not self.visible else 'Жду окно лаборатории' if pan is None else 'Карта найдена')+
+                        ' · %d/%d'%(self.index,len(self.steps)))
+        self.root.after(55 if rect else 300,self.tick)
+
+    def draw(self,k,pan,mouse):
+        c=self.canvas
+        c.delete('all')
+        def line(*p,colour,arrow='none'):
+            for col,w in [('#101626',5),(colour,2)]:
+                c.create_line(*(round(n*k) for n in p),fill=col,width=max(1,w*k),arrow=arrow)
+        def label(x,y,text,col):
+            item=c.create_text(x*k,y*k,text=text,fill=col,font=('Segoe UI',-max(10,round(13*k)),'bold'))
+            a,b,d,e=c.bbox(item)
+            c.tag_lower(c.create_rectangle(a-5,b-3,d+5,e+3,fill='#101626',outline=col),item)
+        gold,blue='#ffda47','#48faff'
+        if self.index==len(self.steps):
+            label(390,28,'Все шаги отмечены · проверь связи в игре · F7 назад · F10 выход',gold)
+            return
+        s=self.steps[self.index]
+        x,y=s['end']
+        dx,dy=x-mouse[0],y-mouse[1]
+        title='%d/%d   #%d %s   →   X %d  Y %d   ·   F7 / F8   ·   F9 скрыть   F10 выход'%(
+            self.index+1,len(self.steps),s['slot'],s['name'],x,y)
+        if s.get('temporary'):
+            title='ЭТАП · '+title
+        if s.get('start')==s['end']:
+            title='Уже на месте · '+title
+        label(410,22,title,gold)
+        tx=x-pan
+        if s.get('start'):
+            sx,sy=s['start'][0]-pan,s['start'][1]
+            if 0<=sx<=771:
+                if 0<=tx<=771 and abs(tx-sx)+abs(y-sy)>40:
+                    line(sx,sy,tx,y,colour=gold,arrow='last')
+                c.create_oval((sx-27)*k,(sy-43)*k,(sx+27)*k,(sy+12)*k,outline=blue,width=3)
+                label(sx,sy+23,'#%d'%s['slot'],blue)
+            else:
+                label(110 if sx<0 else 680,62,'← Персонаж' if sx<0 else 'Персонаж →',blue)
+        if not 0<=tx<=771:
+            label(390,62,'← Цель левее' if tx<0 else 'Цель правее →',gold)
+        else:
+            colour='#65ff81' if dx==dy==0 else gold
+            for sign in (-1,1):
+                line(tx+sign*3,y,tx+sign*18,y,colour=colour)
+                line(tx,y+sign*3,tx,y+sign*18,colour=colour)
+            label(390,57,'До цели   X %+d   Y %+d'%(dx,dy),colour)
+
+
+def choose():
+    return filedialog.askopenfilename(title='Маршрут из оптимизатора',filetypes=[('Маршрут','*.json')])
+
+
+if __name__=='__main__':
+    user,kernel=ct.windll.user32,ct.windll.kernel32
+    kernel.OpenProcess.restype=wt.HANDLE
+    kernel.QueryFullProcessImageNameW.argtypes=[wt.HANDLE,wt.DWORD,wt.LPWSTR,ct.POINTER(wt.DWORD)]
+    kernel.CloseHandle.argtypes=[wt.HANDLE]
+    try:
+        ct.windll.shcore.SetProcessDpiAwareness(2)
+    except OSError:
+        user.SetProcessDPIAware()
+    root=tk.Tk()
+    root.withdraw()
+    path=sys.argv[1] if len(sys.argv)>1 else choose()
+    if path:
+        try:
+            guide=Guide(root,path)
+            root.deiconify()
+            root.mainloop()
+        except Exception as exc:
+            messagebox.showerror('Лаборатория',str(exc))
+            raise

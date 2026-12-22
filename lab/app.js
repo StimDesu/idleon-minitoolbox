@@ -59,7 +59,20 @@ function parseSave(value) {
   const gemShop = getArray(save.GemItemsPurchased);
   const tubeBonusSlots = Math.max(0, Number(gemShop[123]) || 0) * 2;
   const cards = save.Cards0 && typeof save.Cards0 === 'object' ? save.Cards0 : getArray(save.Cards0);
-  const lineCardBonus = Math.min(2 * (Number(cards?.Crystal3) || 0), 50);
+  const qty=Number(cards?.Crystal3)||0, opt=getArray(save.OptLacc);
+  let cardLevel=qty>0?1:0;
+  const maxStars=4+(getArray(save.Rift)[0]>=45)+(getArray(save.Spelunk)[0]?.[2]>=1);
+  for(let j=0;j<maxStars;j++){
+    if(qty>10*(j+1+Math.floor(j/3)+16*Math.floor(j/4)+100*Math.floor(j/5))**2)cardLevel=j+2;
+  }
+  if(String(opt[155]).split(',').includes('Crystal3'))cardLevel=Math.max(6,cardLevel);
+  if(String(opt[603]).split(',').includes('Crystal3'))cardLevel=7;
+  const meals=getArray(save.Meals)[0]||[];
+  const lineCardBonus=2*(cardLevel+(+meals[11]||0)+(+meals[25]||0));
+  const progress=getArray(save.Breeding)[23]?.[4]||0;
+  let shiny=progress>0?1:0;
+  while(shiny&&shiny<(getArray(save.Menagerie)[2]?.[11]>=1?30:20)&&progress>Math.floor((1+shiny**1.6)*1.7**shiny))shiny++;
+  const linePct=shiny+(opt[89]>=150?20:0)+(+meals[40]||0);
   const taskLevels = getArray(save.TaskZZ2);
   const dream = getArray(save.Dream);
   const summon = getArray(save.Summon);
@@ -68,6 +81,7 @@ function parseSave(value) {
   const nodeRangeFlat = Math.max(0, Number(taskLevels[3]?.[4]) || 0) + (Number(dream[8]) || 0) + 3.5 * 0.3 * winRangeCount;
   const coords = getArray(lab[0]);
   const jewelFlags = getArray(lab[14]);
+  let tubesUsed=0;
   const found = [];
   for (let i = 0; i < 30; i++) {
     const rawSkills = save[`Lv0_${i}`] ?? save[`Lv0${i}`];
@@ -76,12 +90,15 @@ function parseSave(value) {
     const labLevel = Number(Array.isArray(skills) ? skills[12] : 0) || 0;
     const x = Number(coords[i * 2]);
     const y = Number(coords[i * 2 + 1]);
+    const tube=save['AFKtarget_'+i]==='Laboratory' && tubesUsed++<tubeBonusSlots;
     found.push({
       name: String(names[i] || t('char_n', i + 1)),
       labLevel,
       current: Number.isFinite(x) && Number.isFinite(y) && !(x === 0 && y === 0) ? { x, y } : null,
-      lineWidth: Math.floor((50 + 2 * labLevel) * (i < tubeBonusSlots ? 1.3 : 1)),
-      tubeBonus: i < tubeBonusSlots ? 30 : 0,
+      lineWidth: Math.floor((50 + 2 * labLevel) * (tube ? 1.3 : 1)),
+      tubeBonus: tube ? 30 : 0,
+      purple:Math.max(0,Number(getArray(save['SL_'+i])?.[535])||0),
+      linePct:linePct+12*getArray(lab[1+i]).filter(x=>+x===6).length,
       lineWidthManual: false,
       imported: true,
       classId: Number(save[`CharacterClass_${i}`]) || 0,
@@ -253,6 +270,8 @@ function gameRangePolygon(center, radius) {
   ];
 }
 
+function inLab(p){return p.x>=10&&p.x<=2071&&p.y>=85&&p.y<=440;}
+
 function placementBlockers() {
   // The game draws each bonus tile from x/y - 38 with a second frame shifted
   // by +6 px; unlocked jewels are 68×68 and only exist when owned. A 2 px
@@ -274,7 +293,15 @@ function characterEdgeDistance(parent, child, childLineWidth) {
   return childLineWidth - gameDistance(parent, child);
 }
 
-function lineWidths(site = null) {
+// Use learned levels as a lower bound. The source moves with the Bubo.
+function purpleSource(points){
+  let id=characters.length-1;
+  while(id>=0&&!characters[id].purple)id--;
+  return id<0?Infinity:(points?points.find(p=>p.characterId===id):characters[id].current)?.x??Infinity;
+}
+function lineWidths(site = null, purpleX = purpleSource()) {
+  const lv=Math.max(0,...characters.map(c=>c.purple||0));
+  const purple=site&&site.x>=purpleX?40*lv/(100+lv):0;
   const flat = (Number($('#linePx').value) || 0) + importedLineCardBonus;
   const percent = Number($('#linePct').value) || 0;
   const sapphire = layout.jewels[5];
@@ -291,7 +318,7 @@ function lineWidths(site = null) {
     }
     let base = 50 + 2 * (Number(character.labLevel) || 0);
     if (acquiredJewels.has(5) && site && gameDistance(site, sapphire) < 150) base *= 1.25;
-    return Math.max(0, Math.floor((base + flat) * (1 + (percent + (character.tubeBonus || 0)) / 100)));
+    return Math.max(0, Math.floor((base + flat) * (1 + (percent + purple + (character.linePct || 0) + (character.tubeBonus || 0)) / 100)));
   });
 }
 
@@ -314,239 +341,19 @@ function targetRanges(rangeMods) {
   return targets;
 }
 
-function countBits(mask) {
-  let count = 0;
-  while (mask) { mask &= mask - 1n; count++; }
-  return count;
-}
-
-function buildCandidates(targets) {
-  const eligibleTargets = targets.filter((target) => target.eligible);
-  const connectableTargets = eligibleTargets.filter((target) => target.mode !== 'excluded');
-  const points = [...eligibleTargets, layout.origin, ...characters.map((character) => character.current).filter(Boolean)];
-  const blockers = placementBlockers();
-  const obstaclePolygons = blockers.map((box) => [
-    { x: box.left, y: box.top }, { x: box.right, y: box.top },
-    { x: box.right, y: box.bottom }, { x: box.left, y: box.bottom }
-  ]);
-  const candidates = new Map();
-  const add = (x, y) => {
-    const point = { x: Math.round(x), y: Math.round(y) };
-    if (point.x < 0 || point.x > 2110 || point.y < 0 || point.y > 470) return;
-    if (isBlockedPlacement(point, blockers)) return;
-    const key = `${point.x},${point.y}`;
-    if (!candidates.has(key)) candidates.set(key, { ...point, key });
-  };
-  points.forEach((point) => add(point.x, point.y));
-  // A node's capture boundary uses the game's distance metric. In screen space
-  // that boundary is an octagon, not a Euclidean circle, so intersect its
-  // actual metric polygons to get useful positions between adjacent nodes.
-  const polygons = connectableTargets.map((target) => gameRangePolygon(target, Math.max(0, target.safeReach - 1)));
-  const segmentIntersection = (a, b, c, d) => {
-    const abx = b.x - a.x, aby = b.y - a.y, cdx = d.x - c.x, cdy = d.y - c.y;
-    const denominator = abx * cdy - aby * cdx;
-    if (Math.abs(denominator) < 1e-9) return null;
-    const t = ((c.x - a.x) * cdy - (c.y - a.y) * cdx) / denominator;
-    const u = ((c.x - a.x) * aby - (c.y - a.y) * abx) / denominator;
-    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { x: a.x + t * abx, y: a.y + t * aby } : null;
-  };
-  const addIntersections = (leftPoly, rightPoly) => {
-    for (let a = 0; a < leftPoly.length; a++) for (let b = 0; b < rightPoly.length; b++) {
-      const crossing = segmentIntersection(leftPoly[a], leftPoly[(a + 1) % leftPoly.length], rightPoly[b], rightPoly[(b + 1) % rightPoly.length]);
-      if (crossing) add(crossing.x, crossing.y);
-    }
-  };
-  for (const poly of obstaclePolygons) {
-    const xs = poly.map((point) => point.x), ys = poly.map((point) => point.y);
-    const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
-    add(left, top); add((left + right) / 2, top); add(right, top);
-    add(right, (top + bottom) / 2); add(right, bottom); add((left + right) / 2, bottom);
-    add(left, bottom); add(left, (top + bottom) / 2);
-  }
-  for (const captureArea of polygons) for (const obstacle of obstaclePolygons) addIntersections(captureArea, obstacle);
-  for (let i = 0; i < polygons.length; i++) for (let j = i + 1; j < polygons.length; j++) {
-    const left = connectableTargets[i], right = connectableTargets[j];
-    const centerDistance = gameDistance(left, right);
-    if (centerDistance > left.safeReach + right.safeReach || centerDistance < Math.abs(left.safeReach - right.safeReach)) continue;
-    addIntersections(polygons[i], polygons[j]);
-  }
-  // Also generate the critical positions where a character's connection
-  // boundary intersects a node's capture boundary. Without these, a node may
-  // be reachable from the Prism even when its center is just outside line
-  // range, but the candidate set would incorrectly contain no valid first step.
-  const anchors = [...candidates.values()];
-  for (const anchor of anchors) {
-    const siteWidths = lineWidths(anchor);
-    for (const rawWidth of new Set(siteWidths)) {
-      const reach = Math.floor(rawWidth) - 1;
-      if (reach <= 0) continue;
-      const connector = gameRangePolygon(anchor, reach);
-      for (const obstacle of obstaclePolygons) addIntersections(connector, obstacle);
-      for (let i = 0; i < polygons.length; i++) {
-        const target = connectableTargets[i];
-        const centerDistance = gameDistance(anchor, target);
-        if (centerDistance > reach + target.safeReach || centerDistance < Math.abs(reach - target.safeReach)) continue;
-        addIntersections(connector, polygons[i]);
-      }
-    }
-  }
-  return [...candidates.values()];
-}
-
-async function searchRoute(targets, widths, deadline, onProgress) {
-  const sites = buildCandidates(targets);
-  if (!widths.length || !sites.length) {
-    const validation = validateRoute([], targets);
-    const requiredTotal = targets.filter((target) => target.eligible && target.mode === 'required').length;
-    const optionalTotal = targets.filter((target) => target.eligible && target.mode === 'optional').length;
-    return { positions: [], targets, connected: [], links: [], validation, requiredTotal, optionalTotal, requiredConnected: [], optionalConnected: [], excludedConnected: 0, complete: requiredTotal === 0 };
-  }
-  const coverage = sites.map((site) => targets.reduce((masks, target, index) => {
-    if (!target.eligible) return masks;
-    const distance = gameDistance(site, target);
-    const bit = 1n << BigInt(index);
-    return {
-      active: distance < target.reach ? masks.active | bit : masks.active,
-      required: target.mode === 'required' && distance < target.safeReach ? masks.required | bit : masks.required,
-      optional: target.mode === 'optional' && distance < target.safeReach ? masks.optional | bit : masks.optional,
-      excluded: target.mode === 'excluded' && distance < target.reach ? masks.excluded | bit : masks.excluded
-    };
-  }, { active: 0n, required: 0n, optional: 0n, excluded: 0n }));
-  const widthsAtSite = sites.map((site) => lineWidths(site));
-  const mode = $('#order').value;
-  const accountOrder = widths.map((_, index) => index);
-  const ordered = mode === 'wide' && accountOrder.length > 1
-    ? [accountOrder[0], ...accountOrder.slice(1).sort((a, b) => widths[b] - widths[a])]
-    : accountOrder;
-  const optimizingOrder = mode === 'optimal';
-  const timeBudgetSeconds = Math.min(120, Math.max(1, Number($('#solve-time').value) || 12));
-  const beamLimit = optimizingOrder ? Math.min(128, 48 + Math.round(timeBudgetSeconds * 4)) : 56;
-  const getWidth = (characterId, siteId) => widthsAtSite[siteId][characterId];
-  const futureMasks = sites.map((site, siteId) => widths.map((_, charId) => {
-    const reach = getWidth(charId, siteId);
-    return targets.reduce((mask, target, index) => {
-      if (!target.eligible || target.mode === 'excluded' || gameDistance(site, target) >= reach + target.safeReach) return mask;
-      return mask | (1n << BigInt(index));
-    }, 0n);
-  }));
-  const requiredTotal = targets.filter((target) => target.eligible && target.mode === 'required').length;
-  const optionalTotal = targets.filter((target) => target.eligible && target.mode === 'optional').length;
-  const frontierCount = (state) => countBits(state.futureMask & ~state.activeMask);
-  const compare = (a, b) => countBits(b.requiredMask) - countBits(a.requiredMask) || countBits(a.excludedMask) - countBits(b.excludedMask) || countBits(b.optionalMask) - countBits(a.optionalMask) || countBits(b.activeMask) - countBits(a.activeMask) || frontierCount(b) - frontierCount(a) || (a.minSpacing === b.minSpacing ? 0 : b.minSpacing - a.minSpacing) || b.margin - a.margin;
-  const maxMapSpacing = Math.hypot(2110, 470);
-  let beam = [], best = { positions: [], charIds: [], activeMask: 0n, futureMask: 0n, requiredMask: 0n, optionalMask: 0n, excludedMask: 0n, margin: 0, minSpacing: maxMapSpacing };
-  const playerIds = accountOrder;
-  // The game seeds from whichever roster member reaches the Prism first. In
-  // optimal mode any character can be that seed; locking it to account slot 1
-  // can discard the widest line (often Bubo) and sharply limit the whole route.
-  const firstCandidates = optimizingOrder ? playerIds : (playerIds.length ? [playerIds[0]] : []);
-  for (const charId of firstCandidates) for (let siteId = 0; siteId < sites.length; siteId++) {
-    const reach = getWidth(charId, siteId);
-    const distance = gameDistance(layout.origin, sites[siteId]);
-    if (reach > 0 && distance < reach) beam.push({ positions: [siteId], charIds: [charId], parentIds: [-1], usedMask: 1n << BigInt(charId), activeMask: coverage[siteId].active,
-      futureMask: futureMasks[siteId][charId], requiredMask: coverage[siteId].required, optionalMask: coverage[siteId].optional, excludedMask: coverage[siteId].excluded, margin: reach - distance, minSpacing: maxMapSpacing });
-  }
-  beam.sort(compare); beam = beam.slice(0, beamLimit);
-  if (beam[0] && compare(beam[0], best) < 0) best = beam[0];
-  onProgress(5, t('prep', sites.length));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  for (let step = 1; step < playerIds.length && beam.length && performance.now() < deadline; step++) {
-    const next = [];
-    for (const state of beam) {
-      const nextChars = optimizingOrder ? playerIds.filter((index) => !(state.usedMask & (1n << BigInt(index)))) : [ordered[step]];
-      for (const charId of nextChars) for (let siteId = 0; siteId < sites.length; siteId++) {
-        if (performance.now() >= deadline) break;
-        const reach = getWidth(charId, siteId);
-        if (reach <= 0) continue;
-        const rootCharacterId = state.charIds[0];
-        if (optimizingOrder && charId < rootCharacterId && gameDistance(layout.origin, sites[siteId]) < getWidth(charId, siteId)) continue;
-        if (state.positions.includes(siteId)) continue;
-        let bestParent = -1, bestGap = -Infinity;
-        for (let parentId = 0; parentId < state.positions.length; parentId++) {
-          const parentSiteId = state.positions[parentId];
-          const slack = characterEdgeDistance(sites[parentSiteId], sites[siteId], reach);
-          if (slack > 0 && slack > bestGap) { bestParent = parentId; bestGap = slack; }
-        }
-        if (bestParent < 0) continue;
-        const usedMask = state.usedMask | (1n << BigInt(charId));
-        const nearestSpacing = Math.min(...state.positions.map((placedSiteId) => Math.hypot(sites[placedSiteId].x - sites[siteId].x, sites[placedSiteId].y - sites[siteId].y)));
-        next.push({ positions: [...state.positions, siteId], charIds: [...state.charIds, charId], parentIds: [...state.parentIds, bestParent], usedMask,
-          futureMask: state.futureMask | futureMasks[siteId][charId],
-          activeMask: state.activeMask | coverage[siteId].active, requiredMask: state.requiredMask | coverage[siteId].required,
-          optionalMask: state.optionalMask | coverage[siteId].optional, excludedMask: state.excludedMask | coverage[siteId].excluded, minSpacing: Math.min(state.minSpacing, nearestSpacing),
-          margin: state.margin + bestGap });
-      }
-    }
-    next.sort(compare);
-    const diverse = [], seen = new Set();
-    for (const state of next) {
-      const key = `${state.usedMask.toString(16)}:${state.activeMask.toString(16)}:${state.requiredMask.toString(16)}:${state.optionalMask.toString(16)}:${state.excludedMask.toString(16)}:${state.positions.join('.')}`;
-      if (seen.has(key)) continue;
-      seen.add(key); diverse.push(state);
-      if (diverse.length >= beamLimit) break;
-    }
-    beam = diverse;
-    if (beam[0] && compare(beam[0], best) < 0) best = beam[0];
-    onProgress(Math.min(96, Math.round((step / Math.max(1, playerIds.length - 1)) * 96)), t('checked', step + 1, playerIds.length, sites.length));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  // Complete any search cut short by the time limit with a fast greedy pass.
-  // This always places every available character and lets late characters add
-  // targets instead of merely stacking them at the anchor.
-  const placed = new Set(best.charIds);
-  while (placed.size < playerIds.length && best.positions.length) {
-    let choice = null;
-    for (const charId of playerIds) {
-      if (placed.has(charId)) continue;
-      for (let siteId = 0; siteId < sites.length; siteId++) {
-        const reach = getWidth(charId, siteId);
-        if (reach <= 0) continue;
-        if ($('#order').value === 'optimal' && charId < best.charIds[0] && gameDistance(layout.origin, sites[siteId]) < reach) continue;
-        if (best.positions.includes(siteId)) continue;
-        let parentId = -1, parentSlack = -Infinity;
-        for (let index = 0; index < best.positions.length; index++) {
-          const parentSiteId = best.positions[index];
-          const slack = characterEdgeDistance(sites[parentSiteId], sites[siteId], reach);
-          if (slack > parentSlack) { parentId = index; parentSlack = slack; }
-        }
-        if (parentSlack <= 0) continue;
-        const candidate = {
-          positions: [...best.positions, siteId], charIds: [...best.charIds, charId], parentIds: [...best.parentIds, parentId],
-          futureMask: (best.futureMask || 0n) | futureMasks[siteId][charId],
-          usedMask: best.usedMask | (1n << BigInt(charId)), activeMask: best.activeMask | coverage[siteId].active,
-          requiredMask: best.requiredMask | coverage[siteId].required, optionalMask: best.optionalMask | coverage[siteId].optional,
-          excludedMask: best.excludedMask | coverage[siteId].excluded,
-          minSpacing: Math.min(best.minSpacing, ...best.positions.map((placedSiteId) => Math.hypot(sites[placedSiteId].x - sites[siteId].x, sites[placedSiteId].y - sites[siteId].y))),
-          margin: best.margin + parentSlack
-        };
-        if (!choice || compare(candidate, choice) < 0) choice = candidate;
-      }
-    }
-    if (!choice) break;
-    best = choice; placed.add(best.charIds.at(-1));
-  }
-  const positions = best.positions.map((siteId, index) => ({ ...sites[siteId], characterId: best.charIds[index], parentId: best.parentIds[index] }));
-  const validation = validateRoute(positions, targets);
-  const connected = validation.connected;
-  const requiredConnected = connected.filter((target) => target.mode === 'required');
-  const optionalConnected = connected.filter((target) => target.mode === 'optional');
-  const excludedConnected = connected.filter((target) => target.mode === 'excluded').length;
-  return { positions, targets, connected, links: validation.links, validation,
-    requiredTotal, optionalTotal, requiredConnected, optionalConnected, excludedConnected, complete: requiredConnected.length === requiredTotal };
-}
-
 function validateRoute(positions, targets) {
+  const purpleX=purpleSource(positions);
   const errors = [], links = [], blockers = placementBlockers(), usedCharacters = new Set(), seenPositions = new Set();
   if (!positions.length && characters.length) errors.push(t('v_noprism'));
   positions.forEach((point, index) => {
     const key = `${point.x},${point.y}`;
-    if (point.x < 0 || point.x > 2110 || point.y < 0 || point.y > 470) errors.push(t('v_outside', point.characterId + 1));
+    if (!inLab(point)) errors.push(t('v_outside', point.characterId + 1));
     if (isBlockedPlacement(point, blockers)) errors.push(t('v_blocked', point.characterId + 1));
     if (seenPositions.has(key)) errors.push(t('v_same', key));
     seenPositions.add(key);
     if (usedCharacters.has(point.characterId)) errors.push(t('v_twice', point.characterId + 1));
     usedCharacters.add(point.characterId);
-    const childWidth = lineWidths(point)[point.characterId] || 0;
+    const childWidth = lineWidths(point,purpleX)[point.characterId] || 0;
     if (index > 0 && point.characterId < positions[0].characterId && gameDistance(layout.origin, point) < childWidth) {
       errors.push(t('v_before', point.characterId + 1));
     }
@@ -571,12 +378,13 @@ function validateRoute(positions, targets) {
 // Range multipliers that depend on what is connected (Viral Connection, Pyrite Rhombol × Spelunker Obol).
 function rangeMods(connected) {
   const has = (type, id) => connected.some((target) => target.type === type && target.id === id);
-  return { pct: (has('bonus', 13) ? 50 : 0) + (has('jewel', 9) ? 30 * (has('bonus', 8) ? 1.5 : 1) : 0), px: 0 };
+  return { pct: (has('bonus', 13) ? 50 : 0) + (has('jewel', 9) ? 30 * (has('bonus', 8) ? (has('jewel',19) ? 1.6 : 1.5) : 1) : 0), px: 0 };
 }
 // Checks a layout placed by hand (or read from the save) by the game's rules: the lowest save slot whose own
 // line reaches the Prism starts the chain, then every character within its own line width of a linked one joins.
 function evaluateWith(points, targets) {
-  const width = (p) => lineWidths(p)[p.characterId] || 0;
+  const purpleX=purpleSource(points);
+  const width = (p) => lineWidths(p,purpleX)[p.characterId] || 0;
   const rest = points.filter((p) => characters[p.characterId]).map((p) => ({ x: p.x, y: p.y, characterId: p.characterId })).sort((a, b) => a.characterId - b.characterId);
   const linked = [];
   const rootIndex = rest.findIndex((p) => gameDistance(layout.origin, p) < width(p));
@@ -621,8 +429,10 @@ function currentPlacement() {
   return [...route.positions, ...(route.loose || [])].map(({ x, y, characterId }) => ({ x, y, characterId }));
 }
 function showPlacement(points, manual) {
+  if(solving)dirtyWhileSolving=true;
   route = evaluatePositions(points);
   route.manual = manual;
+  lastDone=null; $('#progress-wrap').hidden=true;
   drawRoute(lineWidths());
 }
 // A setting changed: re-check the layout on the map right away (cheap); a new search only on the button.
@@ -646,31 +456,139 @@ function betterScore(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i];
   return false;
 }
-// Improves a layout one character at a time: move it to another candidate point or take it off the map,
-// keep the change when the layout gets better; repeats until nothing helps or the time is up.
-async function polishRoute(points, deadline, onProgress) {
-  let best = evaluatePositions(points), bestScore = routeScore(best), moves = 0;
-  const sites = buildCandidates(best.targets);
-  let lastYield = performance.now();
-  for (let pass = 0, improved = true; improved && performance.now() < deadline; pass++) {
-    improved = false;
-    for (let id = 0; id < characters.length && performance.now() < deadline; id++) {
-      const base = [...best.positions, ...best.loose].map(({ x, y, characterId }) => ({ x, y, characterId }));
-      const others = base.filter((p) => p.characterId !== id);
-      const taken = new Set(others.map((p) => `${p.x},${p.y}`));
-      for (const site of [null, ...sites]) {
-        if (site && taken.has(`${site.x},${site.y}`)) continue;
-        const r = evaluatePositions(site ? [...others, { x: site.x, y: site.y, characterId: id }] : others);
-        const score = routeScore(r);
-        if (betterScore(score, bestScore)) { best = r; bestScore = score; moves++; improved = true; break; }
-        if (performance.now() - lastYield > 40) {
-          if (performance.now() >= deadline) break;
-          onProgress(pass, id); await new Promise((resolve) => setTimeout(resolve, 0)); lastYield = performance.now();
-        }
-      }
+// Explore full placements. Booster nodes have fixed reach, so their coverage
+// determines every other radius in one lookup, including nodes behind the frontier.
+async function optimizeNetwork(seeds, deadline, report) {
+  const N=characters.length, blocks=placementBlockers();
+  const variants=[0,30,45,50,80,95,0,30,48,50,80,98].map(pct=>targetRanges({pct,px:0}).filter(t=>t.eligible));
+  const targets=variants[0], ix=key=>targets.findIndex(t=>t.key===key);
+  const viral=ix('b13'), obol=ix('b8'), pyrite=ix('j9'), opal=ix('j19');
+  const normal=lineWidths(), near=lineWidths(layout.jewels[5],Infinity);
+  const purpleNormal=lineWidths({x:0,y:0},0), purpleNear=lineWidths(layout.jewels[5],0);
+  const mode=$('#order').value;
+  const fixed=mode!=='optimal';
+  const order=normal.map((_,i)=>i);
+  if(mode==='wide')order.splice(1,N-1,...order.slice(1).sort((a,b)=>normal[b]-normal[a]));
+  const widths=new Float64Array(N), linked=new Uint8Array(N);
+  const nearest=new Float64Array(targets.length);
+  function widthAt(p,sourceX=Infinity){
+    const boosted=acquiredJewels.has(5)&&gameDistance(p,layout.jewels[5])<150;
+    return (p.x>=sourceX?(boosted?purpleNear:purpleNormal):(boosted?near:normal))[p.characterId];
+  }
+  const start=performance.now(), duration=Math.max(1,deadline-start);
+  let seed=1234567, moves=0, iter=0, last=start;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const int=n=>Math.floor(rand()*n);
+  let best=evaluatePositions([]), score=routeScore(best), origin='search';
+  function consider(points,source) {
+    const checked=evaluatePositions(points), value=routeScore(checked);
+    if(betterScore(value,score)){
+      best=checked; score=value; origin=source;
+      if(iter)moves++;
     }
   }
-  return { route: best, moves };
+  for(const [source,points] of seeds)consider(points,source);
+  if(!N)return {route:best,moves,origin};
+  // This continuous objective guides trial moves only. Every record is
+  // independently checked and compared with both the save and the drawn route.
+  function merit(a,source){
+    const sourceX=purpleSource(a);
+    linked.fill(0); nearest.fill(Infinity);
+    let root=-1,spacing=1000;
+    for(let i=0;i<N;i++){
+      const p=a[i];widths[i]=widthAt(p,sourceX);
+      if(root<0&&gameDistance(layout.origin,p)<widths[i])root=i;
+      for(let j=0;j<i;j++)spacing=Math.min(spacing,gameDistance(p,a[j]));
+    }
+    if(root<0||!spacing||(fixed&&root!==0))return -1e6;
+    linked[root]=1;
+    let count=1, margin=widths[root]-gameDistance(layout.origin,a[root]);
+    for(let change=true;change;){
+      change=false;
+      for(const i of order)if(!linked[i]){
+        let gap=-Infinity;
+        for(let j=0;j<N;j++)if(linked[j])gap=Math.max(gap,widths[i]-gameDistance(a[i],a[j]));
+        if(gap>0){margin=Math.min(margin,gap);linked[i]=1;count++;change=true;break;}
+        if(fixed)break;
+      }
+    }
+    let missing=0;
+    for(let i=0;i<N;i++){
+      if(!linked[i]){
+        let d=3000;
+        for(let j=0;j<N;j++)if(linked[j])d=Math.min(d,gameDistance(a[i],a[j])-widths[i]);
+        missing+=d;continue;
+      }
+      for(let k=0;k<targets.length;k++)nearest[k]=Math.min(nearest[k],gameDistance(a[i],targets[k]));
+    }
+    const group=(nearest[opal]<80?6:0)+(nearest[viral]<80?3:0)+(nearest[pyrite]<80?(nearest[obol]<80?2:1):0);
+    const active=variants[group];
+    let req=0,opt=0,bad=0,cost=0;
+    for(let k=0;k<active.length;k++){
+      const diff=active[k].reach-nearest[k], mode=active[k].mode;
+      if(mode==='excluded'){if(diff>0)bad++;continue;}
+      if(diff>0){if(mode==='required')req++;else opt++;margin=Math.min(margin,diff);}
+      else cost+=Math.min(450,-diff)*(mode==='required'?2:1);
+    }
+    if((count===N||!score[0]||!best.positions.length)&&betterScore([1,req,-bad,opt,req+opt+bad,count,Math.floor(margin)],score)){
+      consider(count===N?a:a.filter((_,i)=>linked[i]),source);
+    }
+    return 40*req+10*opt-25*bad-18*(N-count)-.045*missing-.012*cost
+      +Math.min(20,margin)*.13-Math.max(0,42-spacing)*.1;
+  }
+  function allowed(p){return inLab(p)&&!isBlockedPlacement(p,blocks);}
+  const snap=(x,y,id)=>({x:Math.round(x),y:Math.round(y),characterId:id});
+  function scaffold(){
+    const a=Array(N), ids=normal.map((_,i)=>i);
+    for(let k=0;k<N;k++){
+      const id=fixed?order[k]:ids.splice(int(ids.length),1)[0], prev=k?a.last:layout.origin;
+      let p;
+      for(let j=0;j<90;j++){
+        const angle=(rand()-.5)*(j<40?1.55:5);
+        const dist=normal[id]*(.55+rand()*.4);
+        p=snap(prev.x+Math.cos(angle)*dist,prev.y+Math.sin(angle)*dist,id);
+        if(allowed(p)&&gameDistance(prev,p)<widthAt(p))break;
+      }
+      if(!allowed(p))p=snap(30,120+id*4,id);
+      a[id]=p;a.last=p;
+    }
+    return a;
+  }
+  const clean=points=>points.map(({x,y,characterId})=>({x,y,characterId})).sort((a,b)=>a.characterId-b.characterId);
+  let cycle=0;
+  while(performance.now()<deadline&&!dirtyWhileSolving){
+    const base=cycle%4===2?seeds[0][1]:best.positions;
+    const fresh=base.length!==N||!base.every(allowed)||cycle%4===1;
+    const a=fresh?scaffold():clean(base), source=fresh?'search':base===seeds[0][1]?'map':origin;
+    let value=merit(a,source);
+    const steps=cycle%2?14000:6500;
+    for(let k=0;k<steps;k++){
+      if(++iter%256===0){
+        const now=performance.now();
+        if(now>=deadline||dirtyWhileSolving)break;
+        if(now-last>36){report((now-start)/duration,best);await new Promise(r=>setTimeout(r,0));last=now;}
+      }
+      const i=int(N),j=int(N),p=a[i],q=a[j],kind=rand(), cool=1-k/steps;
+      const scale=[2,8,24,65,155][int(5)];
+      let dx=Math.round((rand()*2-1)*scale),dy=Math.round((rand()*2-1)*scale);
+      if(kind<.15&&i!==j){
+        a[i]=snap(q.x,q.y,i);a[j]=snap(p.x,p.y,j);
+      }else if(kind<.31){
+        const t=targets[int(targets.length)];
+        a[i]=snap(t.x+int(251)-125,t.y+int(251)-125,i);
+      }else{
+        a[i]=snap(p.x+dx,p.y+dy,i);
+        if(kind<.46&&i!==j)a[j]=snap(q.x+dx,q.y+dy,j);
+      }
+      if(allowed(a[i])&&allowed(a[j])){
+        const trial=merit(a,source);
+        if(trial>=value||rand()<Math.exp((trial-value)/(.025+cool*cool*(cycle%2?8:2)))){value=trial;continue;}
+      }
+      a[i]=p;a[j]=q;
+    }
+    cycle++;
+  }
+  return {route:best,moves,origin};
 }
 
 let lastDone = null, lastOrigin = null;
@@ -685,7 +603,7 @@ function doneMessage() {
 async function calculateRoute() {
   if (solving) return;
   if (!layout) return showStatus(t('e_map'), true);
-  solving = true;
+  solving = true;dirtyWhileSolving=false;
   $('#solve').disabled = true;
   $('#solve').textContent = t('busy');
   $('#progress-wrap').hidden = false;
@@ -694,35 +612,17 @@ async function calculateRoute() {
   const started = performance.now();
   const timeLimit = Math.min(120, Math.max(1, Number($('#solve-time').value) || 12)) * 1000;
   const deadline = started + timeLimit;
-  const searchDeadline = started + timeLimit * 0.7;   // the rest goes to improving the best layout found
   const widths = lineWidths();
   const onMap = currentPlacement(), fromSave = placementFromCurrent();
   try {
-    let modifiers = { pct: 0, px: 0 }, result;
-    for (let iteration = 0; iteration < 8 && performance.now() < deadline; iteration++) {
-      const targets = targetRanges(modifiers);
-      result = await searchRoute(targets, widths, searchDeadline, (_value, message) => {
-        const elapsed = (performance.now() - started) / 1000;
-        $('#progress').value = Math.min(95, Math.round((elapsed / timeLimit) * 95));
-        $('#progress-message').textContent = `${message} · ${t('secs', elapsed.toFixed(1), timeLimit.toFixed(0))}`;
+    const solution=await optimizeNetwork([['map',onMap],['save',fromSave]],deadline,(progress,best)=>{
+        $('#progress').value=Math.floor(progress*100);
+        $('#progress-message').textContent=t('lit',best.requiredConnected.length,best.requiredTotal,best.optionalConnected.length,best.optionalTotal)
+          +' · '+t('secs',((performance.now()-started)/1000).toFixed(1),timeLimit/1000);
       });
-      const next = rangeMods(result.connected);
-      if (next.pct === modifiers.pct) break;
-      modifiers = next;
-      if (performance.now() >= searchDeadline) break;
-    }
-    if (!result) result = await searchRoute(targetRanges(modifiers), widths, performance.now() + 20, () => {});
-    // Never offer less than what is already there: the layout on the map and the one in the save compete too.
-    const starts = [['search', result.positions], ['map', onMap], ['save', fromSave]]
-      .map(([from, points]) => ({ from, score: routeScore(evaluatePositions(points)), points }));
-    const start = starts.reduce((a, b) => betterScore(b.score, a.score) ? b : a);
-    const polished = await polishRoute(start.points, Math.max(deadline, performance.now() + 300), (pass, id) => {
-      const elapsed = (performance.now() - started) / 1000;
-      $('#progress').value = Math.min(98, 70 + Math.round((elapsed / timeLimit) * 28));
-      $('#progress-message').textContent = `${t('polishing', pass + 1, id + 1, characters.length)} · ${t('secs', elapsed.toFixed(1), timeLimit.toFixed(0))}`;
-    });
-    route = polished.route;
-    lastOrigin = { from: start.from, moves: polished.moves };
+    if(dirtyWhileSolving)return;
+    route=solution.route;
+    lastOrigin={from:solution.origin,moves:solution.moves};
     route.manual = false;
     solvedPlacement = currentPlacement();
     $('#calc-hint').hidden = true;
@@ -736,6 +636,13 @@ async function calculateRoute() {
     solving = false; $('#solve').disabled = false; $('#solve').textContent = t('solve');
     if (dirtyWhileSolving) { dirtyWhileSolving = false; markDirty(); }
   }
+}
+
+function overlayPlan(r) {
+  return {format:'idleon-lab-route-v1',steps:r.positions.map(p=>{
+    const player=characters[p.characterId], old=player.current;
+    return {slot:p.characterId+1,name:player.name,start:old?[Math.round(old.x),Math.round(old.y)]:null,end:[p.x,p.y]};
+  })};
 }
 
 function drawRoute(widths) {
@@ -775,7 +682,7 @@ function drawRoute(widths) {
   const playerSvg = (point, kind, step) => {
     const character = characters[point.characterId];
     const icon = characterIcons.get(character?.name);
-    const actualWidth = lineWidths(point)[point.characterId];
+    const actualWidth = lineWidths(point,purpleSource(route.positions))[point.characterId];
     const rosterNumber = point.characterId + 1;
     const tip = kind === 'parked' ? `${character?.name || t('char_n', rosterNumber)} · ${t('parked')}` : t('player_tip', character?.name || t('char_n', rosterNumber), rosterNumber, step, actualWidth, point.x, point.y) + (kind === 'loose' ? ` · ${t('loose')}` : '');
     return `<g class="player ${kind}" data-ci="${point.characterId}" transform="translate(${point.x},${point.y})"><title>${escapeHtml(tip)}</title><path class="player-crosshair" d="M-7 0H7M0-7V7"/>${icon ? `<image href="${icon}" x="-25" y="-42" width="50" height="50" preserveAspectRatio="xMidYMid meet"/>` : fallbackCharacterMarkup(character, { slot: point.characterId, placement: true })}<circle class="player-order" cy="19" r="9"/><text class="player-number" y="22" text-anchor="middle">${rosterNumber}</text><rect class="player-hit" x="-24" y="-44" width="48" height="74"/></g>`;
@@ -802,11 +709,13 @@ function drawRoute(widths) {
   }
   $('#lit-count').textContent = t('lit', route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal);
   $('#player-count').textContent = String(route.positions.length);
+  $('#overlay-export').disabled=!route.validation.valid||!route.positions.length;
   $('#accuracy').textContent = margins.length ? `${actualMinSlack} px` : '—';
   const check = route.validation.valid
     ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
     : t('check_bad', route.validation.errors.join(' '));
   $('#map-check').textContent = `${route.manual ? t('layout_manual') : t('layout_solved')} ${t('lit', route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal)} — ${check}`;
+  $('#map-check').textContent+=' · '+t('radius_result',rangeMods(route.connected).pct,route.targets[0].reach);
   $('#map-check').classList.toggle('error', !route.validation.valid);
   $('#reset-route').hidden = !(route.manual && solvedPlacement);
   $('#placement-list').innerHTML = route.positions.map((point, index) => {
@@ -819,7 +728,7 @@ function drawRoute(widths) {
       ? `<img src="${characterIcons.get(character.name)}" alt="">`
       : fallbackCharacterMarkup(character, { slot: point.characterId });
     const incoming = route.links.filter((link) => link.toIndex === index).length;
-    return `<div class="placement-step"><b title="${t('slot_no')}">${rosterNumber}</b><span class="roster-avatar">${avatar}</span><strong>${escapeHtml(character?.name || t('char_n', rosterNumber))}</strong><code>x ${point.x} · y ${point.y}</code><small>${t('step_line', index + 1, incoming, relative, lineWidths(point)[point.characterId])}</small></div>`;
+    return `<div class="placement-step"><b title="${t('slot_no')}">${rosterNumber}</b><span class="roster-avatar">${avatar}</span><strong>${escapeHtml(character?.name || t('char_n', rosterNumber))}</strong><code>x ${point.x} · y ${point.y}</code><small>${t('step_line', index + 1, incoming, relative, lineWidths(point,purpleSource(route.positions))[point.characterId])}</small></div>`;
   }).join('') + [...loose.map((p) => [p, t('loose')]), ...parked.map((p) => [null, t('parked'), p.characterId])].map(([point, why, id]) => {
     const characterId = point ? point.characterId : id, character = characters[characterId];
     const avatar = characterIcons.get(character?.name) ? `<img src="${characterIcons.get(character.name)}" alt="">` : fallbackCharacterMarkup(character, { slot: characterId });
@@ -879,7 +788,8 @@ function enableDragging(svg) {
     if (!moved || !p) { drawRoute(lineWidths()); return; }
     const points = currentPlacement().filter((q) => q.characterId !== id);
     if (p.y <= 470) {
-      if (points.some((q) => q.x === p.x && q.y === p.y)) p.x += 1;   // two characters never share a point
+      p.x=Math.min(2071,Math.max(10,p.x));p.y=Math.min(440,Math.max(85,p.y));
+      if (points.some((q) => q.x === p.x && q.y === p.y)) p.x += p.x===2071?-1:1;   // two characters never share a point
       points.push({ x: p.x, y: p.y, characterId: id });
     }
     showPlacement(points, true);
@@ -948,6 +858,14 @@ $('#node-ranges').addEventListener('click', () => {
   const on = $('#map').classList.contains('hide-ranges');
   setNodeRanges(on);
   try { localStorage.setItem('lr-ranges',on?'on':'off'); } catch {}
+});
+$('#overlay-export').addEventListener('click',()=>{
+  if(!route?.validation.valid||!route.positions.length)return;
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(overlayPlan(route))],{type:'application/json'}));
+  link.download='idleon-lab-route.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 });
 $('#solve').addEventListener('click', calculateRoute);
 $('#order').addEventListener('change', () => { $('#calc-hint').hidden = false; });
