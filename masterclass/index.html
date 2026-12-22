@@ -129,7 +129,7 @@ td,th{padding:7px;border-top:1px solid var(--line)}
       const c=get("CharacterClass_"+i);
       if(!D.classes[c]||c<=0||!r["SM_"+i]||!r["SL_"+i])continue;
       const lv=list(r["Lv0_"+i]);
-      chars.push({i,c,name:String(list(raw.playerNames||r.playerNames)[i]||"#"+(i+1)),lv,
+      chars.push({i,c,royalCap:get("RoyalG",2,55),name:String(list(raw.playerNames||r.playerNames)[i]||"#"+(i+1)),lv,
         active:get("PlayerStuff_"+i,1)===1?1:0,cap:list(r["SM_"+i]),
         points:[list(r["SL_"+i]),list(r["SLpre_"+i])],tabs:path(c)});
     }
@@ -190,6 +190,12 @@ td,th{padding:7px;border-top:1px solid var(--line)}
     ["combat",80,[168,498,302,167,165,169,481,482,495,496,497,499,9]],
     ["account",74,[50,51,52,53,54,42,38,39]]
   ];
+  // AllTalentLV caps the common bonus before adding Super Talent levels.
+  function talentBonus(c,id,common,superLv=0){
+    if(excluded(+id))return 0;
+    const cap=id>=225&&id<=239?num(c.royalCap):Infinity;
+    return Math.max(0,Math.min(cap,common)+superLv);
+  }
   function rank(s,D,o){
     const out=[];
     for(const c of s.chars){
@@ -207,7 +213,7 @@ td,th{padding:7px;border-top:1px solid var(--line)}
           const sym=symbols.reduce((sum,k)=>sum+symbol(num(p[k])),0);
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const superLv=c.super[preset].includes(id)?50:0;
-          const bonus=excluded(id)?0:Math.max(0,c.base+o.slug+sym+div+superLv+num(o.extra[c.i]));
+          const bonus=talentBonus(c,id,c.base+o.slug+sym+div+num(o.extra[c.i]),superLv);
           const now=n?n+bonus:0, limit=Math.max(cap,o.max), after=limit+bonus;
           const [group,weight]=groups.find(g=>g[2].includes(id))||["other",35];
           const step=id===49?25:symbols.includes(id)?20:id===483?200:id===32?40:0;
@@ -237,7 +243,7 @@ td,th{padding:7px;border-top:1px solid var(--line)}
     }
     return out.sort(byScore);
   }
-  return {read,rank,wait,path,excluded,symbol};
+  return {read,rank,wait,path,excluded,symbol,talentBonus};
 })();
 if(typeof module!=="undefined")module.exports=Library;
 
@@ -278,10 +284,10 @@ const Master=(()=>{
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const bonus=c.base+profile.slug+sym+div;
           const lv={};
-          for(const id of Object.keys(D.talents))lv[id]=+p[id]>0?+p[id]+bonus+(c.super[c.active^j].includes(+id)?50:0):0;
+          for(const id of Object.keys(D.talents))lv[id]=+p[id]>0?+p[id]+lib.talentBonus(c,+id,bonus,c.super[c.active^j].includes(+id)?50:0):0;
           return {lv,bonus,preset:c.active^j,points:p};
         });
-        return {gear,builds,name:c.name,i:c.i,cap:c.cap};
+        return {gear,builds,royalCap:c.royalCap,name:c.name,i:c.i,cap:c.cap};
       });
       if(k===3)return royalState({k,rows,currencies,owners,cheap},D,n,get);
       return {k,rows,currencies,levels,total:sum(levels),owners,paths:D.paths,known:get(key,0)!=null,
@@ -332,7 +338,7 @@ const Master=(()=>{
     }).sort((a,b)=>a.rank-b.rank||a.price-b.price);
     return {options,next:t.rows[open],row:options.find(x=>x.money>=x.price),wait:options.find(x=>x.money<x.price)};
   }
-  // Common first points activate the saved account bonuses, then specialize.
+  // Common first points unlock core effects, then specialize.
   function royalOrder(mode){
     return [[231,229,228,227,234,230,225,226,232,239,235,203,236,237,238],
       [230,225,226,231,232,239,235,203,234,228,229,227,236,237,238],
@@ -543,9 +549,11 @@ function royalPanel(nav,t,c,b){
     ${listTable([tr("Карта","Map"),tr("Слоты отряда","Unit slots"),tr("Подключено","Connected")],t.maps.map(m=>["W"+(1+Math.floor(m.i/50))+" · "+esc(m.name),m.slots,m.nodes.map(i=>res(nodes[i])).join(" ")||"—"]))}</section>
     <section class="card"><div class="row-in"><h2>${tr("Таланты Стража","Guardian talents")}</h2>
     ${select("royalMode","",[[0,tr("Активная зачистка","Active clearing")],[1,tr("АФК · сбор","AFK · collection")],[2,tr("Профессии · спелеология","Skills · Spelunking")]])}</div>
+    <p class="box">${tr("Общий бонус к уровням талантов","All Talent LVs")} +${b.bonus} · Talent Reattainment +${c.royalCap} → <b>+${Math.min(c.royalCap,b.bonus)}</b>
+    <small>${tr("Бонус для талантов Стража ограничен уровнем Talent Reattainment в оружейной. У Built Different действует обычный бонус.","Royal Guardian talent bonuses are capped by Talent Reattainment in the Armory. Built Different uses the regular bonus.")}</small></p>
     <p>${reason[o.royalMode]}</p>
     ${upgrade&&spent(b)>0&&budget>spent(b)?`<p class="ok">${tr("Если в игре есть свободные очки, без сброса вложи их в","If points are free in game, spend them without resetting on")} ${skill(upgrade)} · +${Math.min(budget-spent(b),target[upgrade]-(+b.points[upgrade]||0))}</p>`:""}
-    <p>${tr("Сначала вложи по одному очку в ключевые таланты для активации бонусов. Затем доведи первые три до 10 по порядку и развивай первый до лимита. Цели указаны для перераспределения. Свободные очки сверь в игре.","Invest one point in core talents to activate bonuses, then raise the top three to 10 in order and max the first. Targets assume a respec. Verify spare points in game.")}</p>
+    <p>${tr("Сначала вложи по одному очку в ключевые таланты для открытия их базовых эффектов. Затем доведи первые три до 10 по порядку и развивай первый до лимита. Цели указаны для перераспределения. Свободные очки сверь в игре.","Invest one point in core talents to unlock their base effects, then raise the top three to 10 in order and max the first. Targets assume a respec. Verify spare points in game.")}</p>
     ${!o.royalMode?`<h3>${tr("Панель активного фарма","Active bar")}</h3>
     <div class="row-in">${[168,167,227,165].map((id,i)=>`<div class="box">${i+1}. ${skill(id)}${!b.lv[id]?" ⚠":""}</div>`).join("")}</div>
     <p>${tr("Держи сферу активной. Guardian Disciple превращает возрождающихся рядом врагов в королевских. За каждую тысячу убийств сфера с Lil’ Orblets даёт орблет. Телепорт, оружейную и магазин открывай вручную. ⚠ — не изучено в пресете.","Keep Orb up. Guardian Disciple makes nearby respawns Regal. With Lil’ Orblets, Orb drops an orblet every 1,000 kills. Use teleport, Armory and shop manually. ⚠ means unlearned in this preset.")}</p>`:""}

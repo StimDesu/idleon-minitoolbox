@@ -93,3 +93,15 @@ test("Royal outposts, currency shortfall and class-specific budget",()=>{
   assert.equal(p.row,undefined);
   for(const mode of [0,1,2])assert.deepEqual(new Set(M.royalOrder(mode)),new Set(D.royal.talents));
 });
+
+test("Royal Guardian caps All Talent LVs by Talent Reattainment, except shared Built Different",()=>{
+  for(const cap of [0,2,100]){
+    const t=read({RoyalG:{2:{55:cap}},CharacterClass_0:16,SL_0:{149:100,231:1,226:37,203:1}})[3];
+    const b=t.owners[0].builds[0];
+    assert.ok(b.bonus>2);
+    assert.equal(b.lv[231],1+Math.min(b.bonus,cap));
+    assert.equal(b.lv[226],37+Math.min(b.bonus,cap));
+    assert.equal(b.lv[203],1+b.bonus);
+    assert.equal(b.lv[230],0);
+  }
+});

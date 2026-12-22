@@ -35,10 +35,10 @@ const Master=(()=>{
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const bonus=c.base+profile.slug+sym+div;
           const lv={};
-          for(const id of Object.keys(D.talents))lv[id]=+p[id]>0?+p[id]+bonus+(c.super[c.active^j].includes(+id)?50:0):0;
+          for(const id of Object.keys(D.talents))lv[id]=+p[id]>0?+p[id]+lib.talentBonus(c,+id,bonus,c.super[c.active^j].includes(+id)?50:0):0;
           return {lv,bonus,preset:c.active^j,points:p};
         });
-        return {gear,builds,name:c.name,i:c.i,cap:c.cap};
+        return {gear,builds,royalCap:c.royalCap,name:c.name,i:c.i,cap:c.cap};
       });
       if(k===3)return royalState({k,rows,currencies,owners,cheap},D,n,get);
       return {k,rows,currencies,levels,total:sum(levels),owners,paths:D.paths,known:get(key,0)!=null,
@@ -89,7 +89,7 @@ const Master=(()=>{
     }).sort((a,b)=>a.rank-b.rank||a.price-b.price);
     return {options,next:t.rows[open],row:options.find(x=>x.money>=x.price),wait:options.find(x=>x.money<x.price)};
   }
-  // Common first points activate the saved account bonuses, then specialize.
+  // Common first points unlock core effects, then specialize.
   function royalOrder(mode){
     return [[231,229,228,227,234,230,225,226,232,239,235,203,236,237,238],
       [230,225,226,231,232,239,235,203,234,228,229,227,236,237,238],

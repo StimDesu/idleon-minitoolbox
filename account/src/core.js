@@ -43,7 +43,7 @@ const Advisor=(()=>{
        if(!talent||used.has(id))continue;
        used.add(id);
        const n=Math.max(0,num(p[id])),cap=num(c.cap[id])||100;
-       const bonus=Library.excluded(id)?0:common+(c.super[pid].includes(id)?50:0);
+       const bonus=Library.talentBonus(c,id,common,c.super[pid].includes(id)?50:0);
        const now=n?n+bonus:0;
        const targetRank=id===focus?0:focus>=0?-1:priority[goal].indexOf(id),donor=donors[goal].indexOf(id);
        const step=({588:50,599:50,49:25,483:200,149:20,374:20,539:20,32:40})[id];

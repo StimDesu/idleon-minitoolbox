@@ -27,7 +27,7 @@ const Library=(()=>{
       const c=get("CharacterClass_"+i);
       if(!D.classes[c]||c<=0||!r["SM_"+i]||!r["SL_"+i])continue;
       const lv=list(r["Lv0_"+i]);
-      chars.push({i,c,name:String(list(raw.playerNames||r.playerNames)[i]||"#"+(i+1)),lv,
+      chars.push({i,c,royalCap:get("RoyalG",2,55),name:String(list(raw.playerNames||r.playerNames)[i]||"#"+(i+1)),lv,
         active:get("PlayerStuff_"+i,1)===1?1:0,cap:list(r["SM_"+i]),
         points:[list(r["SL_"+i]),list(r["SLpre_"+i])],tabs:path(c)});
     }
@@ -88,6 +88,12 @@ const Library=(()=>{
     ["combat",80,[168,498,302,167,165,169,481,482,495,496,497,499,9]],
     ["account",74,[50,51,52,53,54,42,38,39]]
   ];
+  // AllTalentLV caps the common bonus before adding Super Talent levels.
+  function talentBonus(c,id,common,superLv=0){
+    if(excluded(+id))return 0;
+    const cap=id>=225&&id<=239?num(c.royalCap):Infinity;
+    return Math.max(0,Math.min(cap,common)+superLv);
+  }
   function rank(s,D,o){
     const out=[];
     for(const c of s.chars){
@@ -105,7 +111,7 @@ const Library=(()=>{
           const sym=symbols.reduce((sum,k)=>sum+symbol(num(p[k])),0);
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const superLv=c.super[preset].includes(id)?50:0;
-          const bonus=excluded(id)?0:Math.max(0,c.base+o.slug+sym+div+superLv+num(o.extra[c.i]));
+          const bonus=talentBonus(c,id,c.base+o.slug+sym+div+num(o.extra[c.i]),superLv);
           const now=n?n+bonus:0, limit=Math.max(cap,o.max), after=limit+bonus;
           const [group,weight]=groups.find(g=>g[2].includes(id))||["other",35];
           const step=id===49?25:symbols.includes(id)?20:id===483?200:id===32?40:0;
@@ -135,6 +141,6 @@ const Library=(()=>{
     }
     return out.sort(byScore);
   }
-  return {read,rank,wait,path,excluded,symbol};
+  return {read,rank,wait,path,excluded,symbol,talentBonus};
 })();
 if(typeof module!=="undefined")module.exports=Library;

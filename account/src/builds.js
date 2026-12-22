@@ -88,9 +88,9 @@ const Builds=(()=>{
    const pid=c.active^preset,orig=c.points[preset],p={},sections=[];
    const ids=c.tabs.map(t=>D.order.slice(15*(t-1),15*t).filter(id=>D.talents[id]));
    const starIds=stars.filter(id=>integer(c.cap[id])||c.points.some(q=>integer(q[id])));
-   const bonus=(id,pts,which)=>Library.excluded(id)?0:c.base+s.lib.slug+
+   const bonus=(id,pts,which)=>Library.talentBonus(c,id,c.base+s.lib.slug+
     sum(symbols.map(i=>Library.symbol(integer(pts[i]))))+
-    (c.arctis||integer(pts[505])%10===1?c.minor:0)+(c.super[which].includes(id)?50:0);
+    (c.arctis||integer(pts[505])%10===1?c.minor:0),c.super[which].includes(id)?50:0);
    const level=(id,pts=p,which=pid)=>integer(pts[id])?integer(pts[id])+bonus(id,pts,which):0;
    function links(t,pts,which){
      const lv=id=>level(id,pts,which);

@@ -180,7 +180,7 @@ a{color:var(--blue)}
       const c=get("CharacterClass_"+i);
       if(!D.classes[c]||c<=0||!r["SM_"+i]||!r["SL_"+i])continue;
       const lv=list(r["Lv0_"+i]);
-      chars.push({i,c,name:String(list(raw.playerNames||r.playerNames)[i]||"#"+(i+1)),lv,
+      chars.push({i,c,royalCap:get("RoyalG",2,55),name:String(list(raw.playerNames||r.playerNames)[i]||"#"+(i+1)),lv,
         active:get("PlayerStuff_"+i,1)===1?1:0,cap:list(r["SM_"+i]),
         points:[list(r["SL_"+i]),list(r["SLpre_"+i])],tabs:path(c)});
     }
@@ -241,6 +241,12 @@ a{color:var(--blue)}
     ["combat",80,[168,498,302,167,165,169,481,482,495,496,497,499,9]],
     ["account",74,[50,51,52,53,54,42,38,39]]
   ];
+  // AllTalentLV caps the common bonus before adding Super Talent levels.
+  function talentBonus(c,id,common,superLv=0){
+    if(excluded(+id))return 0;
+    const cap=id>=225&&id<=239?num(c.royalCap):Infinity;
+    return Math.max(0,Math.min(cap,common)+superLv);
+  }
   function rank(s,D,o){
     const out=[];
     for(const c of s.chars){
@@ -258,7 +264,7 @@ a{color:var(--blue)}
           const sym=symbols.reduce((sum,k)=>sum+symbol(num(p[k])),0);
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const superLv=c.super[preset].includes(id)?50:0;
-          const bonus=excluded(id)?0:Math.max(0,c.base+o.slug+sym+div+superLv+num(o.extra[c.i]));
+          const bonus=talentBonus(c,id,c.base+o.slug+sym+div+num(o.extra[c.i]),superLv);
           const now=n?n+bonus:0, limit=Math.max(cap,o.max), after=limit+bonus;
           const [group,weight]=groups.find(g=>g[2].includes(id))||["other",35];
           const step=id===49?25:symbols.includes(id)?20:id===483?200:id===32?40:0;
@@ -288,7 +294,7 @@ a{color:var(--blue)}
     }
     return out.sort(byScore);
   }
-  return {read,rank,wait,path,excluded,symbol};
+  return {read,rank,wait,path,excluded,symbol,talentBonus};
 })();
 if(typeof module!=="undefined")module.exports=Library;
 
@@ -329,10 +335,10 @@ const Master=(()=>{
           const div=c.arctis||num(p[505])%10===1?c.minor:0;
           const bonus=c.base+profile.slug+sym+div;
           const lv={};
-          for(const id of Object.keys(D.talents))lv[id]=+p[id]>0?+p[id]+bonus+(c.super[c.active^j].includes(+id)?50:0):0;
+          for(const id of Object.keys(D.talents))lv[id]=+p[id]>0?+p[id]+lib.talentBonus(c,+id,bonus,c.super[c.active^j].includes(+id)?50:0):0;
           return {lv,bonus,preset:c.active^j,points:p};
         });
-        return {gear,builds,name:c.name,i:c.i,cap:c.cap};
+        return {gear,builds,royalCap:c.royalCap,name:c.name,i:c.i,cap:c.cap};
       });
       if(k===3)return royalState({k,rows,currencies,owners,cheap},D,n,get);
       return {k,rows,currencies,levels,total:sum(levels),owners,paths:D.paths,known:get(key,0)!=null,
@@ -383,7 +389,7 @@ const Master=(()=>{
     }).sort((a,b)=>a.rank-b.rank||a.price-b.price);
     return {options,next:t.rows[open],row:options.find(x=>x.money>=x.price),wait:options.find(x=>x.money<x.price)};
   }
-  // Common first points activate the saved account bonuses, then specialize.
+  // Common first points unlock core effects, then specialize.
   function royalOrder(mode){
     return [[231,229,228,227,234,230,225,226,232,239,235,203,236,237,238],
       [230,225,226,231,232,239,235,203,234,228,229,227,236,237,238],
@@ -1430,7 +1436,7 @@ const Advisor=(()=>{
        if(!talent||used.has(id))continue;
        used.add(id);
        const n=Math.max(0,num(p[id])),cap=num(c.cap[id])||100;
-       const bonus=Library.excluded(id)?0:common+(c.super[pid].includes(id)?50:0);
+       const bonus=Library.talentBonus(c,id,common,c.super[pid].includes(id)?50:0);
        const now=n?n+bonus:0;
        const targetRank=id===focus?0:focus>=0?-1:priority[goal].indexOf(id),donor=donors[goal].indexOf(id);
        const step=({588:50,599:50,49:25,483:200,149:20,374:20,539:20,32:40})[id];
@@ -1691,9 +1697,9 @@ const Builds=(()=>{
    const pid=c.active^preset,orig=c.points[preset],p={},sections=[];
    const ids=c.tabs.map(t=>D.order.slice(15*(t-1),15*t).filter(id=>D.talents[id]));
    const starIds=stars.filter(id=>integer(c.cap[id])||c.points.some(q=>integer(q[id])));
-   const bonus=(id,pts,which)=>Library.excluded(id)?0:c.base+s.lib.slug+
+   const bonus=(id,pts,which)=>Library.talentBonus(c,id,c.base+s.lib.slug+
     sum(symbols.map(i=>Library.symbol(integer(pts[i]))))+
-    (c.arctis||integer(pts[505])%10===1?c.minor:0)+(c.super[which].includes(id)?50:0);
+    (c.arctis||integer(pts[505])%10===1?c.minor:0),c.super[which].includes(id)?50:0);
    const level=(id,pts=p,which=pid)=>integer(pts[id])?integer(pts[id])+bonus(id,pts,which):0;
    function links(t,pts,which){
      const lv=id=>level(id,pts,which);
