@@ -915,6 +915,29 @@ progress{width:100%;accent-color:var(--blue)}
     const raw=base*Math.pow(a-b*n/(n+200),n)*(discount?1/1.43:1);
     return {type,cost:raw<1e6?Math.floor(raw):raw};
   }
+  // NotateNumber("Big") on the in-game boat upgrade buttons rounds up.
+  function gamePrice(x){
+    if(x<1000)return String(Math.floor(x));
+    if(x>=1e21){
+      const power=Math.floor(Math.log10(x));
+      return Math.floor(x/10**power*100)/100+"e"+power;
+    }
+    const units=["","K","M","B","T","Q","QQ"];
+    let i=1;
+    while(x>=1000**(i+1))i++;
+    const scale=1000**i,places=x<10*scale?100:x<100*scale?10:1;
+    return Math.ceil(x/(scale/places))/places+units[i];
+  }
+  function speedCheck(s,b,o){
+    const c=s.caps.find(x=>x.id===b.cap),r=s.islands[b.dest];
+    if(!c||!r?.open)return null;
+    const next={...b,speed:b.speed+1};
+    if(s.research400&&next.speed+next.loot>=400)next.frame=Math.max(6,b.frame);
+    const minutes=boat=>Math.max(o.min,60*r.distance/stats(s,boat,c,o).speed);
+    const {type,cost}=upgradeCost(b.id,"speed",b.speed,s.discount);
+    const available=Math.max(0,num(s.stock[type]))*(o.spend??100)/100;
+    return {now:minutes(b),after:minutes(next),type,cost,short:Math.max(0,cost-available)};
+  }
   function upgrades(s,o){
     const goal=o.upgradeGoal||"routes",fraction=Math.max(0,Math.min(1,(o.spend??100)/100));
     const stock=Array.from({length:31},(_,i)=>Math.max(0,num(s.stock[i])));
@@ -976,7 +999,7 @@ progress{width:100%;accent-color:var(--blue)}
     missing.sort((a,b)=>a.short/a.total-b.short/b.total||a.short-b.short||b.gain-a.gain);
     return {before,after,steps,missing,left,stock,count:jobs.length};
   }
-  return {upgradeCost,upgrades,read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
+  return {gamePrice,speedCheck,upgradeCost,upgrades,read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
 })();
 if(typeof module!=="undefined")module.exports=Sailing;
 </script>
@@ -1116,6 +1139,21 @@ function upgradePanel(){
     totals.set(key,{...t,from:prev?.from??t.from,total:(prev?.total||0)+t.total,boost:t.boost||prev?.boost});
   }
   const exact=x=>x.toLocaleString(lang,{maximumFractionDigits:2});
+  const guide=t=>{
+    const at=n=>Sailing.gamePrice(Sailing.upgradeCost(t.id,t.key,n,s.discount).cost);
+    const last=at(t.to-1),stop=at(t.to);
+    return `<div>${tr("Начало","Start")} · ${at(t.from)}</div>
+      <div>${tr("Последний клик при","Last click at")} <b>${last}</b></div>
+      <div class="ok"><b>${tr("Стоп при","Stop at")} ${stop}</b></div>
+      ${last===stop?tr("Цена повторяется, проверь число кликов.","Repeated price, check click count."):""}`;
+  };
+  const speeds=routes?s.boats.map(b=>({b,check:Sailing.speedCheck(s,b,o)})).filter(x=>x.check):[];
+  const faster=speeds.filter(x=>x.check.now>x.check.after);
+  const speedInfo=!speeds.length?"":`<details><summary>${tr("Кому поможет скорость","Who benefits from speed")} · ${faster.map(x=>"#"+(x.b.id+1)).join(", ")||tr("все достигли минимума","all at the time floor")}</summary>
+    <p>${tr("Оценка полного рейса до покупок. Если время в игре отличается, уточни минимум рейса и множитель скорости выше.","Estimated full trips before purchases. Adjust the minimum time and speed multiplier above if the game differs.")}</p>
+    ${table(tr(["Корабль","Остров","Рейс сейчас → +1, мин","Цена скорости","Что мешает","Источник"],["Boat","Island","Trip now → +1, min","Speed cost","Status","Source"]),
+    speeds.map(({b,check:x})=>`<tr><td>#${b.id+1}</td><td>${island(s.islands[b.dest])}</td><td>${fmt(x.now)} → ${fmt(x.after)}</td><td>${loot(x.type)} ${Sailing.gamePrice(x.cost)}</td>
+    <td>${x.now===x.after?tr("Уже минимум","At time floor"):x.short?tr("Не хватает ","Short by ")+exact(Math.ceil(x.short)):tr("Хватает до покупок","Affordable before purchases")}</td><td>${source(x.type)}</td></tr>`))}</details>`;
   const price=t=>{
     const count=t.to-t.from;
     const label=loot(t.type)+" "+exact(t.total);
@@ -1131,7 +1169,7 @@ function upgradePanel(){
     const need=t.short!=null;
     if(!need)budget[t.type]=Math.max(0,budget[t.type]-t.total);
     return `<tr><td>${i+1}</td><td>${ship(s.boats.find(b=>b.id===t.id))} ${action(t)}</td>
-      <td>${price(t)}</td><td class="${need?"warn":"ok"}">${amount(need?Math.ceil(t.short):budget[t.type])}</td>
+      <td>${price(t)}${need?"":guide(t)}</td><td class="${need?"warn":"ok"}">${amount(need?Math.ceil(t.short):budget[t.type])}</td>
       <td>+${pct(t.gain/p.before)}</td><td>${source(t.type)}</td></tr>`;
   };
   const list=(items,need,offset=0)=>table(["№",tr("Корабль и уровни","Boat and levels"),tr("Цена за весь шаг","Step total"),
@@ -1146,13 +1184,15 @@ function upgradePanel(){
     <p>${routes?tr("Учитываются рейсы на открытые острова с капитаном и минимальное время пути. Расчёт предполагает регулярный сбор сундуков.","Uses crewed routes to open islands and the trip time floor. Assumes regular chest collection."):tr("Учитываются все корабли независимо от маршрута. Для свободных кораблей бонус капитана равен нулю.","Includes all boats regardless of route. Uncrewed boats have no captain bonus.")}</p>
     <div class="metrics">${tile(unit,fmt(p.before)+" → "+fmt(p.after))}${tile(tr("Прирост флота","Fleet gain"),p.before?"+"+pct((p.after-p.before)/p.before):"—")}
     ${tile(tr("Кораблей в расчёте","Boats included"),p.count+" / "+s.boats.length)}${tile(tr("Всего уровней","Levels to buy"),p.steps.reduce((v,t)=>v+t.to-t.from,0))}</div>
+    ${speedInfo}
     <details><summary>${tr("Запасы и остаток после покупок","Stock before and after purchases")}</summary>
     <div class="cards">${p.stock.map((x,i)=>x||p.missing.some(t=>t.type===i)?
       `<div class="box">${loot(i)} ${amount(x)} → ${amount(x*(1-o.spend/100)+p.left[i])}<small>${source(i)}</small></div>`:"").join("")}</div></details>
     <p>${s.discount?tr("Учтена скидка магазина событий. ","Event shop discount applied. "):""}${tr("Приоритет получают уровни с большим приростом на долю запаса. Цены складываются за все указанные уровни. Прирост указан от исходного показателя флота.","Ranks gains per share of stock spent. Prices cover all levels shown. Gains are relative to the starting fleet.")}</p>
     ${!p.count?tr("Нет подходящих кораблей. Проверь маршруты или смени цель.","No eligible boats. Check routes or change the goal."):first?`<h2 class="ok">${tr("Сначала","First")} · ${action(first)} · ${loot(first.type)} ${exact(first.total)}</h2>
     <h3>${tr("До какого уровня качать","Target levels")} · ${tr("весь план","full plan")}</h3>
-    <div class="cards">${[...totals.values()].sort((a,b)=>a.id-b.id).map(t=>`<div class="box">${action(t)}<div>${price(t)}</div></div>`).join("")}</div>
+    <p>${tr("Смотри на цену следующего улучшения под запасом ресурса. Верхняя кнопка — добыча, нижняя — скорость. Отпусти кнопку заранее и докликай по одному. Когда появится цена «Стоп», больше не нажимай.","Watch the next price below your stock. Loot is on top, speed below. Release early and finish with single clicks. Once the stop price appears, do not click again.")}</p>
+    <div class="cards">${[...totals.values()].sort((a,b)=>a.id-b.id).map(t=>`<div class="box">${action(t)}${guide(t)}<small>${tr("Всего за улучшения","Total cost")}</small><div>${price(t)}</div></div>`).join("")}</div>
     <p>${tr("Нажми на сумму, чтобы увидеть цену каждого уровня. Ниже те же покупки по порядку. Если изменил прокачку или потратил ресурсы, загрузи свежее сохранение.","Expand a total for individual prices. The same purchases appear in order below. Reload your save after changing levels or spending resources.")}</p>
     <h3>${tr("Порядок покупок","Purchase order")}</h3>
     ${list(p.steps.slice(0,10),false)}${p.steps.length>10?`<details><summary>${tr("Остальные шаги","Remaining steps")} · ${p.steps.length-10}</summary>${list(p.steps.slice(10),false,10)}</details>`:""}`:tr("В рамках бюджета нет доступных улучшений для этой цели.","No affordable upgrades for this goal.")}

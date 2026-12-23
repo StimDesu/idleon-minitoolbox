@@ -202,3 +202,19 @@ test("eight loot levels consume the sum of all intermediate prices",()=>{
     assert.equal(p.left[0],gold-p.steps[0].total);
   }
 });
+
+test("boat buttons round up and show the next price after buying",()=>{
+  assert.deepEqual([2,999,1000,2630,79638,369887,423036,817682,1204223.53,1e18].map(S.gamePrice),
+    ["2","999","1K","2.63K","79.7K","370K","424K","818K","1.21M","1QQ"]);
+});
+test("speed check distinguishes capped trips from missing treasure",()=>{
+  const s=read(sample());
+  const a=S.speedCheck(s,s.boats[0],options);
+  assert.equal(a.now,120);
+  assert.equal(a.after,120);
+  const b=S.speedCheck(s,s.boats[1],options);
+  assert.ok(b.now>b.after && b.short===b.cost);
+  s.stock[b.type]=b.cost;
+  assert.equal(S.speedCheck(s,s.boats[1],options).short,0);
+  assert.equal(S.speedCheck(s,s.boats[1],{...options,spend:50}).short,b.cost/2);
+});

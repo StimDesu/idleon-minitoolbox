@@ -466,6 +466,29 @@ const Sailing=(()=>{
     const raw=base*Math.pow(a-b*n/(n+200),n)*(discount?1/1.43:1);
     return {type,cost:raw<1e6?Math.floor(raw):raw};
   }
+  // NotateNumber("Big") on the in-game boat upgrade buttons rounds up.
+  function gamePrice(x){
+    if(x<1000)return String(Math.floor(x));
+    if(x>=1e21){
+      const power=Math.floor(Math.log10(x));
+      return Math.floor(x/10**power*100)/100+"e"+power;
+    }
+    const units=["","K","M","B","T","Q","QQ"];
+    let i=1;
+    while(x>=1000**(i+1))i++;
+    const scale=1000**i,places=x<10*scale?100:x<100*scale?10:1;
+    return Math.ceil(x/(scale/places))/places+units[i];
+  }
+  function speedCheck(s,b,o){
+    const c=s.caps.find(x=>x.id===b.cap),r=s.islands[b.dest];
+    if(!c||!r?.open)return null;
+    const next={...b,speed:b.speed+1};
+    if(s.research400&&next.speed+next.loot>=400)next.frame=Math.max(6,b.frame);
+    const minutes=boat=>Math.max(o.min,60*r.distance/stats(s,boat,c,o).speed);
+    const {type,cost}=upgradeCost(b.id,"speed",b.speed,s.discount);
+    const available=Math.max(0,num(s.stock[type]))*(o.spend??100)/100;
+    return {now:minutes(b),after:minutes(next),type,cost,short:Math.max(0,cost-available)};
+  }
   function upgrades(s,o){
     const goal=o.upgradeGoal||"routes",fraction=Math.max(0,Math.min(1,(o.spend??100)/100));
     const stock=Array.from({length:31},(_,i)=>Math.max(0,num(s.stock[i])));
@@ -527,6 +550,6 @@ const Sailing=(()=>{
     missing.sort((a,b)=>a.short/a.total-b.short/b.total||a.short-b.short||b.gain-a.gain);
     return {before,after,steps,missing,left,stock,count:jobs.length};
   }
-  return {upgradeCost,upgrades,read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
+  return {gamePrice,speedCheck,upgradeCost,upgrades,read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
 })();
 if(typeof module!=="undefined")module.exports=Sailing;
