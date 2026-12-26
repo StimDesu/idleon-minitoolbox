@@ -135,7 +135,7 @@ class BoardRenderer {
         col.appendChild(div);
       }
 
-      // Player heads: 65px canvas from PlayerRenderer shown 1:1 and overhanging
+      // Player heads: 65px canvas from Portraits shown 1:1 and overhanging
       // the tile like in the game (see .player-icon in style.css).
       div.classList.toggle("player-icon", !!cog.isPlayer && cog.icon.type !== "blank");
       if (cog.icon.type === "blank") {

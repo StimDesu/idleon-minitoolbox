@@ -2,9 +2,12 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=fs.readFileSync(require.resolve('../app.js'),'utf8').split('function drawRoute')[0];
+const portraits=fs.readFileSync(require.resolve('../../shared/hat-data.js'),'utf8')+'\n'+
+  fs.readFileSync(require.resolve('../../shared/portraits.js'),'utf8');
+const source=portraits+'\n'+fs.readFileSync(require.resolve('../app.js'),'utf8').split('function drawRoute')[0];
 function run(code){
   return vm.runInNewContext(source+'\n'+code,{
+    Image:class {},
     window:{IDLEON_LAB_LAYOUT:require('../data/lab-layout.json')},
     document:{querySelector:id=>({value:id==='#order'?'optimal':0})},
     t:key=>key,assert,performance,setTimeout
@@ -38,4 +41,17 @@ test('Search keeps an existing valid layout and exports only placement data',()=
   assert.ok(!betterScore(routeScore(initial),routeScore(r)));
   assert.equal(Object.keys(overlayPlan(r).steps[0]).sort().join(','),'end,name,slot,start');
  })()
+`));
+
+test('shared portraits resolve indexed, nested JSON and premium gear by roster slot',()=>run(`
+  const save={Lab:[],Lv0_0:[1],Lv0_2:[1],playerNames:JSON.stringify({0:'First',2:'Third',length:3}),
+    EquipOrder_0:JSON.stringify([JSON.stringify({0:'EquipmentHats53',8:'EquipmentHats130'})]),
+    EquipOrder_2:{0:{0:'EquipmentHats39',8:'EquipmentHats38'}}};
+  const [a,b]=parseSave(save).characters;
+  assert.equal(a.name,'First');
+  assert.equal(b.name,'Third');
+  assert.equal(Portraits.equippedHat(a),137);
+  assert.equal(Portraits.equippedHat(b),42);
+  assert.equal(Portraits.equippedHat({equipment:[{0:'EquipmentHats53',8:'Blank'}]}),56);
+  assert.equal(Portraits.equippedHat({equipment:[]}),undefined);
 `));

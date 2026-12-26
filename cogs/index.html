@@ -14,13 +14,13 @@
     <script type="text/javascript" src="i18n.js?v=18"></script>
     <script type="text/javascript" src="Solver.js?v=7"></script>
     <script type="text/javascript" src="FastSolver.js?v=2"></script>
-    <script type="text/javascript" src="CogInventory.js?v=9"></script>
+    <script type="text/javascript" src="CogInventory.js?v=10"></script>
     <script type="text/javascript" src="BoardRenderer.js?v=11"></script>
     <script type="text/javascript" src="StarData.js?v=8"></script>
     <script type="text/javascript" src="Advisor.js?v=10"></script>
-    <script type="text/javascript" src="HatData.js?v=3"></script>
+    <script type="text/javascript" src="../shared/hat-data.js"></script>
     <script type="text/javascript" src="FlagData.js"></script>
-    <script type="text/javascript" src="PlayerRenderer.js?v=7"></script>
+    <script type="text/javascript" src="../shared/portraits.js"></script>
     <script type="text/javascript" src="Paginator.js?v=5"></script>
     
     <script src="Shelf.js?v=1"></script>
@@ -234,8 +234,7 @@
       const animateSwitchFrom = createSwitchAnimation();
       const animateSwitchTo = createSwitchAnimation();
 
-      const player = new PlayerRenderer();
-      window.player = player;
+      let importSequence = 0;
 
       const ROWS = 8;
       const COLUMNS = 12;
@@ -666,8 +665,13 @@
         el.style.display = msg ? "" : "none";
       }
 
-      function load(save) {
+      async function load(save) {
+        const sequence=++importSequence;
+        await Portraits.ready;
+        if(sequence!==importSequence)return;
         try {
+          if(save?.data&&!save.CogO)save={...save.data,playerNames:save.playerNames||save.charNames||save.data.playerNames};
+          if(save)save={...save,playerNames:Portraits.names(save)};
           cogInvetory.load(save);
         } catch (e) {
           console.error("Failed to load save:", e);

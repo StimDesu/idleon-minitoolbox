@@ -75,13 +75,38 @@ function toolboxLogin({show,receive,clear}){
       clear();
       if(!user){stopAuth?.();stopAuth=null;localStorage.removeItem(key);update("idle");return}
       update("loading");
-      unsubscribe=db.onSnapshot(db.doc(firestore,"_data",user.uid),snap=>{
-        if(!snap.exists()){clear();update("empty");return}
-        const data=snap.data();
-        if(!data||typeof data!=="object"||!Object.keys(data).length){update("empty");return}
-        receive(JSON.stringify(data));
-        update("online");
-      },()=>update("readError"));
+      // IdleOn stores roster order separately from the Firestore save.
+      // CogO contains names, whereas equipment and levels are indexed by roster slot.
+      let alive=true,stopNames,data,names,receivedAt,failed=false;
+      const publish=()=>{
+        if(!alive||!data||names===undefined)return;
+        const save=names.length?{...data,playerNames:names}:data;
+        receive(JSON.stringify(save),receivedAt,!save.playerNames?.length&&!save.charNames?.length);
+        update(failed?"readError":"online");
+      };
+      const roster=value=>{
+        if(!alive)return;
+        names=Object.values(value||{}).map(name=>typeof name==="string"?name:"");
+        publish();
+      };
+      // A blocked Realtime Database must not prevent the rest of the tools loading.
+      const timeout=setTimeout(()=>roster(null),5000);
+      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js").then(rt=>{
+        if(!alive)return;
+        const database=rt.getDatabase(app,"https://"+FIREBASE_CONFIG.databaseURL);
+        stopNames=rt.onValue(rt.ref(database,"_uid/"+user.uid),snapshot=>{
+          clearTimeout(timeout);
+          roster(snapshot.val());
+        },()=>{clearTimeout(timeout);roster(null)});
+      }).catch(()=>{clearTimeout(timeout);roster(null)});
+      const stopSave=db.onSnapshot(db.doc(firestore,"_data",user.uid),{includeMetadataChanges:true},snap=>{
+        if(!alive||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+        data=snap.exists()?snap.data():null;
+        if(!data||typeof data!=="object"||!Object.keys(data).length){data=null;clear();update("empty");return}
+        receivedAt=Date.now();
+        publish();
+      },()=>{if(alive){failed=true;update("readError")}});
+      unsubscribe=()=>{alive=false;clearTimeout(timeout);stopNames?.();stopSave()};
     });
   }
   async function run(interactive=false){

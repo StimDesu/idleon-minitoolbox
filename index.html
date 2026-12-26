@@ -107,6 +107,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 #loginCode{font:700 23px var(--mono);letter-spacing:2px;user-select:all}
 #loginCode:empty{display:none}
 #googleLink{color:var(--ink);font-weight:600}
+#syncClock{font:11px var(--mono);color:var(--head-muted)}
+#loginBtn:has(#syncClock:not([hidden])){display:grid;gap:1px;padding-block:3px;justify-items:center}
+#syncControls{display:grid;gap:6px;border-block:1px solid var(--line);padding-block:10px}
+#syncControls label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#syncAuto{width:17px;height:17px;accent-color:var(--ok)}
+#loginPanel{max-height:calc(100dvh - var(--hh) - 16px);overflow:auto}
 </style>
 </head>
 <body>
@@ -115,7 +121,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
   <nav id="nav" aria-label="Tools"></nav>
   <div class="right">
     <a id="ext" class="ext" href="#" target="_blank" rel="noopener" hidden title="">↗</a>
-    <button id="loginBtn" class="acct" type="button" aria-controls="loginPanel">Sign in</button>
+    <button id="loginBtn" class="acct" type="button" aria-controls="loginPanel"><span id="loginLabel">Sign in</span><time hidden id="syncClock"></time></button>
     <button id="acctBtn" class="acct" type="button" aria-expanded="false"><i class="dot"></i><span id="acctName"></span></button>
     <div class="hdr-ctl" style="display:flex;gap:8px;align-items:center"><div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div><button type="button" class="theme-btn" data-theme-btn></button></div>
   </div>
@@ -124,6 +130,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 <section class="panel" id="loginPanel" hidden aria-label="Google">
   <h3>IdleOn · Google</h3>
   <div id="loginStatus" role="status"></div>
+  <div id="syncControls" hidden>
+    <label><input id="syncAuto" type="checkbox"><span id="syncLabel"></span></label>
+    <p id="syncHint" class="note"></p>
+    <div id="receivedAt"></div>
+    <div id="appliedAt" class="note"></div>
+  </div>
   <div id="loginCode"></div>
   <a id="googleLink" target="_blank" rel="noopener noreferrer" hidden></a>
   <div class="row">
@@ -163,7 +175,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 </main>
 <div id="frames" class="frames" hidden></div>
 
-<script src="shared/login.js?v=3"></script>
+<script src="shared/login.js?v=4"></script>
 <script>
 // Every tool lives in a folder of this repository and is served next to the hub, so the hub can reach
 // into each tool's page: hide its own header, hand it the account and switch its language.
@@ -443,14 +455,23 @@ $("#useRaw").addEventListener("click", () => { const t = $("#raw").value.trim();
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; if (f) f.text().then(t => { $("#raw").value = t; $("#useRaw").click(); }); e.target.value = ""; });
 $("#forget").addEventListener("click", () => setAccount(null, "m_forgot"));
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("tb-lang", lang); render(); setToolLang(); }));
-let loginState={state:"idle"},pendingSave=null;
+let loginState={state:"idle"},pendingSave=null,receivedAt=null,appliedAt=null;
+let missingRoster=false;
+let autoSync=store.get("tb-auto-sync")!=="off";
+$("#syncAuto").checked=autoSync;
+$("#syncAuto").onchange=()=>{
+  autoSync=$("#syncAuto").checked;
+  store.set("tb-auto-sync",autoSync?"on":"off");
+  if(autoSync&&pendingSave)applyCloud(true);
+  loginRender();
+};
 const loginText={
   idle:["Войти через Google","Sign in with Google"],
   request:["Запрашиваю код Google…","Requesting a Google code…"],
   code:["Открой Google и введи этот код. Подтверди вход в аккаунт игры и вернись сюда. Никому не передавай код.","Open Google and enter this code. Confirm the game account and return here. Never share the code."],
   connecting:["Подключаю Firebase…","Connecting to Firebase…"],
   loading:["Жду сохранение игры…","Waiting for the game save…"],
-  online:["Сохранение подключено. Новые данные появятся при смене инструмента.","Connected. Switch tools to use new data."],
+  online:["Сохранение подключено.","Connected."],
   empty:["Сохранение не найдено. Проверь аккаунт игры.","No save found. Check the game account."],
   network:["Не удалось связаться с Google. Проверь сеть и доступ браузера.","Google is unreachable. Check browser access and connectivity."],
   google:["Google отклонил запрос или не вернул ID-токен.","Google rejected the request or did not return an ID token."],
@@ -466,9 +487,24 @@ function loginRender(){
   const active=["online","empty","loading","readError","logoutError"].includes(state);
   const waiting=["request","code"].includes(state),busy=waiting||state==="connecting";
   $("#loginBtn").title=loginText[state][ru?0:1];
-  $("#loginBtn").textContent=pendingSave?(ru?"Обновить":"Update"):["readError","empty","firebase","logoutError"].includes(state)?"Google !":active?"Google":busy?"…":ru?"Войти":"Sign in";
+  const format=ts=>new Date(ts).toLocaleString(lang,{dateStyle:"short",timeStyle:"medium"});
+  $("#syncControls").hidden=!acct?.cloud;
+  $("#syncLabel").textContent=ru?"Автообновление открытого инструмента":"Auto-update the open tool";
+  $("#syncHint").textContent=autoSync?(ru?"Новое сохранение перезапускает расчёты и может сбросить правки.":"New saves reload the tool and may reset edits."):(ru?"Применяй данные кнопкой или при смене инструмента.":"Apply manually or switch tools.");
+  const clock=$("#syncClock");
+  clock.hidden=!receivedAt;
+  if(receivedAt){
+    clock.dateTime=new Date(receivedAt).toISOString();
+    clock.textContent=new Date(receivedAt).toLocaleTimeString(lang,{hour12:false});
+    $("#receivedAt").textContent=(ru?"Получено из облака · ":"Received from cloud · ")+format(receivedAt);
+    $("#loginBtn").title+=" "+$("#receivedAt").textContent;
+    $("#appliedAt").hidden=!pendingSave||!appliedAt;
+    if(appliedAt)$("#appliedAt").textContent=(ru?"В инструменте данные от ":"Tool using data from ")+format(appliedAt);
+  }
+  $("#loginLabel").textContent=pendingSave?(ru?"Обновить":"Update"):["readError","empty","firebase","logoutError"].includes(state)?"Google !":active?"Google":busy?"…":ru?"Войти":"Sign in";
   $("#loginBtn").classList.toggle("on",active);
   $("#loginStatus").textContent=loginText[state][ru?0:1];
+  if(state==="online"&&missingRoster)$("#loginStatus").textContent+=ru?" Не загрузились имена персонажей. Шапки на доске могут не отображаться.":" Character names unavailable. Board hats may be missing.";
   $("#loginCode").textContent=code||"";
   $("#googleLink").hidden=!url;
   if(url)$("#googleLink").href=url;else $("#googleLink").removeAttribute("href");
@@ -479,31 +515,46 @@ function loginRender(){
   $("#loginEnd").textContent=waiting?(ru?"Отмена":"Cancel"):(ru?"Выйти":"Sign out");
   $("#loginApply").hidden=!pendingSave;
   $("#loginApply").textContent=ru?"Применить новое сохранение":"Apply new save";
-  $("#loginRetry").hidden=!["readError","firebase","loading","logoutError"].includes(state);
+  $("#loginRetry").hidden=!(state==="online"&&missingRoster)&&!["readError","firebase","loading","logoutError"].includes(state);
   $("#loginRetry").textContent=ru?"Переподключиться":"Reconnect";
   $("#loginNote").textContent=ru?"Неофициальный вход через Google и Firebase игры. Сессия сохраняется в этом браузере. На общем устройстве выйди после работы.":"Unofficial sign-in via Google and the game's Firebase. Session stored in this browser. Sign out on shared devices.";
 }
 function discardTools(){
   for(const id in frames){frames[id].remove();delete frames[id]}
 }
-function applyCloud(){
+function applyCloud(automatic=false){
   if(!pendingSave)return;
+  const frame=acct?.cloud&&location.hash.slice(1).split("/")[0]===view&&frames[view];
+  const browsing=frame?frame.contentDocument?.querySelector('[data-tab][aria-pressed="true"]')?.dataset.tab:null;
+  const scrollY=frame?.contentWindow?.scrollY;
+  appliedAt=receivedAt;
   acct={cloud:true,raw:pendingSave};
   pendingSave=null;
   discardTools();
-  $("#loginPanel").hidden=true;
+  if(!automatic)$("#loginPanel").hidden=true;
   $("#panel").hidden=true;
   $("#acctBtn").setAttribute("aria-expanded","false");
   route();
+  if(frame&&frames[view]){
+    const next=frames[view];
+    next.addEventListener("load",()=>{
+      if(browsing!=null)next.contentDocument.querySelector('[data-tab="'+CSS.escape(browsing)+'"]')?.click();
+      if(scrollY)next.contentWindow.scrollTo(0,scrollY);
+    },{once:true});
+  }
 }
 const login=toolboxLogin({
   show(value){loginState=value;loginRender()},
-  receive(raw){
-    if(acct?.cloud&&raw===acct.raw){pendingSave=null;return}
+  receive(raw,time,noNames){
+    missingRoster=noNames;
+    receivedAt=time;
+    if(acct?.cloud&&raw===acct.raw){pendingSave=null;appliedAt=time;return}
     pendingSave=raw;
-    if(!acct?.cloud||view==="home")applyCloud();
+    if(!acct?.cloud||view==="home"||autoSync)applyCloud(!!acct?.cloud);
   },
   clear(){
+    receivedAt=appliedAt=null;
+    missingRoster=false;
     pendingSave=null;
     if(!acct?.cloud){loginRender();return}
     discardTools();
@@ -526,7 +577,7 @@ $("#loginStart").onclick=event=>{
 };
 $("#loginEnd").onclick=()=>login.logout();
 $("#loginRetry").onclick=()=>location.reload();
-$("#loginApply").onclick=applyCloud;
+$("#loginApply").onclick=()=>applyCloud();
 document.addEventListener("click",e=>{
   if(!e.target.closest("#loginPanel,#loginBtn"))$("#loginPanel").hidden=true;
 });

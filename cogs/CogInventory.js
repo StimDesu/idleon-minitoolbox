@@ -217,84 +217,19 @@ class CogInventory {
         { keys: missing.join(", ") }));
     }
 
-    // Class id -> name, from the game's CustomLists.h.ClassNames. Only used for
-    // debug logging; head tinting below keys off the numeric id ranges directly.
-    // Ranges: 1-6 Beginner family, 7-18 Warrior, 19-30 Archer, 31+ Mage.
-    const foo = [];
-    // Beginner family
-    foo[1] = "Beginner";
-    foo[2] = "Journeyman";
-    foo[3] = "Maestro";
-    foo[4] = "Voidwalker";
-    foo[5] = "Infinilyte";
-    // Warrior family
-    foo[7] = "Warrior";
-    foo[8] = "Barbarian";
-    foo[9] = "Squire";
-    foo[10] = "Blood Berserker";
-    foo[12] = "Divine Knight";
-    foo[14] = "Death Bringer";
-    foo[16] = "Royal Guardian";
-    // Archer family
-    foo[19] = "Archer";
-    foo[20] = "Bowman";
-    foo[21] = "Hunter";
-    foo[22] = "Siege Breaker";
-    foo[25] = "Beast Master";
-    foo[29] = "Wind Walker";
-    // Mage family
-    foo[31] = "Mage";
-    foo[32] = "Wizard";
-    foo[33] = "Shaman";
-    foo[34] = "Elemental Sorcerer";
-    foo[35] = "Spiritual Monk";
-    foo[36] = "Bubonic Conjuror";
-    foo[40] = "Arcane Cultist";
-
-    const hatIcons = {};
-    const playerNames = save["playerNames"];
-    // Character count drives the EXP-boost weighting in the solver. The cap was
-    // raised to 11 in a recent patch, so read it from the save instead of assuming.
-    this.playerCount = (playerNames && playerNames.length) || 10;
-    if (playerNames) {
-      playerNames.forEach((v, i) => {
-        const classNameSlot = `CharacterClass_${i}`;
-        const classNameIndex = save[classNameSlot];
-        const className = foo[classNameIndex];
-        console.log(v, classNameIndex, className);
-
-        window.player.colorHeadForClass(classNameIndex);
-
-        // Same choice as the game's cog board: the premium helmet (equipment
-        // slot 8) unless it is empty or EquipmentHats38, else the normal helmet
-        // (slot 0); the hat sprite frame is the item's ID + 2.
-        const equipment = save[`EquipOrder_${i}`] || [];
-        const worn = equipment[0] || {};
-        const premium = worn[8];
-        const helmet = premium && premium !== "EquipmentHats38" && typeof HAT_IDS !== "undefined" &&
-          HAT_IDS[premium] !== undefined ? premium : worn[0];
-        let hatFound = false;
-        if (helmet && helmet !== "Blank" && typeof HAT_IDS !== "undefined" && HAT_IDS[helmet] !== undefined) {
-          hatIcons[v] = {
-            type: "hat",
-            path: window.player.render(HAT_IDS[helmet] + 2)
-          };
-          hatFound = true;
-        }
-        if (!hatFound) {
-          hatIcons[v] = {
-            type: "hat",
-            path: window.player.render(null)
-          };
-        }
-      });
-    }
-
+    const hatIcons = new Map();
+    const names=Portraits.names(save);
+    this.playerCount=names.length||10;
+    names.forEach((name,i)=>{
+      const path=Portraits.render({classId:Number(save["CharacterClass_"+i])||0,equipment:save["EquipOrder_"+i]});
+      if(path)hatIcons.set(name.toLowerCase(),{type:"hat",path});
+    });
+    const read=key=>typeof save[key]==="string"?JSON.parse(save[key]):save[key];
     // Fetch Gem-Shop flaggy upgrades
-    this.flaggyShopUpgrades = JSON.parse(save["GemItemsPurchased"])[118];
+    this.flaggyShopUpgrades = read("GemItemsPurchased")[118];
     // Fetch the list of available cogs
-    const cogRaw = JSON.parse(save["CogM"]);
-    const cogIcons = JSON.parse(save["CogO"]).map(c=>{
+    const cogRaw = read("CogM");
+    const cogIcons = read("CogO").map(c=>{
       let icon = {
         type: "cog"
       };
@@ -302,7 +237,7 @@ class CogInventory {
         icon.type = "blank";
         icon.path = "assets/cog_blank.png"
       } else if(c.startsWith("Player")) {
-        icon = hatIcons[c.substring(7)] || { type: "head", path: "icons/head.png" };
+        icon = hatIcons.get(c.substring(7).toLowerCase()) || { type: "head", path: Portraits.render({classId:0}) || "../shared/head.png" };
       } else if(c === "CogY") {
         icon.type = "cog";
         icon.path = "icons/cogs/Yang_Cog.png";
@@ -352,8 +287,8 @@ class CogInventory {
       });
     });
     // Get the available board
-    this.flagPose = JSON.parse(save["FlagP"]).filter(v=>v>=0); // Only first 4 are used
-    const flagU = JSON.parse(save["FlagU"]);
+    this.flagPose = read("FlagP").filter(v=>v>=0); // Only first 4 are used
+    const flagU = read("FlagU");
     // Tiny-cog side slots unlock separately: slot t (0-23, board keys 228+t) is
     // unlocked iff FlagUnlock[96 + t] === -11 (same sentinel the board uses).
     this.smallSlotUnlocked = [];

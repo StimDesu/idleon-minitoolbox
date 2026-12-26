@@ -26,7 +26,7 @@ The importer reads character Lab level from `Lv0_i[12]`, Mainframe coordinates f
 - The route uses the full in-game connection radius; every emitted link is rechecked and rendered, and the results list shows the actual remaining margin or miss distance for each node. Roster numbers always match save slots even when the optimal route uses a different connection order. The map shows save coordinates, pointer coordinates, and each suggested point's offset from its nearest node.
 
 - Mainframe background and bonus icons from the pinned IdleOn Toolbox game-asset mirror are bundled in `assets/idleon/` for offline use. The app does not upload save data or modify those assets.
-- `assets/head.png`, `assets/hats_board.png`, and the hat mapping are included from [Cogtimizer](https://github.com/StimDesu/cogtimizer), licensed under MIT; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Legends of Idleon and its art belong to Lavaflame2; this is an unofficial fan project.
+- `../shared/head.png`, `../shared/hats_board.png`, and the hat mapping are included from [Cogtimizer](https://github.com/StimDesu/cogtimizer), licensed under MIT; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Legends of Idleon and its art belong to Lavaflame2; this is an unofficial fan project.
 
 ## Develop
 

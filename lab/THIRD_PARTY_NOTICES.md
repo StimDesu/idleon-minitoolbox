@@ -2,7 +2,7 @@
 
 ## Cogtimizer
 
-The character head atlas (`assets/head.png`), hat sprite atlas (`assets/hats_board.png`), and hat item mapping (`data/hat-data.js`) are from [Cogtimizer](https://github.com/StimDesu/cogtimizer). Cogtimizer is copyright 2022 Simon Müller and contributors and is distributed under the MIT License:
+The character head atlas (`../shared/head.png`), hat sprite atlas (`../shared/hats_board.png`), and hat item mapping (`../shared/hat-data.js`) are from [Cogtimizer](https://github.com/StimDesu/cogtimizer). Cogtimizer is copyright 2022 Simon Müller and contributors and is distributed under the MIT License:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 >
