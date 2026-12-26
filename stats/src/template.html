@@ -105,7 +105,7 @@ footer{color:var(--muted);font-size:12px}
 .ft.off{color:var(--muted)}.ft.off b{font-weight:400}
 .ft.nc{color:var(--muted);font-style:italic}.ft.nc b{font:italic 12px var(--body)}
 </style>
-</head>
+<script src="../shared/preferences.js"></script></head>
 <body>
 <div class="wrap">
   <header>
@@ -1349,6 +1349,10 @@ $("#forget").addEventListener("click", () => {
 // #stat-id opens a stat; #Nick loads a profile (the miniToolBox passes the nick this way)
 const h = decodeURIComponent(location.hash.slice(1));
 if (STATS[h]) stat = h;
+const prefs=ToolPrefs.read("stats");
+ToolPrefs.apply(["q"],prefs);
+query=$("#q").value.trim();
+ToolPrefs.watch("stats",()=>({...ToolPrefs.fields(["q"])}));
 applyLang();
 if (!STATS[h] && isNick(h)) loadNick(h);
 else if (store.get("sf-src") === "nick" && store.get("sf-nick")) loadNick(store.get("sf-nick"));

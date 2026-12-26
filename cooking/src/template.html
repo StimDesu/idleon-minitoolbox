@@ -169,7 +169,7 @@ ol.plan .t small.ld.ok{color:var(--ok)}
 #petView summary{cursor:pointer}
 #petView .bar i{display:block;height:100%;background:var(--ok)}
 </style>
-</head>
+<script src="../shared/preferences.js"></script></head>
 <body>
 <div class="wrap">
   <header>
@@ -1097,9 +1097,31 @@ function showMsg(kind, key, arg){
   $("#msg").className = kind === "err" || kind === "errf" ? "msg err" : "msg";
   $("#msg").textContent = kind === "err" ? L.e_fail + (L[arg] || arg) : (typeof v === "function" ? v(arg) : v);
 }
+const cookingFields=["steps","labOn","cat","brkK","discK","sp-focus","sp-type","sp-limit","sp-moves","sp-loss"];
+let manualChar=false;
+$("#charSel").addEventListener("change",()=>manualChar=true);
+const saveCooking=ToolPrefs.watch("cooking",()=>{
+  if(!acct)return null;
+  const pets=petState(acct);
+  return {fields:ToolPrefs.fields(cookingFields),char:manualChar?charIdx:null,pets:{...pets,pinned:[...pets.pinned]}};
+});
 function setAccount(a){
   acct = a; acctVer++;
-  charIdx = null; pickChar();
+  charIdx = null;
+  if(a){
+    const saved=ToolPrefs.read("cooking");
+    ToolPrefs.apply(["steps","labOn"],saved.fields);
+    labOn=$("#labOn").checked;
+    manualChar=Number.isInteger(saved.char)&&!!a.chars[saved.char];
+    if(manualChar)charIdx=saved.char;else pickChar();
+    const pets=petState(a);
+    ToolPrefs.restore(Object.assign(pets,{focus:-1,strength:0,unlockedOnly:false,sort:false,goalsOpen:true}),saved.pets);
+    if(!Number.isInteger(pets.tab)||pets.tab<0||pets.tab>5)pets.tab=0;
+    if(saved.fields){
+      renderAll();
+      ToolPrefs.apply(cookingFields,saved.fields);
+    }
+  }
   renderAll();
 }
 window.refreshToolbox=text=>{

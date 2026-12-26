@@ -305,6 +305,11 @@ function prepStorage(t){
 function glue(t, f){
   let doc;
   try { doc = f.contentDocument; if (!doc || !doc.body) return; } catch(e){ return; }
+  // An advice link sets the initial filter only. Once the user changes it,
+  // reloading should restore their last choice instead of replaying the link.
+  for(const type of ["click","input","change"])doc.addEventListener(type,event=>{
+    if(event.isTrusted&&location.hash.startsWith("#"+t.id+"/"))history.replaceState(null,"","#"+t.id);
+  });
   if (t.hide && !doc.getElementById("tb-style")) {
     const st = doc.createElement("style"); st.id = "tb-style";
     st.textContent = t.hide + "{display:none!important}";

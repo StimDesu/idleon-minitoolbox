@@ -78,7 +78,7 @@ details[open] summary{margin-bottom:10px}
 .art small{margin-left:auto}
 progress{width:100%;accent-color:var(--blue)}
 @media(max-width:850px){.hero{grid-template-columns:1fr}.wrap{padding:10px}.card{padding:11px}.box strong{font-size:17px}}
-</style></head>
+</style><script src="../shared/preferences.js"></script></head>
 <body><div class="wrap">
 <header><h1>Sailing Optimizer</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>
 <div class="card"><form class="row-in" id="nickForm"><input id="nick" required><button id="nickBtn">IdleOn Efficiency</button></form>
@@ -1087,7 +1087,7 @@ function breakdown(){
 const overrides=new Set();
 function defaults(){
   overrides.clear();
-  return {upgradeGoal:'routes',spend:100,threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
+  return {settings:false,upgradeGoal:'routes',spend:100,threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
 }
 function targets(){
   if(o.mode==="art")return s.islands.filter(r=>r.open).flatMap(r=>r.arts.filter(a=>!a.locked&&a.level<o.tier).map(a=>[a.id,"#"+(r.i+1)+" "+a.name+" → "+ranks[a.level+1]]));
@@ -1302,11 +1302,11 @@ function render(){
   const pile=()=>`<h2>${tabs[5]} · ${s.chestList.length} / ${o.capacity}</h2><div class="cards">${s.chestList.map(r=>`<div class="box">${chest(+r[3])} ${island(s.islands[+r[1]])}<p>${tr("Добыча","Loot")} ${fmt(+r[0])} · ${tr("Поиск","Find")} ×${fmt(+r[2])}</p></div>`).join("")||tr("На складе пусто","Pile empty")}</div>`;
   $("#main").innerHTML=overview()+`<section class="card"><nav class="row-in">${tabs.map((t,i)=>button(t,"tab",i,tab===i)).join("")}</nav>
     ${[planner,upgradePanel,fleet,roster,islands,pile][tab]()}</section>`;
-  const panel=$("#settings");if(panel)panel.ontoggle=()=>{if(panel.isConnected)o.settings=panel.open};
+  const panel=$("#settings");if(panel)panel.ontoggle=()=>{if(panel.isConnected){o.settings=panel.open;saveSettings?.()}};
 }
 window.refreshToolbox=text=>{
   const next=Sailing.read(text,D);
-  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!s){s=next;restoreSettings();error=loading=false;render();return}
   const deep=!!(worker||cached?.deep);
   stopSearch();
   if(!overrides.has("min"))o.min=next.min;
@@ -1318,7 +1318,7 @@ window.refreshToolbox=text=>{
 };
 function load(text,nick=""){
   stopSearch();request++;error=false;loading=false;s=null;tab=0;pins.clear();
-  try{s=Sailing.read(text,D);o=defaults()}catch{error=true}
+  try{s=Sailing.read(text,D);restoreSettings()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
   }
@@ -1365,10 +1365,30 @@ document.addEventListener("click",e=>{
     const r=s.islands[+d.map];
     if(!r.open&&!r.scout){tab=4;render();$("#isle"+r.i).scrollIntoView({block:"center"});return}
     o.mode=r.open?"loot":"cloud";o.target=r.i;tab=0;
-  }else if(b.id==="reset"){store.set("threshold",null);o=defaults()}
+  }else if(b.id==="reset"){store.set("threshold",null);pins.clear();o=defaults()}
   else return;
   render();
   if(d.art!=null||d.map!=null)$("nav").scrollIntoView({block:"nearest"});
+});
+const autoFields=['tier', 'min', 'capacity'];
+function restoreSettings(){
+  o=defaults();
+  if(!window.ToolPrefs)return;
+  const saved=ToolPrefs.read("sailing");
+  if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<6)tab=saved.tab;
+  ToolPrefs.restore(o,saved.options);
+  for(const k of autoFields)if(saved.options?.[k]!=null)overrides.add(k);
+  if(!["auto","loot","art","cloud"].includes(o.mode))o.mode="auto";
+  if(!["routes","loot","speed"].includes(o.upgradeGoal))o.upgradeGoal="routes";
+  pins=new Set(s.boats.filter(b=>Array.isArray(saved.pins)&&saved.pins.includes(b.id)).map(b=>b.id));
+}
+const saveSettings=window.ToolPrefs?.watch("sailing",input=>{
+  if(!s)return null;
+  const options={...o};
+  options.settings=!!o.settings;
+  for(const k of autoFields)if(!overrides.has(k))delete options[k];
+  if(input&&typeof o[input.id]==="number")options[input.id]=+input.value;
+  return {tab,options,pins:[...pins]};
 });
 render();
 if(location.hash.length>1)loadNick(decodeURIComponent(location.hash.slice(1)));

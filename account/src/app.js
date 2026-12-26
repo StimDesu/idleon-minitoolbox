@@ -230,14 +230,14 @@ function render(){
 }
 window.refreshToolbox=text=>{
   const next=Advisor.read(text);
-  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!s){s=next;restoreSettings();error=loading=false;render();return}
   if(!next.chars.some(c=>c.i===o.char))o.char=next.chars[0]?.i??0;
   s=next;
   render();
 };
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;o={};tab=0;
-  try{s=Advisor.read(text);o=defaults()}catch{error=true}
+  try{s=Advisor.read(text);restoreSettings()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
   }
@@ -317,6 +317,22 @@ document.addEventListener("click",e=>{
   if(d.char!=null||d.tab!=null)$("nav").scrollIntoView({block:"start"});
 });
 
+function restoreSettings(){
+  o=defaults();
+  if(!window.ToolPrefs)return;
+  const saved=ToolPrefs.read("account");
+  if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<4)tab=saved.tab;
+  ToolPrefs.restore(o,saved.options);
+  if(!s.chars.some(c=>c.i===o.char))o.char=s.chars[0]?.i??0;
+}
+const saveSettings=window.ToolPrefs?.watch("account",input=>{
+  if(!s)return null;
+  const options={...o};
+  delete options.old;delete options.bad;options.pins=[...o.pins];
+  if(input&&typeof o[input.id]==="number")options[input.id]=+input.value;
+  if(input?.dataset.budget!=null)options.budgets={...o.budgets,[o.char]:{...o.budgets[o.char],[input.dataset.budget]:+input.value}};
+  return {tab,options};
+});
 render();
 if(location.hash.length>1)loadNick(decodeURIComponent(location.hash.slice(1)));
 else if(window===window.top){

@@ -25,7 +25,7 @@
     
     <script src="Shelf.js?v=1"></script>
     <title>Cogtimizer</title>
-  </head>
+  <script src="../shared/preferences.js"></script></head>
   <body>
     <div id="notification-banner" class="notification-banner">
       <span class="notification-text" data-i18n-html="banner"></span>
@@ -745,11 +745,21 @@
             document.getElementById(oneOption).value = val;
           }
         }
+        const saved=ToolPrefs.read("cogs");
+        ToolPrefs.apply(cogFields,saved.fields);
         applyGoal();
         applyMethod();
-
-
-        openCogTab();
+        if(Number.isInteger(saved.page)&&saved.page>=0&&saved.page<sparePage.pageCount)sparePage.goto(saved.page);
+        const reserve=shelf.querySelector("select");
+        if(reserve){
+          if(["1","2","3","5"].includes(saved.reserve))reserve.value=saved.reserve;
+          reserve.dispatchEvent(new Event("change",{bubbles:true}));
+        }
+        shelf.open=saved.open===true;
+        slider.classList.toggle("active",saved.settings===true);
+        settingsPage.style.display=saved.settings?"":"none";
+        if(saved.loader&&restoreCogTab)openLoaderTab();
+        else openCogTab();
       }
       
       function fetchAndLoadConfig(username) {
@@ -776,7 +786,9 @@
         });
       }
 
-      document.getElementById("load").addEventListener("click", () => {
+      let restoreCogTab=false;
+      document.getElementById("load").addEventListener("click", event => {
+        restoreCogTab=!event.isTrusted;
         const input = document.getElementById("input").value;
         try {
           const save = JSON.parse(input);
@@ -1005,6 +1017,15 @@
 
       // Redraw everything that was built from text when the language changes.
       let lastSave = null, lastRun = null;
+      const cogFields=["goal",...OPTIMIZABLE,"solveTime","maxSwaps","method","showSolved","shelfOnly"];
+      const shelf=document.getElementById("shelfReview");
+      const saveCogs=ToolPrefs.watch("cogs",()=>lastSave&&({
+        fields:ToolPrefs.fields(cogFields),page:sparePage.pageIndex,
+        settings:slider.classList.contains("active"),open:shelf.open,
+        reserve:shelf.querySelector("select")?.value,
+        loader:document.getElementById("loaderbtn").classList.contains("active")
+      }));
+      shelf.addEventListener("toggle",saveCogs);
       window.addEventListener("langchange", () => {
         window.sparePage._updatePage();
         stepsPage._updatePage();

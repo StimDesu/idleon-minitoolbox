@@ -144,7 +144,7 @@ function renderPetTabs(b,state,update,tr){
     view.hidden=state.tab===0;
     view.innerHTML=[()=>"",inventory,()=>`<b>${labels[2]} · ${b.yard.filter(Boolean).length}/${b.capacity??"?"}</b>${hint()}${grid(b.yard)}`,forage,()=>fight(true),()=>fight(false)][state.tab]();
     const goals=$("#breedGoals");
-    if(goals)goals.ontoggle=()=>{if(goals.isConnected)state.goalsOpen=goals.open};
+    if(goals)goals.ontoggle=()=>{if(goals.isConnected){state.goalsOpen=goals.open;saveCooking()}};
   }
   tabs.onclick=e=>{if(e.target.dataset.petTab!=null){state.tab=+e.target.dataset.petTab;draw()}};
   view.onclick=e=>{

@@ -96,7 +96,7 @@ td,th{padding:7px;border-top:1px solid var(--line)}
 .royal-map>span>b{position:absolute;right:-5px;top:-6px;background:#126335;color:white;border:1px solid white;padding:0 3px;border-radius:50%}
 .royal-map>span{display:flex;background:#141829db;box-shadow:0 0 0 1px #fff9;position:absolute;transform:translate(-50%,-50%);border-radius:50%;color:var(--ok);font-weight:bold}
 .royal-map .needed{outline:3px solid var(--gold);background:var(--gold-bg);z-index:1}
-</style></head>
+</style><script src="../shared/preferences.js"></script></head>
 <body><div class="wrap">
 <header><h1>MasterClass Advisor</h1><div class="row-in"><div class="lang"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div><button data-theme-btn></button></div></header>
 <div class="card"><form class="row-in" id="nickForm"><input id="nick" required><button id="nickBtn">IdleOn Efficiency</button></form>
@@ -747,14 +747,14 @@ function render(){
 }
 window.refreshToolbox=text=>{
   const next=Master.read(text,D);
-  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!s){s=next;restoreSettings();error=loading=false;render();return}
   if(!next.trees[tab]?.owners[o.owner])o.owner=0;
   s=next;
   render();
 };
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;tab=0;
-  try{s=Master.read(text,D);o=defaults()}catch{error=true}
+  try{s=Master.read(text,D);restoreSettings()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
   }
@@ -795,6 +795,20 @@ document.addEventListener("click",e=>{
   render();
 });
 
+function restoreSettings(){
+  o=defaults();
+  if(!window.ToolPrefs)return;
+  const saved=ToolPrefs.read("masterclass");
+  if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<4)tab=saved.tab;
+  ToolPrefs.restore(o,saved.options);
+  if(!s.trees[tab]?.owners[o.owner])o.owner=0;
+}
+const saveSettings=window.ToolPrefs?.watch("masterclass",input=>{
+  if(!s)return null;
+  const options={...o};
+  if(input&&typeof o[input.id]==="number")options[input.id]=+input.value;
+  return {tab,options};
+});
 render();
 if(location.hash.length>1)loadNick(decodeURIComponent(location.hash.slice(1)));
 else if(window===window.top){

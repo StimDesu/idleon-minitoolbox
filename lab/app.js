@@ -139,6 +139,25 @@ function importSave(value, source, refresh=false) {
       parsed.characters.push(...previous.filter(c=>!c.imported));
     }else{
       excludedSlots.clear();jewelOverrides.clear();customLayout=false;
+      const saved=ToolPrefs.read('lab');
+      const slots=Array.isArray(saved.excluded)?saved.excluded:[];
+      if(parsed.characters.some(c=>!slots.includes(c.slot))){
+        for(const c of parsed.characters)if(slots.includes(c.slot))excludedSlots.add(c.slot);
+        parsed.characters=parsed.characters.filter(c=>!excludedSlots.has(c.slot));
+      }
+      for(const c of parsed.characters){
+        const values=saved.manual?.[c.slot];
+        if(Number.isFinite(values?.level)){
+          c.manualLevel=true;c.labLevel=values.level;
+          c.lineWidth=Math.floor((50+2*c.labLevel)*(1+c.tubeBonus/100));
+        }
+        if(Number.isFinite(values?.width)){c.lineWidthManual=true;c.lineWidth=values.width}
+      }
+      for(const entry of layout.jewels){
+        const value=saved.jewels?.[entry.id];
+        if(typeof value==='boolean')jewelOverrides.set(entry.id,value);
+      }
+      targetModes=new Map(Object.entries(saved.modes||{}).filter(([,v])=>['optional','required','excluded'].includes(v)));
     }
     characters = parsed.characters;
     importedLineCardBonus = parsed.lineCardBonus;
@@ -146,7 +165,7 @@ function importSave(value, source, refresh=false) {
     acquiredJewels = new Set(parsed.jewelFlags.flatMap((flag, index) => Number(flag) === 1 ? [index] : []));
     for(const [id,on] of jewelOverrides)on?acquiredJewels.add(id):acquiredJewels.delete(id);
     const targets=[...layout.bonuses.map(entry=>'b'+entry.id),...[...acquiredJewels].map(id=>'j'+id)];
-    targetModes=new Map(targets.map(key=>[key,refresh?(targetModes.get(key)??'optional'):'optional']));
+    targetModes=new Map(targets.map(key=>[key,targetModes.get(key)??'optional']));
     characterIcons.clear();
     renderCharacters();
     renderJewels();
@@ -892,6 +911,19 @@ function setLabLang(lang) {
   if (statusMsg) $('#status').textContent = statusMsg();
 }
 document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => setLabLang(b.dataset.lang)));
+const labFields=['linePx','linePct','rangePx','rangePct','order','solve-time'];
+const labPrefs=ToolPrefs.read('lab');
+ToolPrefs.apply(labFields,labPrefs.fields);
+if(labPrefs.raw)$('#tab-raw').click();
+ToolPrefs.watch('lab',()=>{
+  const data={fields:ToolPrefs.fields(labFields),raw:window===window.top?$('#tab-raw').classList.contains('selected'):labPrefs.raw};
+  if(!lastLabData)return {...labPrefs,...data};
+  const manual={};
+  for(const c of characters)if(c.imported&&(c.manualLevel||c.lineWidthManual)){
+    manual[c.slot]={level:c.manualLevel?c.labLevel:undefined,width:c.lineWidthManual?c.lineWidth:undefined};
+  }
+  return {...data,manual,excluded:[...excludedSlots],jewels:Object.fromEntries(jewelOverrides),modes:Object.fromEntries(targetModes)};
+});
 applyLabStatic();
 $('#solve').textContent = t('solve');
 

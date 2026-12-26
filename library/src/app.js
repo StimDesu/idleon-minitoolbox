@@ -124,14 +124,14 @@ function render(){
   }
 
   $("#main").innerHTML=overview()+panel();
-  $("#settings").ontoggle=e=>{if(e.target.isConnected)o.settings=e.target.open};
+  $("#settings").ontoggle=e=>{if(e.target.isConnected){o.settings=e.target.open;saveSettings?.()}};
   $("#query").oninput=e=>{o.query=e.target.value;o.limit=15;results()};
   $("#more").onclick=()=>{o.limit+=30;results()};
   results();
 }
 window.refreshToolbox=text=>{
   const next=Library.read(text,D);
-  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!s){s=next;restoreSettings();error=loading=false;render();return}
   if(!overrides.has("max"))o.max=next.max;
   if(!overrides.has("slug"))o.slug=next.slug;
   o.max=Math.max(next.min,o.max);
@@ -141,7 +141,7 @@ window.refreshToolbox=text=>{
 };
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;tab=0;
-  try{s=Library.read(text,D);o=defaults()}catch{error=true}
+  try{s=Library.read(text,D);restoreSettings()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
   }
@@ -181,6 +181,25 @@ document.addEventListener("click",e=>{
   render();
 });
 
+const autoFields=['max', 'slug'];
+function restoreSettings(){
+  o=defaults();
+  if(!window.ToolPrefs)return;
+  const saved=ToolPrefs.read("library");
+  if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<3)tab=saved.tab;
+  ToolPrefs.restore(o,saved.options);
+  for(const k of autoFields)if(saved.options?.[k]!=null)overrides.add(k);
+  o.max=Math.min(999,Math.max(s.min,o.max));
+  if(!s.chars.some(c=>c.i===o.char))o.char=-1;
+}
+const saveSettings=window.ToolPrefs?.watch("library",input=>{
+  if(!s)return null;
+  const options={...o};
+  for(const k of autoFields)if(!overrides.has(k))delete options[k];
+  if(input&&typeof o[input.id]==="number")options[input.id]=+input.value;
+  if(input?.dataset.extra!=null)options.extra={...o.extra,[input.dataset.extra]:+input.value};
+  return {tab,options};
+});
 render();
 if(location.hash.length>1)loadNick(decodeURIComponent(location.hash.slice(1)));
 else if(window===window.top){

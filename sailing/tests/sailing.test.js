@@ -243,3 +243,33 @@ test("live saves recalculate upgrades with the selected tab, budget, locks and m
   assert.ok(run("pins.has(0)"));
   assert.match(elements["#main"].innerHTML,/Purchase order/);
 });
+
+test("reopening keeps manual settings and uses the new save for automatic capacity",()=>{
+  const vm=require("node:vm"),fs=require("node:fs");
+  const storage=new Map(), save=sample();
+  function open(){
+    const listeners={},elements={};
+    const ctx=vm.createContext({
+      Sailing:S,D,navigator:{language:"en"},location:{hash:""},
+      localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+      document:{documentElement:{},querySelector:id=>elements[id]??={},querySelectorAll:()=>[],addEventListener(){}},
+      addEventListener:(type,fn)=>listeners[type]=fn
+    });
+    const run=code=>vm.runInContext(code,ctx);
+    run("window=globalThis");
+    for(const file of ["../../shared/preferences.js","../src/app.js"])run(fs.readFileSync(require.resolve(file),"utf8"));
+    ctx.refreshToolbox(JSON.stringify(save));
+    return {run,listeners};
+  }
+  const first=open();
+  first.run('tab=1;pins.add(0);o.min=75;overrides.add("min")');
+  first.listeners.click({type:"click",isTrusted:false});
+  assert.ok(!storage.has("tb-settings-v1:sailing"));
+  first.listeners.input({type:"input",isTrusted:true,target:{type:"number",id:"spend",value:"37",validity:{valid:true}}});
+  save.GemItemsPurchased={129:5};
+  const second=open();
+  assert.ok(second.run("tab===1&&o.spend===37&&o.min===75&&pins.has(0)&&o.capacity===10"));
+  assert.ok(second.run('overrides.has("min")&&!overrides.has("capacity")'));
+  storage.set("tb-settings-v1:sailing","broken");
+  assert.ok(open().run("tab===0&&o.spend===100"));
+});

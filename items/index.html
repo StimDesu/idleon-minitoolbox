@@ -115,7 +115,7 @@ mark{background:var(--gold-bg);color:inherit;border-radius:2px}
 .fl{display:flex;flex-wrap:wrap;gap:6px}
 .fl .chip{cursor:default}
 </style>
-</head>
+<script src="../shared/preferences.js"></script></head>
 <body>
 <div class="wrap">
   <header>
@@ -760,6 +760,10 @@ $("#forget").addEventListener("click", () => {
 
 // #Nick loads a profile (the miniToolBox passes the nick this way)
 const h0 = decodeURIComponent(location.hash.slice(1));
+const prefs=ToolPrefs.read("items");
+ToolPrefs.apply(["q"],prefs);
+F.q=$("#q").value.trim();F.flt=prefs.flt===true;if(F.flt)F.v="";
+ToolPrefs.watch("items",()=>({...ToolPrefs.fields(["q"]),flt:F.flt}));
 applyLang();
 if (isNick(h0)) loadNick(h0);
 else if (store.get("ig-src") === "nick" && store.get("ig-nick")) loadNick(store.get("ig-nick"));

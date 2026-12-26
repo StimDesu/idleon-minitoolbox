@@ -173,14 +173,14 @@ function render(){
 }
 window.refreshToolbox=text=>{
   const next=Master.read(text,D);
-  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!s){s=next;restoreSettings();error=loading=false;render();return}
   if(!next.trees[tab]?.owners[o.owner])o.owner=0;
   s=next;
   render();
 };
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;tab=0;
-  try{s=Master.read(text,D);o=defaults()}catch{error=true}
+  try{s=Master.read(text,D);restoreSettings()}catch{error=true}
   if(s){
     store.set("src",nick?"nick":"raw");store.set("nick",nick||null);store.set("save",nick?null:text);
   }
@@ -221,6 +221,20 @@ document.addEventListener("click",e=>{
   render();
 });
 
+function restoreSettings(){
+  o=defaults();
+  if(!window.ToolPrefs)return;
+  const saved=ToolPrefs.read("masterclass");
+  if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<4)tab=saved.tab;
+  ToolPrefs.restore(o,saved.options);
+  if(!s.trees[tab]?.owners[o.owner])o.owner=0;
+}
+const saveSettings=window.ToolPrefs?.watch("masterclass",input=>{
+  if(!s)return null;
+  const options={...o};
+  if(input&&typeof o[input.id]==="number")options[input.id]=+input.value;
+  return {tab,options};
+});
 render();
 if(location.hash.length>1)loadNick(decodeURIComponent(location.hash.slice(1)));
 else if(window===window.top){

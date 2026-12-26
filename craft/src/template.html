@@ -192,7 +192,7 @@ details.card>summary .note{flex:1 1 300px}
 .foot{font-size:12.5px;color:var(--muted);max-width:90ch;margin:0}
 @media (max-width:560px){.search{width:100%}.grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));padding:6px;gap:4px}.pl{grid-template-columns:36px minmax(0,1fr) auto}.pl>.ic{--s:36px}.pl{grid-template-columns:32px minmax(0,1fr) auto}.pl .x{grid-column:3;grid-row:1}.pl .qty{grid-column:2/4}}
 </style>
-</head>
+<script src="../shared/preferences.js"></script></head>
 <body>
 <div class="wrap">
   <header>
@@ -819,7 +819,14 @@ function showMsg(kind, key, arg){
 function setAccount(a){
   forgeOverrides.clear();
   acct = a;
-  if (a) { $("#fExtra").value = a.extra; oilSel = a.oil; $("#fBrim").checked = a.brim; $("#fBribe").checked = a.bribe; }
+  if (a) { $("#fExtra").value = a.extra; oilSel = a.oil; $("#fBrim").checked = a.brim; $("#fBribe").checked = a.bribe;
+    const saved=ToolPrefs.read("craft");
+    for(const id of ["fExtra","fBrim","fBribe"])if(saved[id]!=null)forgeOverrides.add(id);
+    ToolPrefs.apply(forgeOverrides,saved);
+    if(saved.oil===""||D.oils[saved.oil]?.eff==="DoubleBarsForge"){
+      oilSel=saved.oil;forgeOverrides.add("fOil");
+    }
+  }
   renderAll();
 }
 const forgeOverrides=new Set();
@@ -868,6 +875,13 @@ $("#forget").addEventListener("click", () => {
   setAccount(null); showMsg("ok", "forgot");
 });
 
+const searches=["q","rq"];
+ToolPrefs.apply(searches,ToolPrefs.read("craft"));
+ToolPrefs.watch("craft",()=>acct?({
+  ...ToolPrefs.fields(searches),
+  ...(acct?ToolPrefs.fields([...forgeOverrides].filter(id=>id!=="fOil")):{}),
+  oil:forgeOverrides.has("fOil")?oilSel:undefined
+}):({...ToolPrefs.read("craft"),...ToolPrefs.fields(searches)}));
 applyLang();
 const hashNick = decodeURIComponent(location.hash.slice(1)), savedNick = store.get("cp-nick");
 if (isNick(hashNick)) loadNick(hashNick);
