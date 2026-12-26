@@ -78,9 +78,7 @@ function breakdown(){
     <p>${tr("Скорость","Speed")} ×${fmt(a.speedMulti)} = ${fmt(a.divine)} × (1 + ${fmt(a.speedA)}/125) × (1 + ${fmt(a.speedB)}/125) · ${tr("Добыча","Loot")} ×${fmt(a.lootMulti)} · ${tr("Поиск","Find")} +${fmt(a.findExtra)}%, ×${fmt(a.findMulti)}</p>
     <p class="muted">${tr("Показаны множители до Davey Jones и ручных поправок. В таблице ниже для скорости и добычи указаны база корабля × бонус капитана × общий множитель. Для поиска проценты аккаунта и капитана складываются. Бонусы лаборатории, событий и активного персонажа учитываются не полностью.","Factors above precede Davey Jones and manual adjustments. In the table, speed and loot use boat base × captain × account. Find percentages add before multiplication. Lab, event and active character effects are partial.")}</p></details>`;
 }
-const overrides=new Set();
 function defaults(){
-  overrides.clear();
   return {settings:false,upgradeGoal:'routes',spend:100,threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
 }
 function targets(){
@@ -107,9 +105,9 @@ function controls(){
     ${field("threshold",tr("Мин. прирост плана, %","Min. plan gain, %"),0,10000)}
     <label><input id="clear" type="checkbox" ${o.clear?"checked":""}>${tr("Сначала забрать сундуки","Claim all chests first")}</label></div>
     <details id="settings" ${o.settings?"open":""}><summary>${tr("Бонусы и допущения расчёта","Bonuses and assumptions")}</summary><div class="row-in">
-    ${field("min",tr("Мин. рейс, мин","Min trip, min"),15,120)}
-    ${field("capacity",tr("Склад","Pile"),1,99)}
-    ${select("tier",tr("Предел","Tier cap"),ranks.slice(1).map((v,i)=>[i+1,v]))}
+    <b>${tr("Мин. рейс, мин","Min trip, min")} · ${s.min}</b>
+    <b>${tr("Склад","Pile")} · ${s.capacity}</b>
+    <b>${tr("Предел","Tier cap")} · ${ranks[s.maxTier]}</b>
     ${field("speed",tr("Скорость ×","Speed ×"),.01,1e15)}
     ${field("loot",tr("Добыча ×","Loot ×"),.01,1e15)}
     ${field("find",tr("Поиск ×","Find ×"),.01,1e30)}
@@ -176,7 +174,7 @@ function upgradePanel(){
       ["routes",tr("Добыча в час на текущих маршрутах","Hourly loot on current routes")],
       ["loot",tr("Добыча за рейс","Loot per trip")],["speed",tr("Скорость флота","Fleet speed")]])}
       ${field("spend",tr("Тратить из каждого запаса, %","Spend per resource, %"),0,100)}
-      ${routes?field("min",tr("Мин. рейс, мин","Min trip, min"),15,120)+field("speed",tr("Скорость ×","Speed ×"),.01,1e15):""}</div>
+      ${routes?tr("Мин. рейс, мин","Min trip, min")+" · "+s.min+field("speed",tr("Скорость ×","Speed ×"),.01,1e15):""}</div>
     <p>${routes?tr("Учитываются рейсы на открытые острова с капитаном и минимальное время пути. Расчёт предполагает регулярный сбор сундуков.","Uses crewed routes to open islands and the trip time floor. Assumes regular chest collection."):tr("Учитываются все корабли независимо от маршрута. Для свободных кораблей бонус капитана равен нулю.","Includes all boats regardless of route. Uncrewed boats have no captain bonus.")}</p>
     <div class="metrics">${tile(unit,fmt(p.before)+" → "+fmt(p.after))}${tile(tr("Прирост флота","Fleet gain"),p.before?"+"+pct((p.after-p.before)/p.before):"—")}
     ${tile(tr("Кораблей в расчёте","Boats included"),p.count+" / "+s.boats.length)}${tile(tr("Всего уровней","Levels to buy"),p.steps.reduce((v,t)=>v+t.to-t.from,0))}</div>
@@ -303,9 +301,9 @@ window.refreshToolbox=text=>{
   if(!s){s=next;restoreSettings();error=loading=false;render();return}
   const deep=!!(worker||cached?.deep);
   stopSearch();
-  if(!overrides.has("min"))o.min=next.min;
-  if(!overrides.has("tier"))o.tier=next.maxTier;
-  if(!overrides.has("capacity"))o.capacity=next.capacity;
+  o.min=next.min;
+  o.tier=next.maxTier;
+  o.capacity=next.capacity;
   for(const id of pins)if(!next.boats.some(b=>b.id===id))pins.delete(id);
   s=next;
   if(deep)deepSearch();else render();
@@ -335,14 +333,14 @@ $("#forget").onclick=()=>{
   ["src","nick","save"].forEach(k=>store.set(k,null));history.replaceState(null,"",location.pathname);render();
 };
 $("#main").onchange=({target:t})=>{
-  if(t.id)overrides.add(t.id);
   const k=t.id;
+  if(autoFields.includes(k))return;
   if(k!=="threshold")stopSearch();
   if(k==="upgradeGoal")o.upgradeGoal=t.value;
   else if(k==="mode"){o.mode=t.value;o.target=-1}
   else if(k==="clear")o.clear=t.checked;
-  else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="capacity")o[k]=Math.round(o[k]);if(k==="threshold"){store.set("threshold",String(o[k]));if(cached)cached=Sailing.withThreshold(cached,o[k])}}
-  else if(k==="target"||k==="tier")o[k]=+t.value;
+  else if(t.type==="number"){o[k]=Math.max(+t.min,Math.min(+t.max,+t.value));if(k==="threshold"){store.set("threshold",String(o[k]));if(cached)cached=Sailing.withThreshold(cached,o[k])}}
+  else if(k==="target")o[k]=+t.value;
   render();
 };
 document.addEventListener("click",e=>{
@@ -371,7 +369,7 @@ function restoreSettings(){
   const saved=ToolPrefs.read("sailing");
   if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<6)tab=saved.tab;
   ToolPrefs.restore(o,saved.options);
-  for(const k of autoFields)if(saved.options?.[k]!=null)overrides.add(k);
+  Object.assign(o,{min:s.min,tier:s.maxTier,capacity:s.capacity});
   if(!["auto","loot","art","cloud"].includes(o.mode))o.mode="auto";
   if(!["routes","loot","speed"].includes(o.upgradeGoal))o.upgradeGoal="routes";
   pins=new Set(s.boats.filter(b=>Array.isArray(saved.pins)&&saved.pins.includes(b.id)).map(b=>b.id));
@@ -380,7 +378,7 @@ const saveSettings=window.ToolPrefs?.watch("sailing",input=>{
   if(!s)return null;
   const options={...o};
   options.settings=!!o.settings;
-  for(const k of autoFields)if(!overrides.has(k))delete options[k];
+  for(const k of autoFields)delete options[k];
   if(input&&typeof o[input.id]==="number")options[input.id]=+input.value;
   return {tab,options,pins:[...pins]};
 });

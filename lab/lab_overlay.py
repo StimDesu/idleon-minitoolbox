@@ -10,6 +10,7 @@ from tkinter import filedialog, messagebox
 import mss
 import numpy as np
 from PIL import Image
+from cog_overlay import CogTracker, origin
 
 HERE = Path(__file__).resolve().parent
 KEY = '#ff00ff'
@@ -170,6 +171,12 @@ class Guide:
             tk.Button(controls,text=title,command=lambda d=step:self.advance(d)).pack(side='left',padx=4)
         tk.Button(controls,text='Перейти в игру',command=focus_game).pack(side='left',padx=4)
         tk.Button(root,text='Открыть другой маршрут',command=self.change).pack(pady=8)
+        tk.Button(root,text='Шестерёнки · Cogs',command=lambda:switch(root,'cogs')).pack(pady=6)
+        self.make_window()
+        self.tick()
+
+    def make_window(self):
+        root=self.root
         self.win=tk.Toplevel(root)
         self.win.withdraw()
         self.win.overrideredirect(True)
@@ -179,7 +186,6 @@ class Guide:
         self.win.update_idletasks()
         self.hwnd=user.GetParent(self.win.winfo_id())
         self.apply_style()
-        self.tick()
 
     def apply_style(self):
         hwnd=self.hwnd
@@ -241,7 +247,7 @@ class Guide:
                 self.last=state
         self.status.set(('Скрыто · Ctrl + ↑' if not self.visible else 'Переключись в окно игры' if not rect else 'Открой плату лаборатории' if pan is None else 'Карта найдена')+
                         ' · %d/%d'%(self.index,len(self.steps)))
-        self.root.after(40 if rect and pan is not None else 200,self.tick)
+        self.timer=self.root.after(40 if rect and pan is not None else 200,self.tick)
 
     def draw(self,k,pan,mouse):
         c=self.canvas
@@ -287,6 +293,158 @@ class Guide:
             label(390,57,'До цели   X %+d   Y %+d'%(dx,dy),colour)
 
 
+class CogGuide(Guide):
+    def __init__(self,root):
+        self.root=root
+        self.visible=True
+        self.keys=set()
+        self.bar=None
+        self.tracker=None
+        self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
+        root.title('IdleOn · Шестерёнки')
+        root.configure(bg='#101e31')
+        tk.Label(root,text='Шестерёнки',bg='#101e31',fg='white',
+                 font=('Segoe UI',15,'bold')).pack(pady=8)
+        tk.Label(root,text='Скопируй код после расчёта на сайте и начни с исходной доски.\n'
+                 'Перетаскивай 1 → 2. Различимые обмены проверяются автоматически.\n'
+                 'Если страница не определилась, нажми Ctrl + номер открытой страницы.\n'
+                 'Ctrl + → подтвердить   Ctrl + ← назад   Ctrl + ↑ скрыть / показать',
+                 bg='#101e31',fg='white',justify='left').pack(padx=18,pady=6)
+        self.entry=tk.Entry(root,width=60)
+        self.entry.pack(padx=14,pady=6)
+        self.entry.bind('<Return>',lambda e:self.start())
+        controls=tk.Frame(root,bg='#101e31')
+        controls.pack()
+        for title,fn in [('Вставить код',self.paste),('Начать',self.start),
+                         ('Перейти в игру',focus_game),('Лаборатория',lambda:switch(root,choose()))]:
+            tk.Button(controls,text=title,command=fn).pack(side='left',padx=4)
+        self.status=tk.StringVar(value='Нужен код COG1')
+        tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',
+                 font=('Segoe UI',11)).pack(pady=12)
+        self.make_window()
+        self.tick()
+
+    def paste(self):
+        try:
+            code=self.root.clipboard_get()
+        except tk.TclError:
+            self.status.set('В буфере обмена нет текста')
+            return
+        if not code.strip().startswith('COG1.'):
+            self.status.set('Скопируй код оверлея с сайта')
+            return
+        self.entry.delete(0,'end')
+        self.entry.insert(0,code.strip())
+        self.start()
+
+    def start(self):
+        try:
+            self.tracker=CogTracker(self.entry.get())
+        except (ValueError,OSError) as exc:
+            self.status.set(str(exc))
+            self.tracker=None
+            self.win.withdraw()
+            return
+        self.visible=True
+        self.bar=None
+        self.status.set('План загружен · открой доску в игре')
+        focus_game()
+
+    def tick(self):
+        t=self.tracker
+        rect=game_rect() if t else None
+        keys={i for i in (37,38,39,*range(49,57)) if user.GetAsyncKeyState(i)&0x8000}
+        pressed=keys-self.keys if rect and user.GetAsyncKeyState(17)&0x8000 else set()
+        self.keys=keys
+        if 38 in pressed:
+            self.visible=not self.visible
+        found=None
+        if rect and self.visible:
+            x,y,w,h=rect
+            try:
+                shot=self.capture.grab((x,y,x+w,y+h))
+                image=Image.frombytes('RGB',(w,h),shot.bgra,'raw','BGRX')
+                found=locate_canvas(t,image,self.bar)
+            except mss.exception.ScreenShotError:
+                pass
+        if found:
+            self.bar,(left,top,w,h),_=found
+            bind=next((k-48 for k in pressed if 49<=k<=56),0)
+            t.observe(bind,bool(user.GetAsyncKeyState(1)&0x8000))
+            if 37 in pressed or (39 in pressed and t.allowed):
+                t.move(-1 if 37 in pressed else 1)
+                t.status='Сверяю доску…'
+            if not self.win.winfo_viewable():
+                self.win.geometry('%dx%d%+d%+d'%(w,h,x+left,y+top))
+                self.win.deiconify()
+                self.win.update_idletasks()
+                self.apply_style()
+            user.SetWindowPos(self.hwnd,-1,x+left,y+top,w,h,0x10|0x40)
+            self.draw_cogs(w/960)
+        else:
+            self.win.withdraw()
+            if t:
+                t.allowed=False
+                t.after=t.stable=0
+                t.status='Скрыто · Ctrl + ↑' if not self.visible else 'Открой доску в игре · проверь актуальность плана'
+        if t:
+            self.status.set(f'{t.index}/{len(t.moves)} · {t.status}')
+        self.timer=self.root.after(85 if found else 240,self.tick)
+
+    def draw_cogs(self,k):
+        t,c=self.tracker,self.canvas
+        c.delete('all')
+        def text(x,y,msg,color):
+            item=c.create_text(x*k,y*k,text=msg,fill=color,font=('Segoe UI',-max(10,round(13*k)),'bold'))
+            a,b,d,e=c.bbox(item)
+            c.tag_lower(c.create_rectangle(a-4,b-2,d+4,e+2,fill='#101626',outline=color),item)
+        gold,blue='#ffda47','#48faff'
+        label=f'{min(t.index+1,len(t.moves))}/{len(t.moves)}'
+        if t.visible:
+            label+=f' · стр. {t.visible}'
+        text(465,26,label+' · '+t.status,gold)
+        if t.view:
+            a,b=t.view
+            if t.cells[a]==t.cells[b]:
+                text(465,51,'1 · '+t.describe(a)+'     →     2 · '+t.describe(b),blue)
+            points=[]
+            for key in t.view:
+                x,y=origin(key)
+                points.extend([(x+23)*k,(y+23)*k])
+            for color,width in [('#101626',5),(gold,2)]:
+                c.create_line(*points,fill=color,width=max(1,width*k),arrow='last')
+            for n,(key,color) in enumerate(zip(t.view,(blue,gold)),1):
+                x,y=origin(key)
+                c.create_rectangle((x+1)*k,(y+1)*k,(x+45)*k,(y+45)*k,outline=color,width=max(2,3*k))
+                text(x+6,y+6,str(n),color)
+
+
+def switch(root,mode):
+    if not mode:
+        return
+    old=getattr(root,'guide',None)
+    if old:
+        root.after_cancel(old.timer)
+        old.capture.close()
+    for child in root.winfo_children():
+        child.destroy()
+    root.guide=None
+    try:
+        if mode=='cogs':
+            root.guide=CogGuide(root)
+        elif mode=='menu':
+            root.title('IdleOn · Оверлей')
+            tk.Button(root,text='Шестерёнки · Cogs',width=32,command=lambda:switch(root,'cogs')).pack(padx=15,pady=10)
+            tk.Button(root,text='Лаборатория · Lab',width=32,command=lambda:switch(root,choose())).pack(padx=15,pady=10)
+        else:
+            root.guide=Guide(root,mode)
+    except Exception as exc:
+        if mode=='menu':
+            raise
+        messagebox.showerror('IdleOn',str(exc))
+        switch(root,'menu')
+
+
 def choose():
     return filedialog.askopenfilename(title='Маршрут из оптимизатора',filetypes=[('Маршрут','*.json')])
 
@@ -302,13 +460,9 @@ if __name__=='__main__':
         user.SetProcessDPIAware()
     root=tk.Tk()
     root.withdraw()
-    path=sys.argv[1] if len(sys.argv)>1 else choose()
-    if path:
-        try:
-            guide=Guide(root,path)
-            root.deiconify()
-            root.after(650,focus_game)
-            root.mainloop()
-        except Exception as exc:
-            messagebox.showerror('Лаборатория',str(exc))
-            raise
+    mode=sys.argv[1] if len(sys.argv)>1 else 'menu'
+    switch(root,mode)
+    root.deiconify()
+    if mode not in ('cogs','menu') and root.guide:
+        root.after(650,focus_game)
+    root.mainloop()

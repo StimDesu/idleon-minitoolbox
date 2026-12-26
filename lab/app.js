@@ -93,7 +93,7 @@ function parseSave(value) {
     found.push({
       slot:i,
       name: String(names[i] || t('char_n', i + 1)),
-      labLevel,
+      labLevel,levelKnown:skills[12]!=null,
       current: Number.isFinite(x) && Number.isFinite(y) && !(x === 0 && y === 0) ? { x, y } : null,
       lineWidth: Math.floor((50 + 2 * labLevel) * (tube ? 1.3 : 1)),
       tubeBonus: tube ? 30 : 0,
@@ -111,6 +111,7 @@ function parseSave(value) {
 
 let lastLabData="",labSearch=null,labVersion=0,customLayout=false;
 const excludedSlots=new Set(),jewelOverrides=new Map();
+let knownJewels=new Set();
 window.refreshToolbox=async text=>{
   const version=++labVersion;
   if(labSearch)await labSearch;
@@ -130,7 +131,7 @@ function importSave(value, source, refresh=false) {
       parsed.characters=parsed.characters.filter(c=>!excludedSlots.has(c.slot));
       for(const c of parsed.characters){
         const old=imported.get(c.slot);
-        if(old?.manualLevel){
+        if(!c.levelKnown&&old?.manualLevel){
           c.manualLevel=true;c.labLevel=old.labLevel;
           c.lineWidth=Math.floor((50+2*c.labLevel)*(1+c.tubeBonus/100));
         }
@@ -147,7 +148,7 @@ function importSave(value, source, refresh=false) {
       }
       for(const c of parsed.characters){
         const values=saved.manual?.[c.slot];
-        if(Number.isFinite(values?.level)){
+        if(!c.levelKnown&&Number.isFinite(values?.level)){
           c.manualLevel=true;c.labLevel=values.level;
           c.lineWidth=Math.floor((50+2*c.labLevel)*(1+c.tubeBonus/100));
         }
@@ -163,6 +164,8 @@ function importSave(value, source, refresh=false) {
     importedLineCardBonus = parsed.lineCardBonus;
     importedNodeRangeFlat = parsed.nodeRangeFlat;
     acquiredJewels = new Set(parsed.jewelFlags.flatMap((flag, index) => Number(flag) === 1 ? [index] : []));
+    knownJewels=new Set(parsed.jewelFlags.flatMap((v,i)=>v==null?[]:[i]));
+    for(const id of knownJewels)jewelOverrides.delete(id);
     for(const [id,on] of jewelOverrides)on?acquiredJewels.add(id):acquiredJewels.delete(id);
     const targets=[...layout.bonuses.map(entry=>'b'+entry.id),...[...acquiredJewels].map(id=>'j'+id)];
     targetModes=new Map(targets.map(key=>[key,targetModes.get(key)??'optional']));
@@ -204,7 +207,7 @@ function renderCharacters() {
     const pos = character.current ? `${Math.round(character.current.x)}, ${Math.round(character.current.y)}` : t('not_in_mf');
     return `<div class="char-row">
       <div class="char-name"><strong>${escapeHtml(character.name)}</strong><small>${character.imported ? t('from_raw') + (character.tubeBonus ? t('tube', character.tubeBonus) : '') : t('example')}</small></div>
-      <label>${t('lab_lv')}<input data-character="${index}" data-key="labLevel" type="number" min="0" value="${character.labLevel}"></label>
+      <label>${t('lab_lv')}<input data-character="${index}" data-key="labLevel" type="number" min="0" value="${character.labLevel}" ${character.levelKnown?"disabled":""}></label>
       <label title="${t('width_tip')}">${t('width')}<input data-character="${index}" data-key="lineWidth" type="number" min="0" value="${lineWidths(character.current)[index]}"></label>
       <div class="current-pos"><small>${t('now')}</small><span>${pos}</span></div>
       <button class="remove" data-remove="${index}" aria-label="${escapeHtml(t('remove', character.name))}">×</button>
@@ -248,7 +251,7 @@ const nodeImage = (entry,type) => `${ASSET_ROOT}/${type==='bonus'?'LabBonus':'Co
 function renderJewels() {
   if (!layout) return;
   $('#jewel-controls').innerHTML = layout.jewels.map((jewel) => `<label class="jewel-toggle" data-node="j${jewel.id}">
-    <input type="checkbox" data-jewel="${jewel.id}" ${acquiredJewels.has(jewel.id) ? 'checked' : ''}>
+    <input type="checkbox" data-jewel="${jewel.id}" ${knownJewels.has(jewel.id)?"disabled":""} ${acquiredJewels.has(jewel.id) ? 'checked' : ''}>
     <img alt="" src="${nodeImage(jewel,'jewel')}">
     <span>J${String(jewel.id).padStart(2, '0')} · ${escapeHtml(nodeName(jewel, 'jewel'))}</span></label>`).join('');
   $('#jewel-controls').querySelectorAll('[data-jewel]').forEach((input) => input.addEventListener('change', () => {

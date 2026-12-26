@@ -462,7 +462,7 @@ function parseSave(text){
   const tabs = o.CYAnvilTabsOwned == null ? D.tabs.length : Math.max(1, Number(o.CYAnvilTabsOwned) || 1);
   const brimN = Number(gem[104]) || 0;
   const chest = {}; { const c = A("InvStorageUsed"); if (c && typeof c === "object") for (const k in c) chest[k] = Number(c[k]) || 0; }
-  return { chars, stor, inv, forge, anvil, slots, tabs, chest, brimN, extra: Math.round(Number(flv[4]) || 0), brim: brimN > 0, bribe: Number(bribe[9]) === 1, oil };
+  return { chars, stor, inv, forge, anvil, slots, tabs, chest, known:{fExtra:flv[4]!=null,fBribe:bribe[9]!=null,fBrim:gem[104]!=null&&!brimN}, brimN, extra: Math.round(Number(flv[4]) || 0), brim: brimN > 0, bribe: Number(bribe[9]) === 1, oil };
 }
 const bestSmith = () => acct && acct.chars.length ? Math.max(...acct.chars.map(c => c.smith)) : null;
 function known(e){                 // this anvil entry's recipe is found (AnvilCraftStatus >= 0)
@@ -816,12 +816,26 @@ function showMsg(kind, key, arg){
   $("#msg").className = kind === "err" || kind === "errf" ? "msg err" : "msg";
   $("#msg").textContent = kind === "err" ? L.e_fail + (L[arg] || arg) : (typeof v === "function" ? v(arg) : v);
 }
+const forgeInputs=["fExtra","fBrim","fBribe"];
+function syncForge(a){
+  for(const id of forgeInputs){
+    const el=$("#"+id);
+    el.disabled=!!a?.known[id];
+    el.title=el.disabled?(lang==="ru"?"Из сохранения":"From save"):"";
+    if(el.disabled)forgeOverrides.delete(id);
+    if(!forgeOverrides.has(id)){
+      if(id==="fExtra")el.value=a?.extra??0;
+      else el.checked=!!(id==="fBrim"?a?.brim:a?.bribe);
+    }
+  }
+}
 function setAccount(a){
   forgeOverrides.clear();
   acct = a;
-  if (a) { $("#fExtra").value = a.extra; oilSel = a.oil; $("#fBrim").checked = a.brim; $("#fBribe").checked = a.bribe;
+  syncForge(a);
+  if (a) { oilSel = a.oil;
     const saved=ToolPrefs.read("craft");
-    for(const id of ["fExtra","fBrim","fBribe"])if(saved[id]!=null)forgeOverrides.add(id);
+    for(const id of forgeInputs)if(!a.known[id]&&saved[id]!=null)forgeOverrides.add(id);
     ToolPrefs.apply(forgeOverrides,saved);
     if(saved.oil===""||D.oils[saved.oil]?.eff==="DoubleBarsForge"){
       oilSel=saved.oil;forgeOverrides.add("fOil");
@@ -830,13 +844,11 @@ function setAccount(a){
   renderAll();
 }
 const forgeOverrides=new Set();
-for(const id of ["fExtra","fBrim","fBribe"])$("#"+id).addEventListener("input",()=>forgeOverrides.add(id));
+for(const id of forgeInputs)$("#"+id).addEventListener("input",()=>forgeOverrides.add(id));
 window.refreshToolbox=text=>{
   acct=parseSave(text);
-  if(!forgeOverrides.has("fExtra"))$("#fExtra").value=acct.extra;
+  syncForge(acct);
   if(!forgeOverrides.has("fOil"))oilSel=acct.oil;
-  if(!forgeOverrides.has("fBrim"))$("#fBrim").checked=acct.brim;
-  if(!forgeOverrides.has("fBribe"))$("#fBribe").checked=acct.bribe;
   renderAll();
 };
 function load(text, key, arg){

@@ -219,7 +219,7 @@ test("speed check distinguishes capped trips from missing treasure",()=>{
   assert.equal(S.speedCheck(s,s.boats[1],{...options,spend:50}).short,b.cost/2);
 });
 
-test("live saves recalculate upgrades with the selected tab, budget, locks and manual time",()=>{
+test("live saves recalculate upgrades with the selected tab, budget, locks and automatic time",()=>{
   const vm=require("node:vm"),fs=require("node:fs");
   const elements={},document={
     documentElement:{},querySelector:id=>elements[id]??={},querySelectorAll:()=>[],addEventListener(){}
@@ -230,14 +230,14 @@ test("live saves recalculate upgrades with the selected tab, budget, locks and m
   const save=sample();
   const refresh=()=>ctx.window.refreshToolbox(JSON.stringify(save));
   refresh();
-  run('tab=1;o.spend=37;o.upgradeGoal="loot";pins.add(0);$("#main").onchange({target:{id:"min",type:"number",value:75,min:15,max:120}})');
+  run('tab=1;o.spend=37;o.upgradeGoal="loot";pins.add(0);render();$("#main").onchange({target:{id:"min",type:"number",value:75,min:15,max:120}})');
   assert.match(elements["#main"].innerHTML,/No affordable upgrades/);
   save.Sailing[1]=[100000];
-  save.GemItemsPurchased={129:5};
+  save.GemItemsPurchased={129:5,8:2};
   refresh();
   assert.equal(run("tab"),1);
   assert.equal(run("o.spend"),37);
-  assert.equal(run("o.min"),75);
+  assert.equal(run("o.min"),112);
   assert.equal(run("o.capacity"),10);
   assert.equal(run("o.upgradeGoal"),"loot");
   assert.ok(run("pins.has(0)"));
@@ -262,14 +262,14 @@ test("reopening keeps manual settings and uses the new save for automatic capaci
     return {run,listeners};
   }
   const first=open();
-  first.run('tab=1;pins.add(0);o.min=75;overrides.add("min")');
+  first.run('tab=1;pins.add(0);o.min=75');
   first.listeners.click({type:"click",isTrusted:false});
   assert.ok(!storage.has("tb-settings-v1:sailing"));
   first.listeners.input({type:"input",isTrusted:true,target:{type:"number",id:"spend",value:"37",validity:{valid:true}}});
   save.GemItemsPurchased={129:5};
   const second=open();
-  assert.ok(second.run("tab===1&&o.spend===37&&o.min===75&&pins.has(0)&&o.capacity===10"));
-  assert.ok(second.run('overrides.has("min")&&!overrides.has("capacity")'));
+  assert.ok(second.run("tab===1&&o.spend===37&&o.min===s.min&&pins.has(0)&&o.capacity===10"));
+  assert.equal(JSON.parse(storage.get("tb-settings-v1:sailing")).options.min,undefined);
   storage.set("tb-settings-v1:sailing","broken");
   assert.ok(open().run("tab===0&&o.spend===100"));
 });

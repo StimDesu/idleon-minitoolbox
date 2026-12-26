@@ -283,11 +283,11 @@ function overview(){
     <p><b>Max ≈ ${s.max}</b> · ${parts([tr("База","Base"),"Fury Relic","Summoning","Oxygen","Checkout Takeout","Salt Lick","Merit Shop"],s.high)}</p>
     <p>${tr("Где улучшить","Upgrade sources")} · <a href="../#sail" target="_top">Fury Relic · Cloudy Quay (+25)</a>
     ${s.high[3]?"":" · Oxygen +10"}${s.progress>=1000?"":" · Checkout Takeout +5"}${s.high[5]<20?" · Salt Lick +"+(20-s.high[5]):""}${s.high[6]<10?" · W3 Merit Shop +"+(10-s.high[6]):""}</p>
-    <div class="row-in">${field("max",tr("Максимум книги","Book maximum"),s.min,999)}
-    ${select("slug","Rift Slug",[[0,"+0"],[25,"+25"],[35,"+35"]])}</div>
+    <div class="row-in">${field("max",tr("Поправка максимума книги","Book maximum override"),s.min,999)}
+    ${s.unknown?select("slug","Rift Slug",[[0,"+0"],[25,"+25"],[35,"+35"]]):"Rift Slug +"+s.slug}</div>
     <p>${tr("Поправка к бонусу талантов по персонажам. Введи разницу с игрой, например +2.","Adjust talent bonuses by character. Enter the difference from the game, e.g. +2.")}</p>
     <div class="row-in">${s.chars.map(c=>`<label>${esc(c.name)}<input type="number" min="-500" max="500" data-extra="${c.i}" value="${o.extra[c.i]||0}"></label>`).join("")}</div>
-    <small>${tr("Расчёт приблизительный. Таймер по первому персонажу учитывает базовые бонусы, без всех усилителей лаборатории. На поздних этапах комплекты, усиления Summoning, богов и суперталантов могут менять итог. Поправки действуют до смены профиля.","Estimates use the first character for timing and omit some Lab multipliers. Sets, Summoning, Divinity and super talent modifiers can affect results. Overrides reset with the profile.")}</small>
+    <small>${tr("Расчёт приблизительный. Таймер по первому персонажу учитывает базовые бонусы, без всех усилителей лаборатории. На поздних этапах комплекты, усиления Summoning, богов и суперталантов могут менять итог. Поправки хранятся в этом браузере.","Estimates use the first character for timing and omit some Lab multipliers. Sets, Summoning, Divinity and super talent modifiers can affect results. Adjustments stay in this browser.")}</small>
     </details></section>`;
 }
 function effect(t,n){
@@ -373,6 +373,7 @@ window.refreshToolbox=text=>{
   const next=Library.read(text,D);
   if(!s){s=next;restoreSettings();error=loading=false;render();return}
   if(!overrides.has("max"))o.max=next.max;
+  if(!next.unknown)overrides.delete("slug");
   if(!overrides.has("slug"))o.slug=next.slug;
   o.max=Math.max(next.min,o.max);
   if(!next.chars.some(c=>c.i===o.char))o.char=-1;
@@ -429,6 +430,7 @@ function restoreSettings(){
   if(Number.isInteger(saved.tab)&&saved.tab>=0&&saved.tab<3)tab=saved.tab;
   ToolPrefs.restore(o,saved.options);
   for(const k of autoFields)if(saved.options?.[k]!=null)overrides.add(k);
+  if(!s.unknown){o.slug=s.slug;overrides.delete("slug")}
   o.max=Math.min(999,Math.max(s.min,o.max));
   if(!s.chars.some(c=>c.i===o.char))o.char=-1;
 }
