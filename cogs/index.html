@@ -665,15 +665,32 @@
         el.style.display = msg ? "" : "none";
       }
 
-      async function load(save) {
+      let runningSolve=null;
+      window.refreshToolbox = text => load(JSON.parse(text),true);
+      async function load(save,refresh=false) {
         const sequence=++importSequence;
         await Portraits.ready;
+        // The solver yields to the UI while working on a specific inventory.
+        // Coalesce updates arriving mid-search and only apply the latest one.
+        if(runningSolve)await runningSolve;
         if(sequence!==importSequence)return;
         try {
           if(save?.data&&!save.CogO)save={...save.data,playerNames:save.playerNames||save.charNames||save.data.playerNames};
           if(save)save={...save,playerNames:Portraits.names(save)};
-          cogInvetory.load(save);
+          if(refresh&&lastSave){
+            const relevant=s=>[s.CogO,s.CogM,s.FlagU,s.FlagP,s.GemItemsPurchased,s.playerNames,
+              s.playerNames.map((_,i)=>[s["CharacterClass_"+i],s["EquipOrder_"+i]])];
+            if(JSON.stringify(relevant(save))===JSON.stringify(relevant(lastSave))){
+              lastSave=save;
+              f.printAdvice(save);
+              return;
+            }
+          }
+          const inventory=new CogInventory();
+          inventory.load(save);
+          window.cogInvetory=inventory;
         } catch (e) {
+          if(refresh)throw e;
           console.error("Failed to load save:", e);
           showLoadError((e && e.message) || t("Could not read the save data."));
           openLoaderTab();
@@ -688,12 +705,13 @@
         }
         // Fetch Gem-Shop flaggy upgrades
         document.getElementById("flaggyShop").value = cogInvetory.flaggyShopUpgrades;
-        sparePage.goto(0);
+        if(!refresh)sparePage.goto(0);
         // Every spare slot is redrawn, empty ones included, so cogs from a
         // previously loaded save can't stay behind.
         f.printSpare(cogInvetory);
         // The best board found for the previous save must not be reused.
         g.best = null;
+        const repeat=refresh&&!!lastRun;
         lastRun = null;
         document.getElementById("start").innerText = "";
         document.getElementById("end").innerText = "";
@@ -717,6 +735,10 @@
         stepsPage._updatePage();
         showScore(initScore);
 
+        if(refresh){
+          if(repeat)await runSolve(true);
+          return;
+        }
         for (let oneOption of ["goal", ...OPTIMIZABLE, "solveTime", "maxSwaps", "method"]) {
           const val = localStorage.getItem(oneOption);
           if (val) {
@@ -829,7 +851,20 @@
         }
       }
 
-      document.getElementById("solve").onclick = async () => {
+      document.getElementById("solve").onclick=()=>runSolve(false);
+      function runSolve(refresh){
+        if(runningSolve)return runningSolve;
+        const button=document.getElementById("solve");
+        button.disabled=true;
+        if(!refresh)openCogTab();
+        runningSolve=solveBoard().finally(()=>{
+          runningSolve=null;
+          button.disabled=false;
+          document.getElementById("solvetext").innerText=t("Solve");
+        });
+        return runningSolve;
+      }
+      async function solveBoard(){
         const solveTime = getInput("solveTime") || 2500;
         localStorage.setItem("solveTime", solveTime);
         document.getElementById("solvetext").innerText = t("Optimizing...");
@@ -915,9 +950,7 @@
           stepsPage.reset(optimalSteps.length, 0);
         }
 
-        document.getElementById("solvetext").innerText = t("Solve");
-        openCogTab();
-      };
+      }
     
       // Construction checklist under the board, grouped by section; problems first.
       f.printAdvice = (save) => {

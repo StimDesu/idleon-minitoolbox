@@ -1084,7 +1084,9 @@ function breakdown(){
     <p>${tr("Скорость","Speed")} ×${fmt(a.speedMulti)} = ${fmt(a.divine)} × (1 + ${fmt(a.speedA)}/125) × (1 + ${fmt(a.speedB)}/125) · ${tr("Добыча","Loot")} ×${fmt(a.lootMulti)} · ${tr("Поиск","Find")} +${fmt(a.findExtra)}%, ×${fmt(a.findMulti)}</p>
     <p class="muted">${tr("Показаны множители до Davey Jones и ручных поправок. В таблице ниже для скорости и добычи указаны база корабля × бонус капитана × общий множитель. Для поиска проценты аккаунта и капитана складываются. Бонусы лаборатории, событий и активного персонажа учитываются не полностью.","Factors above precede Davey Jones and manual adjustments. In the table, speed and loot use boat base × captain × account. Find percentages add before multiplication. Lab, event and active character effects are partial.")}</p></details>`;
 }
+const overrides=new Set();
 function defaults(){
+  overrides.clear();
   return {upgradeGoal:'routes',spend:100,threshold:Math.min(10000,Math.max(0,Number(store.get("threshold")??5))),hours:8,mode:"auto",target:-1,tier:s.maxTier,min:s.min,capacity:s.capacity,clear:false,speed:1,loot:1,find:1,odd:960,pct:0};
 }
 function targets(){
@@ -1302,6 +1304,18 @@ function render(){
     ${[planner,upgradePanel,fleet,roster,islands,pile][tab]()}</section>`;
   const panel=$("#settings");if(panel)panel.ontoggle=()=>{if(panel.isConnected)o.settings=panel.open};
 }
+window.refreshToolbox=text=>{
+  const next=Sailing.read(text,D);
+  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  const deep=!!(worker||cached?.deep);
+  stopSearch();
+  if(!overrides.has("min"))o.min=next.min;
+  if(!overrides.has("tier"))o.tier=next.maxTier;
+  if(!overrides.has("capacity"))o.capacity=next.capacity;
+  for(const id of pins)if(!next.boats.some(b=>b.id===id))pins.delete(id);
+  s=next;
+  if(deep)deepSearch();else render();
+};
 function load(text,nick=""){
   stopSearch();request++;error=false;loading=false;s=null;tab=0;pins.clear();
   try{s=Sailing.read(text,D);o=defaults()}catch{error=true}
@@ -1327,6 +1341,7 @@ $("#forget").onclick=()=>{
   ["src","nick","save"].forEach(k=>store.set(k,null));history.replaceState(null,"",location.pathname);render();
 };
 $("#main").onchange=({target:t})=>{
+  if(t.id)overrides.add(t.id);
   const k=t.id;
   if(k!=="threshold")stopSearch();
   if(k==="upgradeGoal")o.upgradeGoal=t.value;

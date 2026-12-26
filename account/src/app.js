@@ -228,6 +228,13 @@ function render(){
 
   $("#main").innerHTML=panel();
 }
+window.refreshToolbox=text=>{
+  const next=Advisor.read(text);
+  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!next.chars.some(c=>c.i===o.char))o.char=next.chars[0]?.i??0;
+  s=next;
+  render();
+};
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;o={};tab=0;
   try{s=Advisor.read(text);o=defaults()}catch{error=true}

@@ -25,6 +25,8 @@ What the template already has (keep it, the hub relies on the ids):
   `<button type="button" class="theme-btn" data-theme-btn></button>` next to `.lang`. One choice for all pages
   (localStorage `idleon-theme`: auto / light / dark), synced live with the hub and its frames.
 
+For live updates, expose `window.refreshToolbox(rawText)` in each tool. The hub uses the normal import controls once and calls this function for later saves from the same account. Parse the fresh data, invalidate cached results, preserve the current view and user overrides, and render again. Return a promise for asynchronous work and reject it on failure. Inactive tools receive the latest save when opened.
+
 ## 2. Game data
 
 - `sys.path` already points at `../../shared`: `read_game(game)` -> N.js text + default.pak; `literal(njs, "ListName")`

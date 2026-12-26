@@ -171,6 +171,13 @@ function render(){
 
   $("#main").innerHTML=panel();
 }
+window.refreshToolbox=text=>{
+  const next=Master.read(text,D);
+  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!next.trees[tab]?.owners[o.owner])o.owner=0;
+  s=next;
+  render();
+};
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;tab=0;
   try{s=Master.read(text,D);o=defaults()}catch{error=true}

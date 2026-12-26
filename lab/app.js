@@ -91,6 +91,7 @@ function parseSave(value) {
     const y = Number(coords[i * 2 + 1]);
     const tube=save['AFKtarget_'+i]==='Laboratory' && tubesUsed++<tubeBonusSlots;
     found.push({
+      slot:i,
       name: String(names[i] || t('char_n', i + 1)),
       labLevel,
       current: Number.isFinite(x) && Number.isFinite(y) && !(x === 0 && y === 0) ? { x, y } : null,
@@ -108,19 +109,54 @@ function parseSave(value) {
   return { characters: found, jewelFlags, lineCardBonus, nodeRangeFlat };
 }
 
-function importSave(value, source) {
+let lastLabData="",labSearch=null,labVersion=0,customLayout=false;
+const excludedSlots=new Set(),jewelOverrides=new Map();
+window.refreshToolbox=async text=>{
+  const version=++labVersion;
+  if(labSearch)await labSearch;
+  if(version!==labVersion)return;
+  const repeat=!!solvedPlacement&&!customLayout;
+  if(importSave(text,'raw JSON',true)&&repeat)await calculateRoute();
+};
+function importSave(value, source, refresh=false) {
   try {
     const parsed = parseSave(value);
+    const signature=JSON.stringify(parsed);
+    if(refresh&&lastLabData===signature)return false;
+    const placement=refresh&&customLayout?currentPlacement():null;
+    const previous=characters;
+    if(refresh){
+      const imported=new Map(previous.filter(c=>c.imported).map(c=>[c.slot,c]));
+      parsed.characters=parsed.characters.filter(c=>!excludedSlots.has(c.slot));
+      for(const c of parsed.characters){
+        const old=imported.get(c.slot);
+        if(old?.manualLevel){
+          c.manualLevel=true;c.labLevel=old.labLevel;
+          c.lineWidth=Math.floor((50+2*c.labLevel)*(1+c.tubeBonus/100));
+        }
+        if(old?.lineWidthManual){c.lineWidthManual=true;c.lineWidth=old.lineWidth}
+      }
+      parsed.characters.push(...previous.filter(c=>!c.imported));
+    }else{
+      excludedSlots.clear();jewelOverrides.clear();customLayout=false;
+    }
     characters = parsed.characters;
     importedLineCardBonus = parsed.lineCardBonus;
     importedNodeRangeFlat = parsed.nodeRangeFlat;
     acquiredJewels = new Set(parsed.jewelFlags.flatMap((flag, index) => Number(flag) === 1 ? [index] : []));
-    targetModes = new Map([...(layout?.bonuses || []).map((entry) => [`b${entry.id}`, 'optional']), ...[...acquiredJewels].map((id) => [`j${id}`, 'optional'])]);
+    for(const [id,on] of jewelOverrides)on?acquiredJewels.add(id):acquiredJewels.delete(id);
+    const targets=[...layout.bonuses.map(entry=>'b'+entry.id),...[...acquiredJewels].map(id=>'j'+id)];
+    targetModes=new Map(targets.map(key=>[key,refresh?(targetModes.get(key)??'optional'):'optional']));
     characterIcons.clear();
     renderCharacters();
     renderJewels();
     route = null; solvedPlacement = null;
-    showPlacement(placementFromCurrent(), true);
+    const points=placement?.flatMap(p=>{
+      const old=previous[p.characterId];
+      const id=characters.findIndex(c=>c===old||(old?.imported&&old.slot===c.slot));
+      return id<0?[]:[{...p,characterId:id}];
+    });
+    showPlacement(points??placementFromCurrent(),true);
     $('#calc-hint').hidden = false;
     Portraits.ready.then(()=>{
       if(characters!==parsed.characters)return;
@@ -132,7 +168,10 @@ function importSave(value, source) {
     });
     const coords = characters.filter((character) => character.current).length;
     showStatus(() => t('loaded', source === 'raw JSON' ? t('src_raw') : source, characters.length, coords, acquiredJewels.size));
+    lastLabData=signature;
+    return true;
   } catch (error) {
+    if(refresh)throw error;
     showStatus(error.message, true);
   }
 }
@@ -157,6 +196,7 @@ function renderCharacters() {
     if (input.dataset.key === 'lineWidth') character.lineWidthManual = true;
     character[input.dataset.key] = Number(input.value) || 0;
     if (input.dataset.key === 'labLevel' && character.imported) {
+      character.manualLevel=true;
       character.lineWidth = Math.floor((50 + 2 * character.labLevel) * (1 + (character.tubeBonus || 0) / 100));
       character.lineWidthManual = false;
       const widthInput = $('#characters').querySelector(`[data-character="${input.dataset.character}"][data-key="lineWidth"]`);
@@ -168,6 +208,7 @@ function renderCharacters() {
     if (characters.length <= 1 || solving) return;
     const idx = Number(button.dataset.remove);
     const points = currentPlacement().filter((p) => p.characterId !== idx).map((p) => ({ ...p, characterId: p.characterId > idx ? p.characterId - 1 : p.characterId }));
+    if(characters[idx].imported)excludedSlots.add(characters[idx].slot);
     characters.splice(idx, 1);
     renderCharacters();
     solvedPlacement = null;
@@ -193,6 +234,7 @@ function renderJewels() {
     <span>J${String(jewel.id).padStart(2, '0')} · ${escapeHtml(nodeName(jewel, 'jewel'))}</span></label>`).join('');
   $('#jewel-controls').querySelectorAll('[data-jewel]').forEach((input) => input.addEventListener('change', () => {
     const id = Number(input.dataset.jewel);
+    jewelOverrides.set(id,input.checked);
     if (input.checked) { acquiredJewels.add(id); if (!targetModes.has(`j${id}`)) targetModes.set(`j${id}`, 'optional'); }
     else { acquiredJewels.delete(id); targetModes.delete(`j${id}`); }
     markDirty();
@@ -545,7 +587,14 @@ function doneMessage() {
   return t('done', lastDone, route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal, route.excludedConnected, check)
     + (lastOrigin ? ' ' + t('origin', t('from_' + lastOrigin.from), lastOrigin.moves) : '');
 }
-async function calculateRoute() {
+function calculateRoute(){
+  if(!labSearch){
+    customLayout=false;
+    labSearch=searchRoute().finally(()=>{labSearch=null});
+  }
+  return labSearch;
+}
+async function searchRoute() {
   if (solving) return;
   if (!layout) return showStatus(t('e_map'), true);
   solving = true;dirtyWhileSolving=false;
@@ -737,6 +786,7 @@ function enableDragging(svg) {
       if (points.some((q) => q.x === p.x && q.y === p.y)) p.x += p.x===2071?-1:1;   // two characters never share a point
       points.push({ x: p.x, y: p.y, characterId: id });
     }
+    customLayout=true;
     showPlacement(points, true);
   };
   svg.addEventListener('pointerup', end);
@@ -814,8 +864,8 @@ $('#overlay-export').addEventListener('click',()=>{
 });
 $('#solve').addEventListener('click', calculateRoute);
 $('#order').addEventListener('change', () => { $('#calc-hint').hidden = false; });
-$('#reset-route').addEventListener('click', () => { if (solvedPlacement && !solving) showPlacement(solvedPlacement, false); });
-$('#use-current').addEventListener('click', () => { if (!solving) showPlacement(placementFromCurrent(), true); });
+$('#reset-route').addEventListener('click', () => { if (solvedPlacement && !solving) {customLayout=false;showPlacement(solvedPlacement, false)} });
+$('#use-current').addEventListener('click', () => { if (!solving) {customLayout=false;solvedPlacement=null;showPlacement(placementFromCurrent(), true)} });
 $('#all-optional').addEventListener('click', () => {
   layout.bonuses.forEach((entry) => targetModes.set(`b${entry.id}`, 'optional'));
   acquiredJewels.forEach((id) => targetModes.set(`j${id}`, 'optional'));

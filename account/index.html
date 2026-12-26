@@ -644,7 +644,9 @@ const Sailing=(()=>{
       +arcadeBonus(32,50)+arcadeBonus(66,60)+get(vault,63);
     const findMulti=1+4*get(vials,74)*vialScale/100;
     const account={speedMulti,lootMulti,findExtra,findMulti,divine,speedA,speedB,tablet,lamp,shipCards};
-    return {account,boats,caps,offers,islands,stock,level,maxTier,capacity,filter,extra:has(300),
+    // EventShopOwned(55) = Number2Letter[53 + 2] from TournyStuff.
+    const discount=String(arr("OptLacc")[311]||"").includes("\u8096");
+    return {account,discount,research400:grid[105]>0,boats,caps,offers,islands,stock,level,maxTier,capacity,filter,extra:has(300),
       chestList:rows("SailChests").filter(r=>r.length>=4),davey:1+num(gems[8])*.5+legendPct/100,
       min:Math.round(Math.max(15,120/(1+(legendPct+shiny(3,5))/100)-4*num(gems[8]))),tusk:level*num(levels[3]),arrow:[0,0,25,50,70,90,110,150][num(levels[9])]||0,
       incomplete:!fog.length||!levels.length||!save.Boats||!save.Captains};
@@ -677,6 +679,9 @@ const Sailing=(()=>{
     const chances=limits.slice(0,6).map((t,j)=>t-limits[j+1]);
     return {speed,loot,find,chances,baseSpeed,baseLoot,speedFactor,lootFactor,findBase,findFactor};
   }
+  function expectedLoot(st,extra){
+    return st.loot*st.chances.reduce((v,p,j)=>v+p*(j===5?20:1.85**j)*(1+Math.min(4,j)+extra),0);
+  }
   function route(s,b,c,r,o){
     const st=stats(s,b,c,o),cloud=!r.open;
     const hours=Math.max(cloud?0:o.min/60,r.distance/st.speed);
@@ -695,7 +700,7 @@ const Sailing=(()=>{
       },0);
       return {id:a.id,chance};
     }).filter(a=>o.mode!=="art"||a.id===o.target);
-    const value=st.loot*st.chances.reduce((v,p,j)=>v+p*(j===5?20:1.85**j)*(1+Math.min(4,j)+s.extra),0);
+    const value=expectedLoot(st,s.extra);
     const explore=r.distance*(1+c.bonus[2]/100);
     return {b,c,r,st,cloud,hours,first,trips,odds,value,explore,same,
       edits:Number(b.cap!==c.id)+Number(b.dest!==r.i||b.scout!==cloud)};
@@ -998,7 +1003,99 @@ const Sailing=(()=>{
       return {c,gain,boat};
     }).sort((a,b)=>b.gain-a.gain);
   }
-  return {read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
+  // BoatUpgCostType / BoatUpgCostQty. The game keeps fractions from 1M up.
+  function upgradeCost(id,key,n,discount){
+    const type=key==="loot"?(id<4?0:Math.min(30,1+2*(id-4))):
+      id<2?id:id<5?1+2*(id-2):Math.min(30,2*(id-4));
+    const [base,a,b]=type===0?[5+4*n,1.17,.12]:type%2?[5+2*n,1.15,.1]:[2+n,1.12,.07];
+    const raw=base*Math.pow(a-b*n/(n+200),n)*(discount?1/1.43:1);
+    return {type,cost:raw<1e6?Math.floor(raw):raw};
+  }
+  // NotateNumber("Big") on the in-game boat upgrade buttons rounds up.
+  function gamePrice(x){
+    if(x<1000)return String(Math.floor(x));
+    if(x>=1e21){
+      const power=Math.floor(Math.log10(x));
+      return Math.floor(x/10**power*100)/100+"e"+power;
+    }
+    const units=["","K","M","B","T","Q","QQ"];
+    let i=1;
+    while(x>=1000**(i+1))i++;
+    const scale=1000**i,places=x<10*scale?100:x<100*scale?10:1;
+    return Math.ceil(x/(scale/places))/places+units[i];
+  }
+  function speedCheck(s,b,o){
+    const c=s.caps.find(x=>x.id===b.cap),r=s.islands[b.dest];
+    if(!c||!r?.open)return null;
+    const next={...b,speed:b.speed+1};
+    if(s.research400&&next.speed+next.loot>=400)next.frame=Math.max(6,b.frame);
+    const minutes=boat=>Math.max(o.min,60*r.distance/stats(s,boat,c,o).speed);
+    const {type,cost}=upgradeCost(b.id,"speed",b.speed,s.discount);
+    const available=Math.max(0,num(s.stock[type]))*(o.spend??100)/100;
+    return {now:minutes(b),after:minutes(next),type,cost,short:Math.max(0,cost-available)};
+  }
+  function upgrades(s,o){
+    const goal=o.upgradeGoal||"routes",fraction=Math.max(0,Math.min(1,(o.spend??100)/100));
+    const stock=Array.from({length:31},(_,i)=>Math.max(0,num(s.stock[i])));
+    const left=stock.map(x=>x*fraction),steps=[],missing=[];
+    const boats=s.boats.map(b=>({...b}));
+    const jobs=[];
+    for(const b of boats){
+      const c=s.caps.find(x=>x.id===b.cap),r=s.islands[b.dest];
+      if(goal==="routes"&&(!c||!r||!r.open))continue;
+      const value=boat=>{
+        const st=stats(s,boat,c||{bonus:[0,0,0,0,0]},o);
+        if(goal!=="routes")return st[goal];
+        return expectedLoot(st,s.extra)/Math.max(o.min/60,r.distance/st.speed);
+      };
+      jobs.push({b,value,start:value(b)});
+    }
+    const before=jobs.reduce((v,j)=>v+j.start,0);
+    // Compare packages through the next stat jump and the research milestone.
+    // Normalize by the initial budget so scarce and abundant currencies differ.
+    for(;;){
+      let best=null;
+      missing.length=0;
+      for(const {b,value} of jobs){
+        const current=value(b),gap=400-b.loot-b.speed;
+        for(const key of ["loot","speed"]){
+          const jump=key==="loot"?8:7,from=b[key];
+          const limit=Math.max(jump-from%jump,s.research400&&gap<=16?gap:0);
+          let total=0;
+          for(let n=1;n<=limit;n++){
+            const {type,cost}=upgradeCost(b.id,key,from+n-1,s.discount);
+            total+=cost;
+            if(!Number.isFinite(total))break;
+            const next={...b,[key]:from+n};
+            if(s.research400&&n>=gap)next.frame=Math.max(6,b.frame);
+            const gain=value(next)-current;
+            if(gain>0){
+              const step={id:b.id,key,from,to:from+n,type,total,gain,boost:next.frame>=6&&b.frame<6};
+              if(total>left[type]){
+                if(n===1)missing.push({...step,short:total-left[type]});
+                break;
+              }
+              const score=gain*(stock[type]/total);
+              if(!best||score>best.score)best={step,score,b,next};
+            }
+            if(total>left[type])break;
+          }
+        }
+      }
+      if(!best)break;
+      const {step,b,next}=best;
+      left[step.type]-=step.total;
+      Object.assign(b,next);
+      const last=steps.at(-1);
+      if(last&&last.id===step.id&&last.key===step.key){
+        last.to=step.to;last.total+=step.total;last.gain+=step.gain;last.boost||=step.boost;
+      }else steps.push(step);
+    }
+    const after=jobs.reduce((v,j)=>v+j.value(j.b),0);
+    missing.sort((a,b)=>a.short/a.total-b.short/b.total||a.short-b.short||b.gain-a.gain);
+    return {before,after,steps,missing,left,stock,count:jobs.length};
+  }
+  return {gamePrice,speedCheck,upgradeCost,upgrades,read,stats,route,simulate,plan,applyPlan,withThreshold,summary,denominator,hire};
 })();
 if(typeof module!=="undefined")module.exports=Sailing;
 
@@ -2426,6 +2523,13 @@ function render(){
 
   $("#main").innerHTML=panel();
 }
+window.refreshToolbox=text=>{
+  const next=Advisor.read(text);
+  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!next.chars.some(c=>c.i===o.char))o.char=next.chars[0]?.i??0;
+  s=next;
+  render();
+};
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;o={};tab=0;
   try{s=Advisor.read(text);o=defaults()}catch{error=true}

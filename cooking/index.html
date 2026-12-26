@@ -1602,6 +1602,13 @@ function setAccount(a){
   charIdx = null; pickChar();
   renderAll();
 }
+window.refreshToolbox=text=>{
+  const next=parseSave(text);
+  if(acct)petStates.set(next,petState(acct));
+  acct=next;acctVer++;
+  if(charIdx==null||!acct.chars[charIdx])pickChar();
+  renderAll();
+};
 function load(text, key, arg){
   try { const a = parseSave(text); setAccount(a); showMsg("ok", key || "ok_n", arg); return true; }
   catch (e) { showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message); return false; }

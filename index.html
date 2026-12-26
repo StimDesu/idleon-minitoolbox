@@ -294,7 +294,7 @@ try { acct = JSON.parse(store.get("tb-acct") || "null"); } catch(e){ acct = null
 const frames = {};        // tool id -> iframe
 let view = "home";
 
-const toolUrl = t => t.url + (t.hashNick && acct && acct.nick ? "#" + encodeURIComponent(acct.nick) : "");
+const toolUrl = t => t.url + (acct?.cloud?"?sync=1":"") + (t.hashNick && acct && acct.nick ? "#" + encodeURIComponent(acct.nick) : "");
 const charCount = raw => { try { let o = JSON.parse(raw); if (o.data && !o.ChestOrder) o = o.data; let n = 0; while (("Lv0_" + n) in o) n++; return n; } catch(e){ return 0; } };
 
 // ---------- tool glue (same origin only) ----------
@@ -329,7 +329,46 @@ function glue(t, f){
     if(previous===null)store.del(saveKey);else store.set(saveKey,previous);
   }
 }
-const acctKey = () => acct ? (acct.nick ? "n:" + acct.nick : "r:" + (acct.raw || "").length) : "";
+let cloudRevision=0;
+const acctKey = () => acct?.cloud ? "cloud:"+acct.revision : acct ? (acct.nick ? "n:" + acct.nick : "r:" + (acct.raw || "").length) : "";
+// Keep each tool's live state. Hidden tools catch up only when opened.
+function refreshTool(t,f){
+  const w=f.contentWindow,doc=f.contentDocument;
+  if(!acct?.cloud||!doc||!f.dataset.acct||f.dataset.acct===acctKey())return;
+  const version=acctKey();
+  const fail=()=>{
+    if(frames[t.id]!==f||version!==acctKey())return;
+    f.dataset.refreshError="1";
+    loginRender();
+  };
+  if(typeof w.refreshToolbox!=="function"){fail();return}
+  const x=w.scrollX,y=w.scrollY,focus=doc.activeElement;
+  const expanded=[...doc.querySelectorAll("details")].map(d=>[d.id||d.querySelector("summary")?.textContent,d.open]);
+  const start=focus?.selectionStart,end=focus?.selectionEnd;
+  const draft=focus?.value;
+  try{
+    const input=doc.querySelector(t.raw.input);
+    if(input&&input.value&&input!==focus)input.value=acct.raw;
+    const result=w.refreshToolbox(acct.raw);
+    if(result===false){fail();return}
+    f.dataset.acct=version;
+    delete f.dataset.refreshError;
+    if(result?.then)result.catch(fail);
+    doc.querySelectorAll("details").forEach((d,i)=>{
+      const [key,open]=expanded[i]||[];
+      if(key&&key===(d.id||d.querySelector("summary")?.textContent))d.open=open;
+    });
+    if(focus?.id&&!focus.isConnected&&/^(INPUT|TEXTAREA)$/.test(focus.tagName)){
+      const replacement=doc.getElementById(focus.id);
+      if(replacement&&replacement.type===focus.type){
+        if(start!=null||focus.type==="number")replacement.value=draft;
+        replacement.focus({preventScroll:true});
+        if(start!=null)replacement.setSelectionRange(start,end);
+      }
+    }
+    w.scrollTo(x,y);
+  }catch{fail()}
+}
 function openTool(t){
   let f = frames[t.id];
   if (!f) {
@@ -342,6 +381,7 @@ function openTool(t){
     frames[t.id] = f;
   }
   for (const id in frames) frames[id].hidden = id !== t.id;
+  refreshTool(t,f);
 }
 function reloadFrames(){
   for (const id in frames) {
@@ -490,7 +530,7 @@ function loginRender(){
   const format=ts=>new Date(ts).toLocaleString(lang,{dateStyle:"short",timeStyle:"medium"});
   $("#syncControls").hidden=!acct?.cloud;
   $("#syncLabel").textContent=ru?"Автообновление открытого инструмента":"Auto-update the open tool";
-  $("#syncHint").textContent=autoSync?(ru?"Новое сохранение перезапускает расчёты и может сбросить правки.":"New saves reload the tool and may reset edits."):(ru?"Применяй данные кнопкой или при смене инструмента.":"Apply manually or switch tools.");
+  $("#syncHint").textContent=autoSync?(ru?"Расчёты обновляются с сохранением вкладки и настроек.":"Recalculate with the current tab and settings."):(ru?"Применяй данные кнопкой или при смене инструмента.":"Apply manually or switch tools.");
   const clock=$("#syncClock");
   clock.hidden=!receivedAt;
   if(receivedAt){
@@ -501,10 +541,12 @@ function loginRender(){
     $("#appliedAt").hidden=!pendingSave||!appliedAt;
     if(appliedAt)$("#appliedAt").textContent=(ru?"В инструменте данные от ":"Tool using data from ")+format(appliedAt);
   }
-  $("#loginLabel").textContent=pendingSave?(ru?"Обновить":"Update"):["readError","empty","firebase","logoutError"].includes(state)?"Google !":active?"Google":busy?"…":ru?"Войти":"Sign in";
+  const refreshError=frames[view]?.dataset.refreshError;
+  $("#loginLabel").textContent=refreshError?(ru?"Ошибка":"Error"):pendingSave?(ru?"Обновить":"Update"):["readError","empty","firebase","logoutError"].includes(state)?"Google !":active?"Google":busy?"…":ru?"Войти":"Sign in";
   $("#loginBtn").classList.toggle("on",active);
   $("#loginStatus").textContent=loginText[state][ru?0:1];
   if(state==="online"&&missingRoster)$("#loginStatus").textContent+=ru?" Не загрузились имена персонажей. Шапки на доске могут не отображаться.":" Character names unavailable. Board hats may be missing.";
+  if(refreshError)$("#loginStatus").textContent=ru?"Не удалось обновить инструмент. Переподключись для повторной загрузки.":"Could not update this tool. Reconnect to reload.";
   $("#loginCode").textContent=code||"";
   $("#googleLink").hidden=!url;
   if(url)$("#googleLink").href=url;else $("#googleLink").removeAttribute("href");
@@ -515,7 +557,7 @@ function loginRender(){
   $("#loginEnd").textContent=waiting?(ru?"Отмена":"Cancel"):(ru?"Выйти":"Sign out");
   $("#loginApply").hidden=!pendingSave;
   $("#loginApply").textContent=ru?"Применить новое сохранение":"Apply new save";
-  $("#loginRetry").hidden=!(state==="online"&&missingRoster)&&!["readError","firebase","loading","logoutError"].includes(state);
+  $("#loginRetry").hidden=!refreshError&&!(state==="online"&&missingRoster)&&!["readError","firebase","loading","logoutError"].includes(state);
   $("#loginRetry").textContent=ru?"Переподключиться":"Reconnect";
   $("#loginNote").textContent=ru?"Неофициальный вход через Google и Firebase игры. Сессия сохраняется в этом браузере. На общем устройстве выйди после работы.":"Unofficial sign-in via Google and the game's Firebase. Session stored in this browser. Sign out on shared devices.";
 }
@@ -524,24 +566,18 @@ function discardTools(){
 }
 function applyCloud(automatic=false){
   if(!pendingSave)return;
-  const frame=acct?.cloud&&location.hash.slice(1).split("/")[0]===view&&frames[view];
-  const browsing=frame?frame.contentDocument?.querySelector('[data-tab][aria-pressed="true"]')?.dataset.tab:null;
-  const scrollY=frame?.contentWindow?.scrollY;
+  const initial=!acct?.cloud;
   appliedAt=receivedAt;
-  acct={cloud:true,raw:pendingSave};
+  acct={cloud:true,raw:pendingSave,revision:++cloudRevision};
   pendingSave=null;
-  discardTools();
+  if(initial)discardTools();
   if(!automatic)$("#loginPanel").hidden=true;
   $("#panel").hidden=true;
   $("#acctBtn").setAttribute("aria-expanded","false");
-  route();
-  if(frame&&frames[view]){
-    const next=frames[view];
-    next.addEventListener("load",()=>{
-      if(browsing!=null)next.contentDocument.querySelector('[data-tab="'+CSS.escape(browsing)+'"]')?.click();
-      if(scrollY)next.contentWindow.scrollTo(0,scrollY);
-    },{once:true});
-  }
+  const destination=location.hash.slice(1).split("/")[0]||"home";
+  if(initial||destination!==view){route();return}
+  if(frames[view])refreshTool(TOOLS.find(t=>t.id===view),frames[view]);
+  render();
 }
 const login=toolboxLogin({
   show(value){loginState=value;loginRender()},

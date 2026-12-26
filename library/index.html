@@ -259,7 +259,9 @@ const field=(key,label,min,max)=>`<label>${label}<input type="number" step="any"
 const tile=(name,val)=>`<div class="box"><small>${name}</small><strong>${val}</strong></div>`;
 const esc=x=>String(x).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const cls=id=>D.classes[id].replaceAll("_"," ");
+const overrides=new Set();
 function defaults(){
+  overrides.clear();
   return {char:-1,preset:2,max:s.max,slug:s.slug,goal:0,extra:{},query:"",limit:15,settings:false};
 }
 function overview(){
@@ -367,6 +369,16 @@ function render(){
   $("#more").onclick=()=>{o.limit+=30;results()};
   results();
 }
+window.refreshToolbox=text=>{
+  const next=Library.read(text,D);
+  if(!s){s=next;o=defaults();error=loading=false;render();return}
+  if(!overrides.has("max"))o.max=next.max;
+  if(!overrides.has("slug"))o.slug=next.slug;
+  o.max=Math.max(next.min,o.max);
+  if(!next.chars.some(c=>c.i===o.char))o.char=-1;
+  s=next;
+  render();
+};
 function load(text,nick=""){
   request++;error=false;loading=false;s=null;tab=0;
   try{s=Library.read(text,D);o=defaults()}catch{error=true}
@@ -393,6 +405,7 @@ $("#forget").onclick=()=>{
 };
 
 $("#main").onchange=({target:t})=>{
+  if(t.id)overrides.add(t.id);
   if(t.id==="query")return;
   if(t.dataset.extra!=null)o.extra[t.dataset.extra]=Math.min(500,Math.max(-500,Math.round(+t.value)));
   else if(t.id==="max")o.max=Math.min(999,Math.max(s.min,Math.round(+t.value)));

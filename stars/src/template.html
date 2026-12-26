@@ -302,6 +302,7 @@ function showMsg(kind, key, arg){
   $("#msg").className = kind === "err" || kind === "errf" ? "msg err" : "msg";
   $("#msg").textContent = kind === "err" ? L.e_fail + (L[arg] || arg) : (typeof v === "function" ? v(arg) : v);
 }
+window.refreshToolbox=text=>load(text);
 function load(text, key, arg){
   try { current = parseSave(text); render(current); showMsg("ok", key || "ok_n", arg ? Object.assign({ n: current.chars.length }, arg) : current.chars.length); return true; }
   catch (e) { showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message === "nochar" ? "e_nochar" : e.message); return false; }

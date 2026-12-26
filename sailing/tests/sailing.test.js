@@ -218,3 +218,28 @@ test("speed check distinguishes capped trips from missing treasure",()=>{
   assert.equal(S.speedCheck(s,s.boats[1],options).short,0);
   assert.equal(S.speedCheck(s,s.boats[1],{...options,spend:50}).short,b.cost/2);
 });
+
+test("live saves recalculate upgrades with the selected tab, budget, locks and manual time",()=>{
+  const vm=require("node:vm"),fs=require("node:fs");
+  const elements={},document={
+    documentElement:{},querySelector:id=>elements[id]??={},querySelectorAll:()=>[],addEventListener(){}
+  };
+  const ctx=vm.createContext({Sailing:S,D,document,window:{},navigator:{language:"en"},location:{hash:""}});
+  const run=code=>vm.runInContext(code,ctx);
+  run(fs.readFileSync(require.resolve("../src/app.js"),"utf8"));
+  const save=sample();
+  const refresh=()=>ctx.window.refreshToolbox(JSON.stringify(save));
+  refresh();
+  run('tab=1;o.spend=37;o.upgradeGoal="loot";pins.add(0);$("#main").onchange({target:{id:"min",type:"number",value:75,min:15,max:120}})');
+  assert.match(elements["#main"].innerHTML,/No affordable upgrades/);
+  save.Sailing[1]=[100000];
+  save.GemItemsPurchased={129:5};
+  refresh();
+  assert.equal(run("tab"),1);
+  assert.equal(run("o.spend"),37);
+  assert.equal(run("o.min"),75);
+  assert.equal(run("o.capacity"),10);
+  assert.equal(run("o.upgradeGoal"),"loot");
+  assert.ok(run("pins.has(0)"));
+  assert.match(elements["#main"].innerHTML,/Purchase order/);
+});

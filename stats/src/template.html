@@ -1313,6 +1313,7 @@ $("#out").addEventListener("change", e => {
   renderOut();
 });
 
+window.refreshToolbox=text=>setAccount(parseSave(text));
 function load(text, key, arg){
   try { setAccount(parseSave(text)); showMsg("ok", key || "ok", arg); return true; }
   catch (e) { showMsg("err", e.message === "nokey" ? "e_nokey" : null, e.message); if (e.message !== "nokey") $("#msg").textContent = e.message; return false; }

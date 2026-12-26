@@ -724,7 +724,8 @@ document.addEventListener("change", e => {
   limit = 150; render();
 });
 
-function setAccount(a){ acct = a; open.clear(); if (acct) { if (F.where !== "all" && F.where !== "S" && !acct.chars[F.where]) F.where = "all"; collect(); } else rows = []; render(); }
+function setAccount(a,refresh=false){ acct = a; if(!refresh)open.clear(); if (acct) { if (F.where !== "all" && F.where !== "S" && !acct.chars[F.where]) F.where = "all"; collect(); } else rows = []; render(); }
+window.refreshToolbox=text=>setAccount(parseSave(text),true);
 function load(text, key, arg){
   try { setAccount(parseSave(text)); showMsg("ok", key || "ok", arg); return true; }
   catch (e) { showMsg("err", e.message === "nokey" ? "e_nokey" : null, e.message); if (e.message !== "nokey") $("#msg").textContent = e.message; return false; }

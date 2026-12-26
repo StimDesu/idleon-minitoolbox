@@ -807,7 +807,7 @@ for (const id of ["showAll","expand","useInv","useForge","onlyMissing","resZero"
   el.addEventListener("change", () => { if (!/^f/.test(id)) store.set("cp-" + id, el.checked ? "1" : "0"); renderAll(); });
 }
 $("#fExtra").addEventListener("input", renderAll);
-$("#fOil").addEventListener("click", e => { const b = e.target.closest("[data-oil]"); if (b) { oilSel = b.dataset.oil; renderAll(); } });
+$("#fOil").addEventListener("click", e => { const b = e.target.closest("[data-oil]"); if (b) { forgeOverrides.add("fOil"); oilSel = b.dataset.oil; renderAll(); } });
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("cp-lang", lang); applyLang(); }));
 
 function showMsg(kind, key, arg){
@@ -817,10 +817,21 @@ function showMsg(kind, key, arg){
   $("#msg").textContent = kind === "err" ? L.e_fail + (L[arg] || arg) : (typeof v === "function" ? v(arg) : v);
 }
 function setAccount(a){
+  forgeOverrides.clear();
   acct = a;
   if (a) { $("#fExtra").value = a.extra; oilSel = a.oil; $("#fBrim").checked = a.brim; $("#fBribe").checked = a.bribe; }
   renderAll();
 }
+const forgeOverrides=new Set();
+for(const id of ["fExtra","fBrim","fBribe"])$("#"+id).addEventListener("input",()=>forgeOverrides.add(id));
+window.refreshToolbox=text=>{
+  acct=parseSave(text);
+  if(!forgeOverrides.has("fExtra"))$("#fExtra").value=acct.extra;
+  if(!forgeOverrides.has("fOil"))oilSel=acct.oil;
+  if(!forgeOverrides.has("fBrim"))$("#fBrim").checked=acct.brim;
+  if(!forgeOverrides.has("fBribe"))$("#fBribe").checked=acct.bribe;
+  renderAll();
+};
 function load(text, key, arg){
   try { const a = parseSave(text); setAccount(a); showMsg("ok", key || "ok_n", arg ? Object.assign({ n: a.chars.length }, arg) : a.chars.length); return true; }
   catch (e) { showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message); return false; }
