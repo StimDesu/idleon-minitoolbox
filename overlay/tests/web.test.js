@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const api = vm.runInNewContext(fs.readFileSync(require.resolve('../web.js'),'utf8')+
-  '\n({overlayPlan,cogOverlayCode})', {btoa});
+  '\n({overlayPlan,labOverlayCode,cogOverlayCode})', {btoa,TextEncoder});
 
 test('Lab exports only placement data',()=>{
   const plan=api.overlayPlan({positions:[{characterId:0,x:20,y:31}]},
@@ -21,4 +21,12 @@ test('Cogs uses a board buffer across pages and excludes player names',()=>{
   const payload=atob(code.slice(5));
   assert.ok(!payload.includes('PrivateName'));
   assert.deepEqual(JSON.parse(payload)[2],[[108,2],[123,2],[108,2]]);
+});
+
+test('LAB1 encodes the JSON route as UTF-8 including non-Latin names',()=>{
+  const route={positions:[{characterId:0,x:91,y:120}]};
+  const players=[{name:'Маг ⭐',equipment:['unused']}];
+  const code=api.labOverlayCode(route,players);
+  assert.match(code,/^LAB1[.]/);
+  assert.equal(Buffer.from(code.slice(5),'base64').toString('utf8'),JSON.stringify(api.overlayPlan(route,players)));
 });

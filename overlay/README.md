@@ -4,7 +4,7 @@
 
 Распакуйте архив целиком и запустите `Start.cmd`. В общем окне выберите режим.
 
-- **Лаборатория** открывает файл маршрута из [планировщика](https://stimdesu.github.io/idleon-minitoolbox/#lab).
+- **Лаборатория** принимает код LAB1 или файл маршрута из [планировщика](https://stimdesu.github.io/idleon-minitoolbox/#lab).
 - **Шестерёнки** принимают код перестановок из [оптимизатора](https://stimdesu.github.io/idleon-minitoolbox/#cogs).
 
 Оверлей показывает подсказки поверх активного окна игры. Снимки обрабатываются локально. Переключение в игру выполняется по кнопке.
@@ -17,7 +17,7 @@
 
 ```sh
 node --test overlay/tests/web.test.js
-python -B overlay/tests/test_cog_overlay.py
+python -B -m unittest discover -s overlay/tests
 python -B overlay/build.py
 ```
 

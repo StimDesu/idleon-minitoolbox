@@ -1,4 +1,4 @@
-const overlayArchive="../overlay/overlay.zip";
+const overlayArchive="../overlay/overlay.zip?v=lab1";
 
 // The guide only needs sprites, slot indices and base stats for moved cogs. No profile, player names or auth.
 function cogOverlayCode(inventory, steps) {
@@ -54,17 +54,7 @@ function mountCogOverlay(boardElem){
       let code;
       try{code=cogOverlayCode(inventory,optimalSteps)}
       catch{note.textContent=ru?"В плане есть неподдерживаемые ячейки.":"Unsupported slots in plan.";return}
-      try{
-        await navigator.clipboard.writeText(code);
-        note.textContent=ru?"Код скопирован. Открой Start.cmd → Шестерёнки → Вставить код.":"Copied. Open Start.cmd → Cogs → Paste code.";
-      }catch{
-        const field=document.createElement("input");
-        field.readOnly=true;
-        field.value=code;
-        field.setAttribute("aria-label",copy.textContent);
-        note.replaceChildren(ru?"Скопируй вручную · Ctrl+C ":"Copy manually · Ctrl+C ",field);
-        field.select();
-      }
+      await copyOverlayCode(code,note,copy,ru,ru?"Шестерёнки":"Cogs");
     };
     overlayBox.append(copy,download,note);
   }
@@ -84,4 +74,30 @@ function downloadLabPlan(route,characters){
   link.download='idleon-lab-route.json';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+}
+
+function labOverlayCode(route,characters){
+  const bytes=new TextEncoder().encode(JSON.stringify(overlayPlan(route,characters)));
+  return "LAB1."+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(""));
+}
+
+async function copyOverlayCode(code,note,copy,ru,mode){
+  try{
+    await navigator.clipboard.writeText(code);
+    note.textContent=ru?`Код скопирован. Открой Start.cmd → ${mode} → Вставить код.`:
+      `Copied. Open Start.cmd → ${mode} → Paste code.`;
+  }catch{
+    const field=document.createElement("input");
+    field.readOnly=true;
+    field.value=code;
+    field.setAttribute("aria-label",copy.textContent);
+    note.replaceChildren(ru?"Скопируй вручную · Ctrl+C ":"Copy manually · Ctrl+C ",field);
+    field.select();
+  }
+}
+
+function copyLabPlan(route,characters,ru){
+  if(!route?.validation.valid||!route.positions.length)return;
+  return copyOverlayCode(labOverlayCode(route,characters),document.getElementById("overlay-note"),
+    document.getElementById("overlay-copy"),ru,ru?"Лаборатория":"Lab");
 }

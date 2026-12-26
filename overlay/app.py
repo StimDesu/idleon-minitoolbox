@@ -1,6 +1,7 @@
 """IdleOn companion overlay for Laboratory and Cogs. Reads only the visible client and exported plan."""
 import ctypes as ct
 from ctypes import wintypes as wt
+import base64
 import json
 from pathlib import Path
 import sys
@@ -21,21 +22,41 @@ KEY = '#ff00ff'
 def load(path):
     if Path(path).stat().st_size > 100000:
         raise ValueError('Выберите экспорт idleon-lab-route, а не сохранение игры.')
-    data = json.loads(Path(path).read_text('utf-8-sig'))
-    if data.get('format') != 'idleon-lab-route-v1':
+    return parse_route(json.loads(Path(path).read_text('utf-8-sig')))
+
+
+def decode_lab(code):
+    code=code.strip()
+    if not code.startswith('LAB1.') or len(code)>134000:
+        raise ValueError('Нужен код LAB1 из оптимизатора лаборатории.')
+    try:
+        payload=base64.b64decode(code[5:],validate=True)
+        data=json.loads(payload.decode('utf-8'))
+    except (ValueError,RecursionError):
+        raise ValueError('Код повреждён. Скопируй маршрут заново.') from None
+    return parse_route(data)
+
+
+def parse_route(data):
+    if not isinstance(data,dict) or data.get('format')!='idleon-lab-route-v1':
         raise ValueError('Нужен маршрут из оптимизатора лаборатории.')
-    steps = data['steps']
-    if not 1 <= len(steps) <= 30:
+    steps=data.get('steps')
+    if not isinstance(steps,list) or not 1<=len(steps)<=30:
         raise ValueError('Нет подходящих шагов.')
     for s in steps:
-        if not isinstance(s['slot'], int) or not 1 <= s['slot'] <= 30:
+        if not isinstance(s,dict) or type(s.get('slot')) is not int or not 1<=s['slot']<=30:
             raise ValueError('Неверный номер персонажа.')
-        s['name'] = ' '.join(str(s['name']).split())[:36]
-        for p in (s.get('start'), s['end']):
-            if p is not None and not (0 <= p[0] <= 2110 and 0 <= p[1] <= 470):
+        if not isinstance(s.get('name'),str):
+            raise ValueError('Нет имени персонажа.')
+        s['name']=' '.join(s['name'].split())[:36]
+        for key in ('start','end'):
+            p=s.get(key)
+            if key=='start' and p is None:
+                continue
+            if (not isinstance(p,list) or len(p)!=2 or any(type(v) not in (int,float) for v in p)
+                    or not (0<=p[0]<=2110 and 0<=p[1]<=470)):
                 raise ValueError('Координаты вне лаборатории.')
-        if s['end'] is None:
-            raise ValueError('Не указана цель.')
+            s[key]=[round(v) for v in p]
     return split_moves(steps)
 
 
@@ -150,8 +171,8 @@ class Guide:
         self.root=root
         self.tracker=Tracker()
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
-        self.steps=load(path)
-        self.index=first_move(self.steps)
+        self.steps=load(path) if path else []
+        self.index=first_move(self.steps) if self.steps else 0
         self.bar=None
         self.visible=True
         self.keys=set()
@@ -160,9 +181,16 @@ class Guide:
         root.configure(bg='#101e31')
         tk.Label(root,text='Маршрут лаборатории',bg='#101e31',fg='white',
                  font=('Segoe UI',15,'bold')).pack(padx=22,pady=8)
-        self.status=tk.StringVar()
+        self.entry=tk.Entry(root,width=60)
+        self.entry.pack(padx=14,pady=6)
+        self.entry.bind('<Return>',lambda e:self.start())
+        inputs=tk.Frame(root,bg='#101e31')
+        inputs.pack(pady=5)
+        for title,fn in [('Вставить код',self.paste),('Начать',self.start),('Открыть JSON',self.change)]:
+            tk.Button(inputs,text=title,command=fn).pack(side='left',padx=4)
+        self.status=tk.StringVar(value='Вставь код LAB1 из лаборатории')
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',font=('Segoe UI',11)).pack()
-        tk.Label(root,text='Открой лабораторию в игре. Голубой круг — позиция из JSON.\n'
+        tk.Label(root,text='Открой лабораторию в игре. Голубой круг — исходная позиция.\n'
                  'Перетащи персонажа к жёлтому прицелу. Листай карту в игре.\n'
                  'Ctrl + → вперёд    Ctrl + ← назад    Ctrl + ↑ скрыть / показать\n'
                  'Шаги подтверждаются вручную. Исходные места взяты из снимка.',
@@ -172,7 +200,6 @@ class Guide:
         for title,step in [('← Назад',-1),('Далее →',1)]:
             tk.Button(controls,text=title,command=lambda d=step:self.advance(d)).pack(side='left',padx=4)
         tk.Button(controls,text='Перейти в игру',command=focus_game).pack(side='left',padx=4)
-        tk.Button(root,text='Открыть другой маршрут',command=self.change).pack(pady=8)
         tk.Button(root,text='Шестерёнки · Cogs',command=lambda:switch(root,'cogs')).pack(pady=6)
         self.make_window()
         self.tick()
@@ -194,20 +221,46 @@ class Guide:
         user.SetWindowLongW(hwnd,-20,user.GetWindowLongW(hwnd,-20)|0x80000|0x20|0x80|0x8000000)
         user.SetWindowDisplayAffinity(hwnd,0x11)
 
+    def paste(self):
+        try:
+            code=self.root.clipboard_get().strip()
+        except tk.TclError:
+            messagebox.showerror('Маршрут','В буфере обмена нет текста.')
+            return
+        if not code.startswith('LAB1.'):
+            messagebox.showerror('Маршрут','Скопируй код LAB1 из лаборатории.')
+            return
+        self.entry.delete(0,'end')
+        self.entry.insert(0,code)
+        self.start()
+
+    def start(self,path=None):
+        try:
+            steps=load(path) if path else decode_lab(self.entry.get())
+        except (ValueError,OSError,RecursionError) as exc:
+            messagebox.showerror('Маршрут',str(exc))
+            return
+        if path:
+            self.entry.delete(0,'end')
+        self.steps=steps
+        self.index=first_move(steps)
+        self.bar=self.last=None
+        self.visible=True
+        self.win.withdraw()
+        self.status.set('Маршрут загружен · открой лабораторию в игре')
+
     def change(self):
         path=choose()
         if path:
-            try:
-                self.steps=load(path)
-                self.index=first_move(self.steps)
-                self.last=None
-            except Exception as e:
-                messagebox.showerror('Маршрут',str(e))
+            self.start(path)
 
     def advance(self,delta):
         self.index=max(0,min(len(self.steps),self.index+delta))
 
     def tick(self):
+        if not self.steps:
+            self.timer=self.root.after(200,self.tick)
+            return
         rect=game_rect()
         keys={i for i in (37,38,39) if user.GetAsyncKeyState(i)&0x8000}
         pressed=keys-self.keys
@@ -318,7 +371,7 @@ class CogGuide(Guide):
         controls=tk.Frame(root,bg='#101e31')
         controls.pack()
         for title,fn in [('Вставить код',self.paste),('Начать',self.start),
-                         ('Перейти в игру',focus_game),('Лаборатория',lambda:switch(root,choose()))]:
+                         ('Перейти в игру',focus_game),('Лаборатория',lambda:switch(root,'lab'))]:
             tk.Button(controls,text=title,command=fn).pack(side='left',padx=4)
         self.status=tk.StringVar(value='Нужен код COG1')
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',
@@ -439,9 +492,9 @@ def switch(root,mode):
             tk.Label(root,text=TITLE,bg='#101e31',fg='white',font=('Segoe UI',15,'bold')).pack(padx=24,pady=(18,4))
             tk.Label(root,text='IdleOn miniToolBox',bg='#101e31',fg='#58ead7').pack(pady=(0,8))
             tk.Button(root,text='Шестерёнки · Cogs',width=32,command=lambda:switch(root,'cogs')).pack(padx=15,pady=10)
-            tk.Button(root,text='Лаборатория · Lab',width=32,command=lambda:switch(root,choose())).pack(padx=15,pady=10)
+            tk.Button(root,text='Лаборатория · Lab',width=32,command=lambda:switch(root,'lab')).pack(padx=15,pady=10)
         else:
-            root.guide=Guide(root,mode)
+            root.guide=Guide(root,None if mode=='lab' else mode)
     except Exception as exc:
         if mode=='menu':
             raise

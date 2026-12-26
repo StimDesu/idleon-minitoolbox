@@ -718,7 +718,8 @@ function drawRoute(widths) {
   }
   $('#lit-count').textContent = t('lit', route.requiredConnected.length, route.requiredTotal, route.optionalConnected.length, route.optionalTotal);
   $('#player-count').textContent = String(route.positions.length);
-  $('#overlay-export').disabled=!route.validation.valid||!route.positions.length;
+  $('#overlay-note').replaceChildren();
+  $('#overlay-copy').disabled=$('#overlay-export').disabled=!route.validation.valid||!route.positions.length;
   $('#accuracy').textContent = margins.length ? `${actualMinSlack} px` : '—';
   const check = route.validation.valid
     ? t('check_ok', route.validation.connectedPlayers, characters.length, route.links.length)
@@ -870,6 +871,7 @@ $('#node-ranges').addEventListener('click', () => {
   try { localStorage.setItem('lr-ranges',on?'on':'off'); } catch {}
 });
 $('#overlay-download').href=overlayArchive;
+$('#overlay-copy').addEventListener('click',()=>copyLabPlan(route,characters,labLang==='ru'));
 $('#overlay-export').addEventListener('click',()=>downloadLabPlan(route,characters));
 $('#solve').addEventListener('click', calculateRoute);
 $('#order').addEventListener('change', () => { $('#calc-hint').hidden = false; });
