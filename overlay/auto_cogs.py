@@ -77,6 +77,12 @@ class AutoCogs:
         if not verified(t,snapshot) or not (t.page_hint or t.view):
             self.stop('Для F8 нужен свежий план и режим «Память»')
             return
+        cells=t.cells.copy()
+        for a,b in t.moves[t.index:]:
+            if (a<96<=b and cells[a]==-1) or (b<96<=a and cells[b]==-1):
+                return self.stop('План убирает персонажа с доски · пересчитай маршрут')
+            cells[a],cells[b]=cells[b],cells[a]
+        self.turns=0
         self.hwnd,self.rect=hwnd,rect
         self.state='ready'
         self.message=''
@@ -102,6 +108,20 @@ class AutoCogs:
     def step(self,hwnd,rect,t,snapshot,now):
         if (hwnd,rect)!=(self.hwnd,self.rect) or not snapshot or not snapshot[2]:
             return self.stop('Остановлено · нет подтверждения окна или страницы')
+        # A late second page event may arrive even after the pointer has
+        # moved to the next source. Discard its coordinates before pressing.
+        if self.turns and self.state in ('turn','ready','press'):
+            if t.index!=self.index or not verified(t,snapshot) or not 1<=snapshot[2]<=8:
+                return self.stop('Остановлено · изменились ячейки или страница')
+            if now>=self.turn_deadline:
+                return self.stop('Нет подтверждения страницы · проверь запас')
+            if snapshot[2]!=self.page:
+                self.page=snapshot[2]
+                self.state='ready'
+                self.next_at=now+.32
+                return
+            if self.state=='turn':
+                return
         if now<self.next_at:
             return
         if self.state=='wait':
@@ -117,8 +137,7 @@ class AutoCogs:
             self.index,self.page=self.want_index,self.want_page
             self.next_at=now+.28
             return
-        if t.index!=self.index or (snapshot[2]!=self.page and
-                not (self.state=='release' and self.destination is None and snapshot[2]==self.want_page)):
+        if t.index!=self.index or snapshot[2]!=self.page:
             return self.stop('Остановлено · изменился план или страница')
         if self.state=='ready':
             if not verified(t,snapshot):
@@ -127,8 +146,10 @@ class AutoCogs:
                 current,target=t.page_hint
                 if current!=self.page or current==target:
                     return self.stop('Проверь страницу')
-                self.want_index=self.index
-                self.want_page=current+(1 if target>current else -1)
+                if not self.turns:
+                    self.limit=abs(target-current)+3
+                if self.turns>=self.limit:
+                    return self.stop('Не удалось попасть на нужную страницу · проверь запас')
                 self.source=(124 if target>current else 15,319)
                 self.destination=None
             elif t.view and t.view==tuple(t.moves[self.index]):
@@ -147,8 +168,19 @@ class AutoCogs:
             if not verified(t,snapshot):
                 return self.stop('Остановлено · изменились ячейки')
             self.position(self.source)
-            self.mouse.press(hwnd)
-            self.state='drag' if self.destination else 'release'
+            if self.destination is None:
+                # Do not hold the page button across a capture or a UI tick.
+                try:
+                    self.mouse.press(hwnd)
+                finally:
+                    self.mouse.release()
+                self.turns+=1
+                self.turn_deadline=now+3
+                self.state='turn'
+            else:
+                self.turns=0
+                self.mouse.press(hwnd)
+                self.state='drag'
         elif self.state=='drag':
             self.position(self.destination)
             self.state='release'

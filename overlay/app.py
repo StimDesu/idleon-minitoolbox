@@ -397,7 +397,8 @@ class CogGuide(Guide):
             x,y,w,h=rect
             # In live mode the screen only establishes viewport geometry and
             # checks periodically that the workbench is still on screen.
-            if (not start and self.auto.state not in ("ready","press") and self.live and snapshot and snapshot[2] and self.viewport
+            action_due=self.auto.state in ("ready","press") and monotonic()>=self.auto.next_at
+            if (not start and not action_due and self.live and snapshot and snapshot[2] and self.viewport
                     and self.viewport[0]==rect and monotonic()<self.viewport[1]):
                 found=self.viewport[2]
             else:
@@ -445,8 +446,12 @@ class CogGuide(Guide):
                 self.win.update_idletasks()
                 self.apply_style()
             user.SetWindowPos(self.hwnd,-1,x+left,y+top,w,h,0x10|0x40)
-            self.draw_cogs(w/960)
+            frame=(t,viewport,t.index,t.status,t.visible,t.page_hint,t.view,bool(self.auto.state))
+            if frame!=getattr(self,'last_frame',None):
+                self.draw_cogs(w/960)
+                self.last_frame=frame
         else:
+            self.last_frame=None
             self.win.withdraw()
             if self.auto.state:
                 self.auto.stop("Авто остановлено · доска не найдена")
@@ -457,7 +462,9 @@ class CogGuide(Guide):
                 t.after=t.stable=0
                 t.status='Скрыто · Ctrl + ↑' if not self.visible else 'Открой доску в игре · проверь актуальность плана'
         if t:
-            self.status.set(f'{t.index}/{len(t.moves)} · {t.status}')
+            label=f'{t.index}/{len(t.moves)} · {t.status}'
+            if self.status.get()!=label:
+                self.status.set(label)
         self.timer=self.root.after(85 if found else 240,self.tick)
 
     def draw_cogs(self,k):

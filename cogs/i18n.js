@@ -94,6 +94,7 @@ const I18N = {
     "Switch {from} [{fx}|{fy}]": "Поменять: {from} [{fx}|{fy}]",
     "with {to} [{tx}|{ty}]": "и {to} [{tx}|{ty}]",
     "Step by step ({n} swaps)": "Пошагово (перестановок: {n})",
+    "Characters already on the board stay on it throughout the plan.": "Персонажи, которые уже на доске, остаются на ней на всех шагах плана.",
     "Max swaps (0 = no limit)": "Макс. перестановок (0 = без лимита)",
     "Numbers on cogs": "Числа на шестерёнках",
     "Show flag progress": "Показывать прогресс флажков",

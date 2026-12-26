@@ -126,7 +126,7 @@ class FastSolver {
   async solve(inventory) {
     const start = inventory.clone();
     let st = { inv: inventory.clone(), pin: new Set([29, 30, 40, 41, 42, 43, 53, 54]) };
-    for (const c of Object.values(st.inv.cogs)) if (c.boostRadius === "everything") st.pin.add(c.key);
+    for (const c of Object.values(st.inv.cogs)) if (c.isPlayer || c.boostRadius === "everything") st.pin.add(c.key);
     await Solver._yield();
     st = this._greedyBest(st, [5, 77, 89, 6, 78, 90], "column");
     st = this._greedyBest(st, [15, 63, 20, 68], "corners");

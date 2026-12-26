@@ -272,7 +272,7 @@ class CogInventory {
         key: keyNum,
         icon: cogIcons[keyNum] || "Blank",
         buildRate: c.a,
-        isPlayer: c.b > 0,
+        isPlayer: c.b > 0 || ["hat", "head"].includes(cogIcons[keyNum]?.type),
         expGain: c.b,
         flaggy: c.c,
         expBonus: c.d,

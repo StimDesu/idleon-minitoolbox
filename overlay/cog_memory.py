@@ -175,6 +175,7 @@ class SteamBoard:
     def blocks(self,stop):
         info=ct.create_string_buffer(48)
         addr=0
+        chunks=0
         while not stop.is_set() and self.k.VirtualQueryEx(self.handle,addr,info,48):
             base,size,state,protect,kind=struct.unpack_from('<Q16xQIII',info)
             addr=base+size
@@ -182,6 +183,9 @@ class SteamBoard:
                 continue
             for pos in range(base,addr,1024*1024):
                 if stop.is_set():
+                    return
+                chunks+=1
+                if chunks%8==0 and stop.wait(.002):
                     return
                 yield pos,self.read(pos,min(1024*1024+16,addr-pos))
 

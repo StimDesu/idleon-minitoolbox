@@ -15,7 +15,8 @@ test('Lab exports only placement data',()=>{
 test('Cogs uses a board buffer across pages and excludes player names',()=>{
   const code=api.cogOverlayCode({cogs:{
     2:{icon:{path:'icons/cogs/Cog_Nooby.png'}},
-    108:{icon:{type:'hat'},name:'PrivateName',isPlayer:true}
+    108:{icon:{path:'icons/cogs/Cog_Nooby.png'}},
+    109:{icon:{type:'hat'},name:'PrivateName',isPlayer:true}
   }},[{keyFrom:108,keyTo:123}]);
   assert.ok(code.startsWith('COG1.'));
   const payload=atob(code.slice(5));
@@ -37,4 +38,13 @@ test('LAB1 encodes the JSON route as UTF-8 including non-Latin names',()=>{
   const code=api.labOverlayCode(route,players);
   assert.match(code,/^LAB1[.]/);
   assert.equal(Buffer.from(code.slice(5),'base64').toString('utf8'),JSON.stringify(api.overlayPlan(route,players)));
+});
+
+test('export checks current player positions when choosing a buffer',()=>{
+  const cog={icon:{path:'icons/cogs/Cog_Nooby.png'}};
+  const inv={cogs:{0:cog,1:{isPlayer:true},108:cog,123:cog}};
+  const step={keyFrom:1,keyTo:0};
+  const code=api.cogOverlayCode(inv,[step,{keyFrom:108,keyTo:123}]);
+  assert.deepEqual(JSON.parse(atob(code.slice(5)))[2],[[1,0],[108,1],[123,1],[108,1]]);
+  assert.throws(()=>api.cogOverlayCode(inv,[step,{keyFrom:0,keyTo:108}]),/player/);
 });

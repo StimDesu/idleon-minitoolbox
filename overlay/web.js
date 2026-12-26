@@ -1,4 +1,4 @@
-const overlayArchive="../overlay/overlay.zip?v=cog3";
+const overlayArchive="../overlay/overlay.zip?v=cog4";
 
 // The guide only needs sprites, slot indices and base stats for moved cogs and reference slots. No profile, player names or auth.
 function cogOverlayCode(inventory, steps, save={}) {
@@ -6,22 +6,30 @@ function cogOverlayCode(inventory, steps, save={}) {
   const cells = Array.from({length:228}, (_, key) => {
     if (key >= 96 && key < 108) return 0;
     const icon = (inventory.cogs[key] || inventory.smallCogs?.[key])?.icon;
-    if (icon?.type === "hat" || icon?.type === "head") return -1;
+    if (inventory.cogs[key]?.isPlayer || icon?.type === "hat" || icon?.type === "head") return -1;
     const name = /^icons\/cogs\/(\w+)\.png$/.exec(icon?.path)?.[1];
     if (!name) return 0;
     if (!icons.includes(name)) icons.push(name);
     return icons.indexOf(name);
   });
-  const moves = [];
+  const moves = [], staged = cells.slice();
+  function swap(a,b) {
+    if ((a < 96 && b >= 108 && staged[a] === -1) || (b < 96 && a >= 108 && staged[b] === -1))
+      throw Error("player");
+    moves.push([a,b]);
+    [staged[a],staged[b]]=[staged[b],staged[a]];
+  }
   for (const {keyFrom:a,keyTo:b} of steps) {
     if (![a,b].every(i => Number.isInteger(i) && (i >= 0 && i < 96 || i >= 108 && i < 228)) || a === b)
       throw Error("slot");
     // Only one shelf page is visible. Use an occupied board slot as a temporary buffer.
     if (a >= 108 && b >= 108 && Math.floor((a-108)/15) !== Math.floor((b-108)/15)) {
-      const pivot = cells.findIndex((v,i) => i < 96 && v > 0 && !inventory.cogs[i].fixed);
+      const pivot = staged.findIndex((v,i) => i < 96 && v > 0 && !inventory.cogs[i]?.fixed);
       if (pivot < 0) throw Error("buffer");
-      moves.push([a,pivot],[b,pivot],[a,pivot]);
-    } else moves.push([a,b]);
+      // A player from the shelf must not serve as the temporary buffer.
+      if (staged[a]===-1 || staged[b]===-1) throw Error("player");
+      swap(a,pivot); swap(b,pivot); swap(a,pivot);
+    } else swap(a,b);
   }
   // Anonymous rank in CogOrder stays fixed when a player moves or gets boosted.
   const order=typeof save.CogO==="string"?JSON.parse(save.CogO):save.CogO||[];

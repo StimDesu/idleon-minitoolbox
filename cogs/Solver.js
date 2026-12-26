@@ -29,6 +29,11 @@ class Solver {
     return res;
   }
 
+  static keepsPlayers(a, b) {
+    return !(a?.isPlayer && a.key < BOARD_SIZE && b?.key >= BOARD_SIZE ||
+             b?.isPlayer && b.key < BOARD_SIZE && a?.key >= BOARD_SIZE);
+  }
+
   static _yield() {
     return new Promise(r=>setTimeout(r,1));
   }
@@ -43,6 +48,7 @@ class Solver {
     const slot = state.get(slotKey);
     const cog = state.get(cogKey);
     if (!slot || !cog || slot.fixed || cog.fixed || cog.position().location === "build") return null;
+    if (!Solver.keepsPlayers(slot, cog)) return null;
     state.move(slotKey, cogKey);
     return [slotKey, cogKey];
   }
@@ -124,7 +130,7 @@ class Solver {
         const cog1Key = cog.key;
         const cog2Key = cog.initialKey;
         const other = inventory.get(cog2Key);
-        if (!other || other.fixed) continue;
+        if (!other || other.fixed || !Solver.keepsPlayers(cog, other)) continue;
         inventory.move(cog1Key, cog2Key);
         if (this.getScoreSum(inventory.score) >= goal) {
           console.log(`Removed useless move ${cog1Key} to ${cog2Key}`);
@@ -141,7 +147,7 @@ class Solver {
   // goes where to keep cogs in place and to turn moves into two-way swaps.
   // Returns `best` unchanged if the new layout would score differently.
   planMoves(start, best) {
-    const statKey = (c) => JSON.stringify([c.buildRate, c.isPlayer, c.baseExp, c.expGain, c.flaggy, c.expBonus,
+    const statKey = (c) => JSON.stringify([c.buildRate, c.isPlayer, c.isPlayer ? c.initialKey : null, c.baseExp, c.expGain, c.flaggy, c.expBonus,
       c.buildRadiusBoost, c.expRadiusBoost, c.flaggyRadiusBoost, c.boostRadius, c.flagBoost, c.fixed]);
     const boardKeys = start.availableSlotKeys;
     const startAt = (k) => start.cogs[k];
@@ -234,15 +240,21 @@ class Solver {
   limitSwaps(start, best, maxSwaps) {
     const apply = (steps) => {
       const board = start.clone();
-      for (const [from, to] of steps) board.move(from, to);
+      for (const [from, to] of steps) {
+        // Dropping an earlier swap can change who occupies a later source.
+        if (!Solver.keepsPlayers(board.get(from) || {key:from}, board.get(to) || {key:to})) return null;
+        board.move(from, to);
+      }
       return board;
     };
     let trimmed = best;
     let steps = Solver.swapSteps(trimmed);
     while (steps.length > maxSwaps) {
-      let dropAt = 0, dropScore = -Infinity;
+      let dropAt = steps.length - 1, dropScore = -Infinity;
       for (let i = 0; i < steps.length; i++) {
-        const score = this.getScoreSum(apply(steps.filter((_, j) => j !== i)).score);
+        const trial = apply(steps.filter((_, j) => j !== i));
+        if (!trial) continue;
+        const score = this.getScoreSum(trial.score);
         if (score > dropScore) { dropScore = score; dropAt = i; }
       }
       trimmed = apply(steps.filter((_, j) => j !== dropAt));
@@ -258,6 +270,7 @@ class Solver {
         for (const key of built.cogKeys) {
           const cog = built.get(key);
           if (key === slot || !cog || cog.fixed || cog.position().location === "build") continue;
+          if (!Solver.keepsPlayers(slotCog, cog)) continue;
           built.move(slot, key);
           const score = this.getScoreSum(built.score);
           if (score > swapScore) { swapScore = score; swap = [slot, key]; }
