@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from cog_memory import near
 
 HERE = Path(__file__).resolve().parent
 ICONS = HERE/'cog-icons'
@@ -60,7 +61,8 @@ def template(name):
         if im.size!=(47,47):
             return None
         pixels=np.asarray(im)
-    y,x=np.where(pixels[:,:,3]>230)
+    # The game draws dynamic build/flag/XP text at y=104 on tiles starting at y=74.
+    y,x=np.where(pixels[:28,:,3]>230)
     stride=max(1,len(y)//180)
     y,x=y[::stride],x[::stride]
     if len(x)<20:
@@ -72,6 +74,9 @@ class CogTracker:
     def __init__(self,code):
         icons,self.cells,self.moves,self.stats=decode(code)
         self.patterns={i:template(name) for i,name in enumerate(icons) if i}
+        self.original=self.stats.copy()
+        self.live_ids=None
+        self.pending=None
         self.index=0
         self.labels={}
         self.history=[]
@@ -154,6 +159,87 @@ class CogTracker:
             self.cells[a],self.cells[b]=self.cells[b],self.cells[a]
             self.index+=1
         self.clear()
+
+    def align(self,snapshot):
+        """Find the current plan prefix from live records, even after a missed frame."""
+        ids,values=snapshot[:2]
+        if ids==self.live_ids:
+            return True
+        keys=list(ids)
+        # Within one heap generation the game swaps the actual StringMap references.
+        # After a GC or on initial attachment use the saved base stats instead.
+        same_heap=self.live_ids is not None and set(ids.values())==set(self.live_ids.values())
+        if same_heap:
+            expected=self.live_ids.copy()
+            for a,b in reversed(self.moves[:self.index]):
+                expected[a],expected[b]=expected[b],expected[a]
+            def matches(i):
+                return expected[i]==ids[i]
+        else:
+            expected={k:self.original[k] for k in keys}
+            if not any(v and any(v) for v in expected.values()):
+                return False
+            if any(values[k] is None for k in keys):
+                return False
+            def matches(i):
+                return expected[i] is None or near(expected[i],values[i])
+        errors=sum(not matches(i) for i in keys)
+        possible=[0] if not errors else []
+        for n,(a,b) in enumerate(self.moves,1):
+            errors-=int(not matches(a))+int(not matches(b))
+            expected[a],expected[b]=expected[b],expected[a]
+            errors+=int(not matches(a))+int(not matches(b))
+            if not errors:
+                possible.append(n)
+        if not possible:
+            return 'mismatch' if same_heap else 'stale'
+        if len(possible)>1 and self.index not in possible:
+            return False
+        goal=self.index if self.index in possible else possible[0]
+        while self.index!=goal:
+            self.allowed=True
+            self.move(1 if self.index<goal else -1)
+        self.live_ids=ids
+        return True
+
+    def observe_live(self,snapshot,bind,drag):
+        self.allowed=False
+        self.view=None
+        if drag:
+            self.status='Перенос…'
+            if self.index<len(self.moves) and self.ready:
+                self.view=tuple(self.moves[self.index])
+            return True
+        if snapshot[0]!=self.pending:
+            self.pending=snapshot[0]
+            self.status='Проверяю обмен…'
+            return True
+        result=self.align(snapshot)
+        if result is False:
+            return False
+        if result=='stale':
+            self.status='Доска отличается · обнови сохранение и скопируй новый план'
+            self.ready=False
+            return True
+        if result=='mismatch':
+            self.status='Обмен вне плана · верни шестерёнки или пересчитай'
+            self.ready=False
+            return True
+        if self.index==len(self.moves):
+            self.status='Готово · проверь доску в игре'
+            return True
+        a,b=self.moves[self.index]
+        wanted=page(a) or page(b)
+        self.visible=(snapshot[2] if len(snapshot)>2 else 0) or self.detect_page(bind)
+        self.ready=not wanted or wanted==self.visible
+        if self.ready:
+            self.view=(a,b)
+            self.status='Перетащи 1 → 2'
+        elif self.visible:
+            self.status=f'Открой страницу {wanted} · сейчас {self.visible}'
+        else:
+            self.status=f'Нужна стр. {wanted} · Ctrl + номер открытой страницы'
+        return True
 
     def observe(self,bind=0,drag=False):
         self.allowed=False

@@ -78,6 +78,69 @@ class TestCogs(unittest.TestCase):
         self.assertIsNone(self.t.view)
         self.assertIsNone(self.t.locate(Image.new('RGB',(960,540))))
 
+    def test_live_swap_undo_skipped_frame_and_wrong_move(self):
+        slots=[1,108,123,0,2]
+        self.plan[3]={str(i):[i+10,5,7] for i in slots}
+        t=self.tracker()
+        ids={k:k+500 for k in slots}
+        values={i:t.stats[i] for i in slots}
+        def observe(n):
+            for _ in range(2):
+                self.assertTrue(t.observe_live((ids.copy(),values.copy(),n),0,False))
+        def swap(a,b):
+            ids[a],ids[b]=ids[b],ids[a]
+            values[a],values[b]=values[b],values[a]
+        observe(2)
+        self.assertIsNone(t.view)
+        observe(1)
+        self.assertEqual(t.view,(1,108))
+        swap(1,123)
+        observe(1)
+        self.assertEqual(t.index,0)
+        self.assertIsNone(t.view)
+        swap(1,123)
+        swap(1,108)
+        swap(1,123)
+        observe(2)
+        self.assertEqual(t.index,2)
+        self.assertEqual(t.view,(0,2))
+        swap(1,123)
+        observe(2)
+        self.assertEqual(t.index,1)
+        self.assertEqual(t.view,(1,123))
+        ids={i:v+700 for i,v in ids.items()}
+        observe(2)
+        self.assertEqual(t.index,1)
+        swap(1,123)
+        swap(0,2)
+        observe(2)
+        self.assertEqual(t.index,3)
+
+    def test_identical_stats_swap_follows_references(self):
+        self.plan[2]=[[0,2]]
+        self.plan[3]={'0':[100,30,7],'2':[100,30,7]}
+        t=self.tracker()
+        values={i:t.stats[i] for i in (0,2)}
+        self.assertTrue(t.align(({0:51,2:61},values)))
+        self.assertEqual(t.index,0)
+        self.assertTrue(t.align(({0:61,2:51},values)))
+        self.assertEqual(t.index,1)
+
+    def test_dynamic_digits_do_not_affect_match(self):
+        self.show(1)
+        before=self.t.error(108,2)
+        x,y=origin(108)
+        self.t.frame[y+29:y+46,x:x+44]=255
+        self.assertEqual(before,self.t.error(108,2))
+        self.assertEqual(self.t.detect_page(),1)
+
+    def test_stale_plan_does_not_advance(self):
+        self.plan[2]=[[1,108]]
+        self.plan[3]={'1':[55,15,12],'108':[11,5,16]}
+        t=self.tracker()
+        self.assertEqual(t.align(({1:101,108:121},{1:[0,0,2],108:[11,5,16]})),'stale')
+        self.assertEqual(t.index,0)
+
     def test_invalid(self):
         for move in ([96,0],[1,228],[108,124],[0,0]):
             self.plan[2]=[move]

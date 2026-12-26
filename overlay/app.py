@@ -5,6 +5,7 @@ import base64
 import json
 from pathlib import Path
 import sys
+from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
@@ -12,6 +13,7 @@ import mss
 import numpy as np
 from PIL import Image
 from cog_tracker import CogTracker, origin
+from cog_memory import LiveBoard
 
 HERE = Path(__file__).resolve().parent
 LAB = HERE if (HERE/'data/lab-layout.json').exists() else HERE.parent/'lab'
@@ -315,17 +317,24 @@ class CogGuide(Guide):
         self.keys=set()
         self.bar=None
         self.tracker=tracker
+        self.reader=None
+        self.viewport=None
+        self.live=False
+        self.use_memory=tk.BooleanVar(value=True)
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
         root.title(TITLE+' · Шестерёнки')
         root.configure(bg='#101e31')
         tk.Label(root,text='Шестерёнки',bg='#101e31',fg='white',
                  font=('Segoe UI',15,'bold')).pack(pady=8)
         tk.Label(root,text='Скопируй код после расчёта на сайте и начни с исходной доски.\n'
-                 'Перетаскивай 1 → 2. Различимые обмены проверяются автоматически.\n'
+                 'Перетаскивай 1 → 2. В режиме «Память» шаги и отмены сверяются с игрой.\n'
                  'Если страница не определилась, нажми Ctrl + номер открытой страницы.\n'
-                 'Ctrl + → подтвердить   Ctrl + ← назад   Ctrl + ↑ скрыть / показать',
+                 'Ctrl + ↑ скрыть / показать. В режиме «Экран» Ctrl + → / ← листают шаги.',
                  bg='#101e31',fg='white',justify='left').pack(padx=18,pady=6)
         plan_controls(root)
+        tk.Checkbutton(root,text='Сверять шестерёнки по памяти игры · только чтение',
+                       variable=self.use_memory,bg='#101e31',fg='white',selectcolor='#101e31',
+                       command=self.stop_reader).pack(pady=5)
         tk.Button(root,text='Перейти в игру',command=focus_game).pack(pady=4)
         self.status=tk.StringVar(value='Нужен код COG1')
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',
@@ -333,28 +342,60 @@ class CogGuide(Guide):
         self.make_window()
         self.tick()
 
+    def stop_reader(self):
+        if self.reader:
+            self.reader.close()
+            self.reader=None
+        self.live=False
+        if self.tracker:
+            self.tracker.pending=self.tracker.live_ids=None
+
     def tick(self):
         t=self.tracker
-        rect=game_rect() if t else None
+        hwnd=user.GetForegroundWindow() if t else None
+        rect=game_rect(hwnd) if hwnd else None
         keys={i for i in (37,38,39,*range(49,57)) if user.GetAsyncKeyState(i)&0x8000}
         pressed=keys-self.keys if rect and user.GetAsyncKeyState(17)&0x8000 else set()
         self.keys=keys
         if 38 in pressed:
             self.visible=not self.visible
         found=None
+        snapshot=self.reader.current() if self.reader else None
         if rect and self.visible:
             x,y,w,h=rect
-            try:
-                shot=self.capture.grab((x,y,x+w,y+h))
-                image=Image.frombytes('RGB',(w,h),shot.bgra,'raw','BGRX')
-                found=locate_canvas(t,image,self.bar)
-            except mss.exception.ScreenShotError:
-                pass
+            # In live mode the screen only establishes viewport geometry and
+            # checks periodically that the workbench is still on screen.
+            if (self.live and snapshot and snapshot[2] and self.viewport
+                    and self.viewport[0]==rect and monotonic()<self.viewport[1]):
+                found=self.viewport[2]
+            else:
+                try:
+                    shot=self.capture.grab((x,y,x+w,y+h))
+                    image=Image.frombytes('RGB',(w,h),shot.bgra,'raw','BGRX')
+                    found=locate_canvas(t,image,self.bar)
+                    self.viewport=(rect,monotonic()+.55,found) if found else None
+                except mss.exception.ScreenShotError:
+                    self.viewport=None
         if found:
             self.bar,(left,top,w,h),_=found
             bind=next((k-48 for k in pressed if 49<=k<=56),0)
-            t.observe(bind,bool(user.GetAsyncKeyState(1)&0x8000))
-            if 37 in pressed or (39 in pressed and t.allowed):
+            drag=bool(user.GetAsyncKeyState(1)&0x8000)
+            if self.use_memory.get():
+                pid=wt.DWORD()
+                user.GetWindowThreadProcessId(hwnd,ct.byref(pid))
+                if self.reader and self.reader.parent!=pid.value:
+                    self.stop_reader()
+                    snapshot=None
+                if not self.reader:
+                    self.reader=LiveBoard(pid.value,t.original,t.moves)
+            self.live=bool(snapshot and t.observe_live(snapshot,bind,drag))
+            if not self.live:
+                t.observe(bind,drag)
+            if self.live:
+                t.status='Память · '+t.status
+            else:
+                t.status=('Сверяю с игрой · ' if self.reader and self.reader.searching else 'Экран · ')+t.status
+            if not self.live and (37 in pressed or (39 in pressed and t.allowed)):
                 t.move(-1 if 37 in pressed else 1)
                 t.status='Сверяю доску…'
             if not self.win.winfo_viewable():
@@ -366,6 +407,8 @@ class CogGuide(Guide):
             self.draw_cogs(w/960)
         else:
             self.win.withdraw()
+            if self.reader and (not rect or not self.visible):
+                self.stop_reader()
             if t:
                 t.allowed=False
                 t.after=t.stable=0
@@ -388,7 +431,7 @@ class CogGuide(Guide):
         text(465,26,label+' · '+t.status,gold)
         if t.view:
             a,b=t.view
-            if t.cells[a]==t.cells[b]:
+            if self.live or t.cells[a]==t.cells[b]:
                 text(465,51,'1 · '+t.describe(a)+'     →     2 · '+t.describe(b),blue)
             points=[]
             for key in t.view:
@@ -449,6 +492,8 @@ def switch(root,mode,plan=None):
     old=getattr(root,'guide',None)
     if old:
         root.after_cancel(old.timer)
+        if isinstance(old,CogGuide):
+            old.stop_reader()
         old.capture.close()
     for child in root.winfo_children():
         child.destroy()

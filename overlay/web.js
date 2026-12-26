@@ -1,6 +1,6 @@
-const overlayArchive="../overlay/overlay.zip?v=auto1";
+const overlayArchive="../overlay/overlay.zip?v=cog2";
 
-// The guide only needs sprites, slot indices and base stats for moved cogs. No profile, player names or auth.
+// The guide only needs sprites, slot indices and base stats for moved cogs and reference slots. No profile, player names or auth.
 function cogOverlayCode(inventory, steps) {
   const icons = [""];
   const cells = Array.from({length:228}, (_, key) => {
@@ -24,7 +24,17 @@ function cogOverlayCode(inventory, steps) {
     } else moves.push([a,b]);
   }
   const stats = {};
-  for (const key of new Set(moves.flat())) {
+  // A few untouched cogs identify the original board even after the first swap.
+  const keys = new Set(moves.flat());
+  let anchors = 0;
+  for (let i=0; i<96 && anchors<16; i++) {
+    const cog = inventory.cogs[i];
+    if (!keys.has(i) && cog && !cog.isPlayer && (cog.buildRate || cog.flaggy || cog.expBonus)) {
+      keys.add(i);
+      anchors++;
+    }
+  }
+  for (const key of keys) {
     const cog = inventory.cogs[key];
     if (cog && !cog.isPlayer) stats[key] = [cog.buildRate, cog.flaggy, cog.expBonus].map(v=>Number(v)||0);
   }

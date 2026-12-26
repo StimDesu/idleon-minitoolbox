@@ -1,0 +1,281 @@
+"""Steam x64 CogMap reader. No hooks, process writes, memory dumps or network."""
+import ctypes as ct
+from ctypes import wintypes as wt
+import math
+import struct
+import subprocess
+from threading import Event, Thread
+from time import monotonic
+
+# IdleOn stores each cog as a Haxe StringMap. Its base values a/c/d are
+# separate from the workbench's recalculated display values in _GenINFO[8].
+COUNT = 252
+HEADER = struct.pack('<I', COUNT*2)
+
+
+def near(expected, actual):
+    return actual is not None and all(math.isclose(x,y,abs_tol=.001,rel_tol=.00001)
+                                      for x,y in zip(expected,actual))
+
+
+class CogMap:
+    """Compressed V8 references in the Steam renderer. Fail closed on layout changes."""
+    def __init__(self,read,address):
+        self.read=read
+        self.address=address
+        self.base=address & ~0xffffffff
+
+    def obj(self,ref,size):
+        if ref%4!=1:
+            return b''
+        return self.read(self.base+ref-1,size)
+
+    def refs(self):
+        head=self.read(self.address,16)
+        if not head:
+            return
+        elements,count=struct.unpack_from('<II',head,8)
+        if count!=COUNT*2:
+            return
+        raw=self.obj(elements,8+4*COUNT)
+        if not raw:
+            return
+        capacity=struct.unpack_from('<I',raw,4)[0]
+        if not COUNT*2<=capacity<=2048:
+            return
+        refs=struct.unpack_from('<228I',raw,8)
+        if any(r%4!=1 for r in refs) or len(set(refs))<200:
+            return
+        return refs
+
+    def stats(self,ref):
+        wrapper=self.obj(ref,16)
+        if not wrapper:
+            return
+        h=self.obj(struct.unpack_from('<I',wrapper,12)[0],12)
+        if not h:
+            return
+        props=struct.unpack_from('<I',h,4)[0]
+        head=self.obj(props,20)
+        if not head:
+            return
+        length,count,_,capacity=struct.unpack_from('<4I',head,4)
+        # NameDictionary includes a short header and three words per bucket.
+        offset=length//2-3*(capacity//2)
+        if capacity not in (8,16,32,64,128) or not 5<=offset<=10 or count>32:
+            return
+        raw=self.obj(props,8+2*length)
+        if not raw:
+            return
+        found={}
+        for i in range(capacity//2):
+            key,value=struct.unpack_from('<II',raw,8+4*offset+12*i)
+            name=self.obj(key,16)
+            if not name or struct.unpack_from('<I',name,8)[0]!=1 or name[12] not in b'acd':
+                continue
+            if value&1:
+                number=self.obj(value,12)
+                if not number:
+                    return
+                v=struct.unpack_from('<d',number,4)[0]
+            else:
+                v=value//2
+            if not 0<=v<=1e100:
+                return
+            found[name[12]]=v
+        return tuple(found.get(k,0) for k in b'acd')
+
+    def matches(self,expected):
+        refs=self.refs()
+        if not refs:
+            return False
+        sample=expected[:16]
+        hits=0
+        for key,stats in sample:
+            if near(stats,self.stats(refs[key])):
+                hits+=1
+        return hits>=max(2,len(sample)*.25)
+
+
+class SteamBoard:
+    """Only attach to the renderer of the foreground IdleOn client checked by app.py."""
+    def __init__(self,parent):
+        query="""Get-CimInstance Win32_Process -Filter "name='LegendsOfIdleon.exe'" |
+        Where-Object { $_.CommandLine -match '--type=renderer ' -and $_.ParentProcessId -eq %d } |
+        Select-Object -ExpandProperty ProcessId""" % int(parent)
+        ids=subprocess.check_output(['powershell.exe','-NoProfile','-Command',query],
+                                    creationflags=subprocess.CREATE_NO_WINDOW,timeout=6).split()
+        if len(ids)!=1 or ct.sizeof(ct.c_void_p)!=8:
+            raise OSError('Steam renderer unavailable')
+        k=self.k=ct.WinDLL('kernel32',use_last_error=True)
+        ptr=ct.c_void_p
+        k.OpenProcess.argtypes=[wt.DWORD,wt.BOOL,wt.DWORD]
+        k.OpenProcess.restype=ptr
+        k.VirtualQueryEx.argtypes=[ptr,ptr,ptr,ct.c_size_t]
+        k.VirtualQueryEx.restype=ct.c_size_t
+        k.ReadProcessMemory.argtypes=[ptr,ptr,ptr,ct.c_size_t,ptr]
+        k.CloseHandle.argtypes=[ptr]
+        self.handle=k.OpenProcess(0x410,False,int(ids[0]))  # QUERY_INFORMATION | VM_READ
+        if not self.handle:
+            raise OSError('Steam renderer unavailable')
+
+    def close(self):
+        self.k.CloseHandle(self.handle)
+
+    def read(self,addr,size):
+        buf=ct.create_string_buffer(size)
+        if self.k.ReadProcessMemory(self.handle,addr,buf,size,None):
+            return buf.raw
+        return b''
+
+    def blocks(self,stop):
+        info=ct.create_string_buffer(48)
+        addr=0
+        while not stop.is_set() and self.k.VirtualQueryEx(self.handle,addr,info,48):
+            base,size,state,protect,kind=struct.unpack_from('<Q16xQIII',info)
+            addr=base+size
+            if state!=0x1000 or protect!=4 or kind!=0x20000:
+                continue
+            for pos in range(base,addr,1024*1024):
+                if stop.is_set():
+                    return
+                yield pos,self.read(pos,min(1024*1024+16,addr-pos))
+
+    def find(self,expected,stop):
+        # Both the true CogMap and _GenINFO[8] have 252 entries. Only a
+        # named CogMap property can establish identity. The other is for page info.
+        candidates={}
+        for pos,data in self.blocks(stop):
+            idx=data.find(HEADER)
+            while idx>=0:
+                if idx%4==0 and idx>=12 and data[idx-12]%4==1 and data[idx-8]%4==1 and data[idx-4]%4==1:
+                    board=CogMap(self.read,pos+idx-12)
+                    if board.matches(expected):
+                        candidates[board.address]=board
+                idx=data.find(HEADER,idx+1)
+        if not candidates or len(candidates)>24:
+            return {},{}
+        boards,panels={},{}
+        for pos,data in self.blocks(stop):
+            for board in candidates.values():
+                if board.base!=pos & ~0xffffffff:
+                    continue
+                tag=struct.pack('<I',board.address-board.base+1)
+                idx=data.find(tag)
+                while idx>=0:
+                    if idx%4==0:
+                        address=pos+idx
+                        raw=self.read(address-40,196)
+                        if raw:
+                            words=struct.unpack('<49I',raw)
+                            key=board.obj(words[9],24)
+                            if (key and struct.unpack_from('<I',key,8)[0]==6 and
+                                    (key[12:18]==b'CogMap' or key[12:24]=='CogMap'.encode('utf-16le'))):
+                                boards[address]=(board,tag)
+                            elif words[1]==280 and panel_page(board,words,tag):
+                                panels[address]=(board,tag)
+                    idx=data.find(tag,idx+1)
+        return boards,panels
+
+
+def panel_page(board,words,tag):
+    # FixedArray header followed by ActorEvents_481._GenINFO. Index 3 is
+    # the workbench tab, index 6 the zero-based shelf page, index 45 the display.
+    if words[1]!=280 or words[10]!=int.from_bytes(tag,'little'):
+        return 0
+    def number(v):
+        if not v&1:
+            return v//2
+        raw=board.obj(v,12)
+        return struct.unpack_from('<d',raw,4)[0] if raw else None
+    n=number(words[8])
+    if number(words[5])==1 and number(words[47]) in range(4) and n in range(8):
+        return int(n)+1
+    return 0
+
+
+def read_page(process,panels):
+    pages=set()
+    for ptr,(board,tag) in panels.items():
+        raw=process.read(ptr-40,196)
+        if raw:
+            n=panel_page(board,struct.unpack('<49I',raw),tag)
+            if n:
+                pages.add(n)
+    return pages.pop() if len(pages)==1 else 0
+
+
+class LiveBoard:
+    """Poll a small slot array off the UI thread, re-locating it after V8 compaction."""
+    def __init__(self,parent,stats,moves):
+        self.parent=parent
+        self.snapshot=None
+        self.stop=Event()
+        self.slots=sorted({key for pair in moves for key in pair})
+        self.expected=[(i,v) for i,v in enumerate(stats) if v and any(v)]
+        anchors=[pair for pair in self.expected if pair[0] not in self.slots]
+        if len(anchors)>=3:
+            self.expected=anchors
+        self.searching=len(self.expected)>=3
+        if self.searching:
+            Thread(target=self.poll,daemon=True).start()
+
+    def close(self):
+        self.stop.set()
+
+    def current(self):
+        snap=self.snapshot
+        if snap and monotonic()-snap[0]<.65:
+            return snap[1:]
+
+    def poll(self):
+        try:
+            process=SteamBoard(self.parent)
+        except (OSError,subprocess.SubprocessError,ValueError):
+            self.searching=False
+            return
+        try:
+            while not self.stop.is_set():
+                self.searching=True
+                boards,panels=process.find(self.expected,self.stop)
+                self.searching=False
+                if not boards:
+                    return
+                previous={}
+                active=None
+                last=None
+                while not self.stop.is_set():
+                    now={}
+                    for ptr,(board,tag) in boards.items():
+                        if process.read(ptr,4)!=tag:
+                            continue
+                        refs=board.refs()
+                        if not refs:
+                            continue
+                        now[ptr]=tuple(refs[i] for i in self.slots)
+                        # Stale copies can survive a GC. Prefer a record set that
+                        # actually changed while the guide was running.
+                        if ptr in previous and previous[ptr]!=now[ptr]:
+                            active=ptr
+                    if not now or (active is not None and active not in now):
+                        break
+                    previous=now
+                    ptr=active if active is not None else next(iter(now))
+                    ids=now[ptr]
+                    if last!=ids:
+                        board=boards[ptr][0]
+                        values={i:board.stats(ref) for i,ref in zip(self.slots,ids)}
+                        check=board.refs()
+                        if not check or tuple(check[i] for i in self.slots)!=ids:
+                            self.stop.wait(.04)
+                            continue
+                        last=ids
+                    page=read_page(process,panels)
+                    self.snapshot=(monotonic(),dict(zip(self.slots,ids)),values,page)
+                    if self.stop.wait(.09):
+                        break
+                self.snapshot=None
+                self.stop.wait(1)
+        finally:
+            self.searching=False
+            process.close()
