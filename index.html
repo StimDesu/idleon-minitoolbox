@@ -104,6 +104,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 #loginBtn.on{color:#5fd394}
 @media(max-width:600px){.top{gap:4px;padding:0 6px}.right{gap:4px}.acct{padding:6px;max-width:84px}.lang button{padding:5px}.brand img{width:26px;height:26px}.ext{display:none}}
 @media(max-width:420px){#acctName{display:none}#acctBtn:after{content:"☰"}.brand{display:none}}
+#loginCode{font:700 23px var(--mono);letter-spacing:2px;user-select:all}
+#loginCode:empty{display:none}
+#googleLink{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -121,6 +124,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 <section class="panel" id="loginPanel" hidden aria-label="Google">
   <h3>IdleOn · Google</h3>
   <div id="loginStatus" role="status"></div>
+  <div id="loginCode"></div>
+  <a id="googleLink" target="_blank" rel="noopener noreferrer" hidden></a>
   <div class="row">
     <button type="button" class="btn" id="loginStart"></button>
     <button type="button" class="btn" id="loginApply" hidden></button>
@@ -158,7 +163,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 </main>
 <div id="frames" class="frames" hidden></div>
 
-<script src="shared/login.js?v=2"></script>
+<script src="shared/login.js?v=3"></script>
 <script>
 // Every tool lives in a folder of this repository and is served next to the hub, so the hub can reach
 // into each tool's page: hide its own header, hand it the account and switch its language.
@@ -441,32 +446,37 @@ document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click
 let loginState={state:"idle"},pendingSave=null;
 const loginText={
   idle:["Войти через Google","Sign in with Google"],
-  popup:["Выбери аккаунт игры в окне Google.","Select your game account in the Google window."],
-  domain:["Firebase игры не разрешает вход с этого домена. Пока можно загрузить опубликованный профиль по имени персонажа.","The game’s Firebase project has not authorized this domain. You can load a published profile by character name."],
-  blocked:["Разреши всплывающие окна и нажми «Войти через Google».","Allow pop-ups and click Sign in with Google."],
+  request:["Запрашиваю код Google…","Requesting a Google code…"],
+  code:["Открой Google и введи этот код. Подтверди вход в аккаунт игры и вернись сюда. Никому не передавай код.","Open Google and enter this code. Confirm the game account and return here. Never share the code."],
   connecting:["Подключаю Firebase…","Connecting to Firebase…"],
   loading:["Жду сохранение игры…","Waiting for the game save…"],
   online:["Сохранение подключено. Новые данные появятся при смене инструмента.","Connected. Switch tools to use new data."],
   empty:["Сохранение не найдено. Проверь аккаунт игры.","No save found. Check the game account."],
   network:["Не удалось связаться с Google. Проверь сеть и доступ браузера.","Google is unreachable. Check browser access and connectivity."],
-  expired:["Срок действия сессии истёк. Войди снова.","Session expired. Sign in again."],
+  google:["Google отклонил запрос или не вернул ID-токен.","Google rejected the request or did not return an ID token."],
+  setup:["Вход по коду устройства ещё не настроен.","Device sign-in is not configured yet."],
+  expired:["Срок действия кода или сессии истёк. Войди снова.","Code or session expired. Sign in again."],
   denied:["Вход отменён в Google.","Sign-in declined at Google."],
   firebase:["Не удалось подключить Firebase. Проверь сеть и разрешение хранить данные сайта.","Firebase connection failed. Check connectivity and browser site storage."],
   readError:["Firebase не отдал сохранение. Попробуй переподключиться.","Firebase save unavailable. Try reconnecting."],
   logoutError:["Не удалось завершить сеанс. Повтори выход.","Could not sign out. Retry sign-out."]
 };
 function loginRender(){
-  const {state}=loginState,ru=lang==="ru";
+  const {state,code,url}=loginState,ru=lang==="ru";
   const active=["online","empty","loading","readError","logoutError"].includes(state);
-  const busy=["popup","connecting"].includes(state);
+  const waiting=["request","code"].includes(state),busy=waiting||state==="connecting";
   $("#loginBtn").title=loginText[state][ru?0:1];
   $("#loginBtn").textContent=pendingSave?(ru?"Обновить":"Update"):["readError","empty","firebase","logoutError"].includes(state)?"Google !":active?"Google":busy?"…":ru?"Войти":"Sign in";
   $("#loginBtn").classList.toggle("on",active);
   $("#loginStatus").textContent=loginText[state][ru?0:1];
+  $("#loginCode").textContent=code||"";
+  $("#googleLink").hidden=!url;
+  if(url)$("#googleLink").href=url;else $("#googleLink").removeAttribute("href");
+  $("#googleLink").textContent=ru?"Открыть Google ↗":"Open Google ↗";
   $("#loginStart").hidden=active||busy;
-  $("#loginStart").textContent=state==="domain"?(ru?"Загрузить по имени":"Load by name"):(ru?"Войти через Google":"Sign in with Google");
-  $("#loginEnd").hidden=!active&&!(state==="firebase"&&store.get("tb-firebase-v1"));
-  $("#loginEnd").textContent=ru?"Выйти":"Sign out";
+  $("#loginStart").textContent=ru?"Получить новый код":"Get new code";
+  $("#loginEnd").hidden=!active&&!waiting&&!(state==="firebase"&&store.get("tb-firebase-v1"));
+  $("#loginEnd").textContent=waiting?(ru?"Отмена":"Cancel"):(ru?"Выйти":"Sign out");
   $("#loginApply").hidden=!pendingSave;
   $("#loginApply").textContent=ru?"Применить новое сохранение":"Apply new save";
   $("#loginRetry").hidden=!["readError","firebase","loading","logoutError"].includes(state);
@@ -505,15 +515,14 @@ const login=toolboxLogin({
 $("#loginBtn").onclick=()=>{
   $("#panel").hidden=true;
   $("#acctBtn").setAttribute("aria-expanded","false");
-  if(["idle","denied","expired","blocked","domain","network"].includes(loginState.state)){
+  if(["idle","denied","expired","google","setup","network"].includes(loginState.state)){
     $("#loginPanel").hidden=false;
     login.run(true);
   }else $("#loginPanel").hidden=!$("#loginPanel").hidden;
 };
 $("#loginStart").onclick=event=>{
   event.stopPropagation();
-  if(loginState.state==="domain")$("#acctBtn").click();
-  else login.run(true);
+  login.run(true);
 };
 $("#loginEnd").onclick=()=>login.logout();
 $("#loginRetry").onclick=()=>location.reload();

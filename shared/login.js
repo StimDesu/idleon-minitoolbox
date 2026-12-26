@@ -1,4 +1,3 @@
-// Browser sign-in uses the Firebase web config, never OAuth device credentials.
 function toolboxLogin({show,receive,clear}){
   const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAU62kOE6xhSrFqoXQPv6_WHxYilmoUxDk",
@@ -8,9 +7,51 @@ function toolboxLogin({show,receive,clear}){
   storageBucket: "idlemmo.appspot.com",
 };
   const key="tb-firebase-v1";
-  let unsubscribe,stopAuth,auth,sdk,busy=false;
-  const update=state=>show({state});
-  async function connect(interactive){
+  let unsubscribe,stopAuth,auth,sdk,controller,busy=false;
+  const update=(state,code="",url="")=>show({state,code,url});
+  async function settings(signal){
+    // Public device client parameters supplied by the Pages build. No user tokens.
+    const response=await fetch("./shared/device.json",{signal,credentials:"omit",cache:"no-store",redirect:"error"});
+    if(!response.ok)throw Error("setup");
+    const params=await response.json();
+    if(!params.id||!params.secret)throw Error("setup");
+    return params;
+  }
+  async function google({id,secret},signal){
+    async function post(path,fields){
+      const response=await fetch("https://oauth2.googleapis.com/"+path,{
+        method:"POST",body:new URLSearchParams(fields),signal,credentials:"omit",
+        cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"
+      });
+      return response.json();
+    }
+    signal.throwIfAborted();
+    const device=await post("device/code",{client_id:id,scope:"email profile"});
+    if(!device.device_code||!device.user_code||!device.expires_in)throw Error("google");
+    const link=new URL(device.verification_url||device.verification_uri);
+    if(!["https://www.google.com/device","https://google.com/device"].includes(link.href))throw Error("google");
+    const end=Date.now()+device.expires_in*1000;
+    let delay=Math.max(1,Number(device.interval)||5);
+    signal.throwIfAborted();
+    update("code",device.user_code,link.href);
+    while(Date.now()<end){
+      await new Promise(resolve=>{
+        const finish=()=>{clearTimeout(timer);signal.removeEventListener("abort",finish);resolve()};
+        const timer=setTimeout(finish,delay*1000);
+        signal.addEventListener("abort",finish,{once:true});
+      });
+      signal.throwIfAborted();
+      if(Date.now()>=end)break;
+      const token=await post("token",{client_id:id,client_secret:secret,device_code:device.device_code,
+        grant_type:"urn:ietf:params:oauth:grant-type:device_code"});
+      if(token.id_token)return token.id_token;
+      if(token.error==="authorization_pending")continue;
+      if(token.error==="slow_down"){delay+=5;continue}
+      throw Error(token.error==="access_denied"?"denied":"google");
+    }
+    throw Error("expired");
+  }
+  async function connect(token){
     update("connecting");
     const [apps,identity,db]=await Promise.all([
       import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"),
@@ -22,9 +63,9 @@ function toolboxLogin({show,receive,clear}){
     auth=identity.getAuth(app);
     await identity.setPersistence(auth,identity.indexedDBLocalPersistence);
     await auth.authStateReady();
-    if(!auth.currentUser&&interactive){
-      update("popup");
-      await identity.signInWithPopup(auth,new identity.GoogleAuthProvider());
+    if(token){
+      const credential=identity.GoogleAuthProvider.credential(token,null);
+      await identity.signInWithCredential(auth,credential);
     }
     if(auth.currentUser)localStorage.setItem(key,"1");
     if(!auth.currentUser){localStorage.removeItem(key);update("expired");return}
@@ -46,20 +87,26 @@ function toolboxLogin({show,receive,clear}){
   async function run(interactive=false){
     if(busy||stopAuth)return;
     busy=true;
+    controller=new AbortController();
+    const signal=controller.signal;
+    let connecting=false;
     try{
-      if(interactive||localStorage.getItem(key))await connect(interactive);
+      let token=null;
+      if(interactive){
+        update("request");
+        token=await google(await settings(signal),signal);
+        signal.throwIfAborted();
+      }else if(!localStorage.getItem(key))return;
+      connecting=true;
+      await connect(token);
     }catch(error){
-      const reason={
-        "auth/unauthorized-domain":"domain",
-        "auth/popup-blocked":"blocked",
-        "auth/popup-closed-by-user":"denied",
-        "auth/cancelled-popup-request":"denied",
-        "auth/network-request-failed":"network"
-      };
-      update(reason[error.code]||"firebase");
-    }finally{busy=false}
+      if(signal.aborted)update("idle");
+      else if(["google","setup","expired","denied"].includes(error.message))update(error.message);
+      else update(connecting?"firebase":"network");
+    }finally{busy=false;controller=null}
   }
   async function logout(){
+    if(controller){controller.abort();return}
     try{
       if(!auth&&localStorage.getItem(key))throw Error("offline");
       if(auth)await sdk.signOut(auth);

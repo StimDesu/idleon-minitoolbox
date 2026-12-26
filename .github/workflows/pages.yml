@@ -23,6 +23,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Only the approved public device client configuration belongs here.
+      # The resulting JSON is served to visitors. Never include a user token.
+      - name: Prepare public device sign-in settings
+        env:
+          DEVICE_CONFIG: ${{ secrets.PAGES_IDLEON_DEVICE_CONFIG }}
+        run: |
+          node <<'NODE'
+          const {id, secret} = JSON.parse(process.env.DEVICE_CONFIG || '{}');
+          if (!id || !secret) throw Error('Missing device configuration');
+          require('node:fs').writeFileSync('shared/device.json', JSON.stringify({id, secret}));
+          NODE
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
