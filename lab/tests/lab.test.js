@@ -31,7 +31,7 @@ test('Booster coverage is fixed and released immediately when leaving its radius
   assert.equal(mod(['b8','b13']),50);
   assert.equal(mod(['j9']),30);
 `));
-test('Search keeps an existing valid layout and exports only placement data',()=>run(`
+test('Search keeps an existing valid layout',()=>run(`
  (async()=>{
   characters=[{name:'a',lineWidthManual:true,lineWidth:180,current:{x:112,y:242}}];
   const points=placementFromCurrent(), initial=evaluatePositions(points);
@@ -39,7 +39,6 @@ test('Search keeps an existing valid layout and exports only placement data',()=
   const {route:r}=await optimizeNetwork([['map',points]],performance.now()+90,()=>{});
   assert.ok(r.validation.valid);
   assert.ok(!betterScore(routeScore(initial),routeScore(r)));
-  assert.equal(Object.keys(overlayPlan(r).steps[0]).sort().join(','),'end,name,slot,start');
  })()
 `));
 

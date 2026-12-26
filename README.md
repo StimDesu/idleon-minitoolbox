@@ -5,6 +5,8 @@
 Small Legends of Idleon tools in one repository, under one header. Set the account (IdleOn Efficiency username or
 raw save JSON) and the language once; every tool gets them.
 
+[Вспомогательный оверлей](overlay/) объединяет лабораторию и шестерёнки. [Скачать для Windows](https://stimdesu.github.io/idleon-minitoolbox/overlay/overlay.zip)
+
 | Folder | Tool | Page |
 |---|---|---|
 | [account/](account/) | Account Advisor, cross-world priorities, talent transfers and save comparison | [/account/](https://stimdesu.github.io/idleon-minitoolbox/account/) |

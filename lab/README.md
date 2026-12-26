@@ -36,4 +36,4 @@ This is a static site. Serve the repository root with any local HTTP server so `
 
 The search scores complete placements using the current fixed-radius boosters and their combinations. It tries swaps, paired shifts and restarts. Every record is rechecked using the directed Prism chain. The current map and save compete as initial records. This is a timed heuristic.
 
-Export a validated plan from the map toolbar. The Windows guide uses the saved start positions and the final linked positions. It matches multiple visible node icons for horizontal scroll and never sends input. See OVERLAY.txt. Rebuild the public archive with python lab/tools/package_overlay.py. Only the listed files are packaged.
+Export a validated plan from the map toolbar. The Windows guide uses the saved start positions and the final linked positions. It matches multiple visible node icons for horizontal scroll and never sends input. See the [shared Windows overlay](../overlay/) for instructions and packaging.

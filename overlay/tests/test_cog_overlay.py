@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from cog_overlay import CogTracker, ICONS, origin, page
+from cog_tracker import CogTracker, ICONS, origin, page
 
 
 class TestCogs(unittest.TestCase):

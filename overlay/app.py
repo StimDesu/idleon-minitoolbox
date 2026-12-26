@@ -1,4 +1,4 @@
-"""Stand-alone Windows Lab guide. Reads only the visible client and exported plan."""
+"""IdleOn companion overlay for Laboratory and Cogs. Reads only the visible client and exported plan."""
 import ctypes as ct
 from ctypes import wintypes as wt
 import json
@@ -10,9 +10,11 @@ from tkinter import filedialog, messagebox
 import mss
 import numpy as np
 from PIL import Image
-from cog_overlay import CogTracker, origin
+from cog_tracker import CogTracker, origin
 
 HERE = Path(__file__).resolve().parent
+LAB = HERE if (HERE/'data/lab-layout.json').exists() else HERE.parent/'lab'
+TITLE = 'Вспомогательный оверлей'
 KEY = '#ff00ff'
 
 
@@ -40,7 +42,7 @@ def load(path):
 def split_moves(steps):
     # The side panel leaves only 771 game pixels visible. Keep both ends of a
     # drag on screen and avoid placing intermediate stops on other characters.
-    layout = json.loads((HERE/'data/lab-layout.json').read_text('utf8'))
+    layout = json.loads((LAB/'data/lab-layout.json').read_text('utf8'))
     obstacles = [(b['x'], b['y']) for b in layout['bonuses'] + layout['jewels']]
     occupied = [p for s in steps for p in (s.get('start'),s['end']) if p]
     result = []
@@ -63,10 +65,10 @@ def split_moves(steps):
 class Tracker:
     """Find horizontal pan by matching independent bonus sprites at their fixed heights."""
     def __init__(self):
-        layout = json.loads((HERE/'data/lab-layout.json').read_text('utf8'))
+        layout = json.loads((LAB/'data/lab-layout.json').read_text('utf8'))
         self.tiles = []
         for b in layout['bonuses']:
-            im = Image.open(HERE/'assets/idleon'/('LabBonus%d.png' % b['id'])).convert('RGBA')
+            im = Image.open(LAB/'assets/idleon'/('LabBonus%d.png' % b['id'])).convert('RGBA')
             y,x = np.where(np.asarray(im)[:,:,3] > 230)
             step = max(1,len(x)//96)
             x,y = x[::step],y[::step]
@@ -154,7 +156,7 @@ class Guide:
         self.visible=True
         self.keys=set()
         self.last=None
-        root.title('IdleOn · Лаборатория')
+        root.title(TITLE+' · Лаборатория')
         root.configure(bg='#101e31')
         tk.Label(root,text='Маршрут лаборатории',bg='#101e31',fg='white',
                  font=('Segoe UI',15,'bold')).pack(padx=22,pady=8)
@@ -301,7 +303,7 @@ class CogGuide(Guide):
         self.bar=None
         self.tracker=None
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
-        root.title('IdleOn · Шестерёнки')
+        root.title(TITLE+' · Шестерёнки')
         root.configure(bg='#101e31')
         tk.Label(root,text='Шестерёнки',bg='#101e31',fg='white',
                  font=('Segoe UI',15,'bold')).pack(pady=8)
@@ -348,7 +350,6 @@ class CogGuide(Guide):
         self.visible=True
         self.bar=None
         self.status.set('План загружен · открой доску в игре')
-        focus_game()
 
     def tick(self):
         t=self.tracker
@@ -433,7 +434,10 @@ def switch(root,mode):
         if mode=='cogs':
             root.guide=CogGuide(root)
         elif mode=='menu':
-            root.title('IdleOn · Оверлей')
+            root.title(TITLE)
+            root.configure(bg='#101e31')
+            tk.Label(root,text=TITLE,bg='#101e31',fg='white',font=('Segoe UI',15,'bold')).pack(padx=24,pady=(18,4))
+            tk.Label(root,text='IdleOn miniToolBox',bg='#101e31',fg='#58ead7').pack(pady=(0,8))
             tk.Button(root,text='Шестерёнки · Cogs',width=32,command=lambda:switch(root,'cogs')).pack(padx=15,pady=10)
             tk.Button(root,text='Лаборатория · Lab',width=32,command=lambda:switch(root,choose())).pack(padx=15,pady=10)
         else:
@@ -463,6 +467,4 @@ if __name__=='__main__':
     mode=sys.argv[1] if len(sys.argv)>1 else 'menu'
     switch(root,mode)
     root.deiconify()
-    if mode not in ('cogs','menu') and root.guide:
-        root.after(650,focus_game)
     root.mainloop()

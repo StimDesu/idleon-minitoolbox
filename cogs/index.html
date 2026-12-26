@@ -24,7 +24,7 @@
     <script type="text/javascript" src="Paginator.js?v=5"></script>
     
     <script src="Shelf.js?v=1"></script>
-    <script src="Overlay.js?v=1"></script>
+    <script src="../overlay/web.js?v=1"></script>
     <title>Cogtimizer</title>
   <script src="../shared/preferences.js"></script></head>
   <body>
@@ -337,42 +337,7 @@
       guideElem.id = "stepguide";
       boardElem.appendChild(guideElem);
       const guide = { active: false, done: false };
-      const overlayBox=createElem("div");
-      overlayBox.id="cog-overlay";
-      overlayBox.style.cssText="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0";
-      boardElem.appendChild(overlayBox);
-      function renderOverlay(){
-        const ru=LANG==="ru";
-        overlayBox.replaceChildren();
-        const download=createElem("a");
-        download.href="../lab/overlay.zip?v=cog1";
-        download.download="IdleOn-Overlay.zip";
-        download.textContent=ru?"Скачать оверлей · Windows":"Download overlay · Windows";
-        const copy=createElem("button");
-        copy.className="guide-btn";
-        copy.textContent=ru?"Скопировать код оверлея":"Copy overlay code";
-        copy.disabled=!optimalSteps?.length;
-        const note=createElem("small");
-        note.textContent=copy.disabled?(ru?"Сначала рассчитай перестановки.":"Solve a board with swaps first."):
-          (ru?"Вставь код в режим «Шестерёнки» до первого обмена. При изменении доски пересчитай план.":"Paste into Cogs before the first swap. Recalculate if the board changes.");
-        copy.onclick=async()=>{
-          let code;
-          try{code=cogOverlayCode(cogInvetory,optimalSteps)}
-          catch{note.textContent=ru?"В плане есть неподдерживаемые ячейки.":"Unsupported slots in plan.";return}
-          try{
-            await navigator.clipboard.writeText(code);
-            note.textContent=ru?"Код скопирован. Открой Start.cmd → Шестерёнки → Вставить код.":"Copied. Open Start.cmd → Cogs → Paste code.";
-          }catch{
-            const field=createElem("input");
-            field.readOnly=true;
-            field.value=code;
-            field.setAttribute("aria-label",copy.textContent);
-            note.replaceChildren(ru?"Скопируй вручную · Ctrl+C ":"Copy manually · Ctrl+C ",field);
-            field.select();
-          }
-        };
-        overlayBox.append(copy,download,note);
-      }
+      const renderOverlay=mountCogOverlay(boardElem);
 
       // "Numbers on cogs": game-style or full stats on the cogs and in the step list, redrawn right away.
       const numbersSelect = document.getElementById("cogNumbers");
@@ -599,7 +564,7 @@
       };
 
       f.renderGuide = (page) => {
-        renderOverlay();
+        renderOverlay(cogInvetory,optimalSteps,LANG);
         guideElem.innerHTML = "";
         if (!optimalSteps || optimalSteps.length === 0) return;
         const total = optimalSteps.length;

@@ -1,0 +1,24 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const api = vm.runInNewContext(fs.readFileSync(require.resolve('../web.js'),'utf8')+
+  '\n({overlayPlan,cogOverlayCode})', {btoa});
+
+test('Lab exports only placement data',()=>{
+  const plan=api.overlayPlan({positions:[{characterId:0,x:20,y:31}]},
+    [{name:'A',current:{x:1.9,y:2.1},equipment:['unused']}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan)),{format:'idleon-lab-route-v1',
+    steps:[{slot:1,name:'A',start:[2,2],end:[20,31]}]});
+});
+
+test('Cogs uses a board buffer across pages and excludes player names',()=>{
+  const code=api.cogOverlayCode({cogs:{
+    2:{icon:{path:'icons/cogs/Cog_Nooby.png'}},
+    108:{icon:{type:'hat'},name:'PrivateName',isPlayer:true}
+  }},[{keyFrom:108,keyTo:123}]);
+  assert.ok(code.startsWith('COG1.'));
+  const payload=atob(code.slice(5));
+  assert.ok(!payload.includes('PrivateName'));
+  assert.deepEqual(JSON.parse(payload)[2],[[108,2],[123,2],[108,2]]);
+});

@@ -654,13 +654,6 @@ async function searchRoute() {
   }
 }
 
-function overlayPlan(r) {
-  return {format:'idleon-lab-route-v1',steps:r.positions.map(p=>{
-    const player=characters[p.characterId], old=player.current;
-    return {slot:p.characterId+1,name:player.name,start:old?[Math.round(old.x),Math.round(old.y)]:null,end:[p.x,p.y]};
-  })};
-}
-
 function drawRoute(widths) {
   const svg = $('#map');
   if (!route) return;
@@ -876,14 +869,8 @@ $('#node-ranges').addEventListener('click', () => {
   setNodeRanges(on);
   try { localStorage.setItem('lr-ranges',on?'on':'off'); } catch {}
 });
-$('#overlay-export').addEventListener('click',()=>{
-  if(!route?.validation.valid||!route.positions.length)return;
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(overlayPlan(route))],{type:'application/json'}));
-  link.download='idleon-lab-route.json';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),10000);
-});
+$('#overlay-download').href=overlayArchive;
+$('#overlay-export').addEventListener('click',()=>downloadLabPlan(route,characters));
 $('#solve').addEventListener('click', calculateRoute);
 $('#order').addEventListener('change', () => { $('#calc-hint').hidden = false; });
 $('#reset-route').addEventListener('click', () => { if (solvedPlacement && !solving) {customLayout=false;showPlacement(solvedPlacement, false)} });
