@@ -24,7 +24,7 @@
     <script type="text/javascript" src="Paginator.js?v=5"></script>
     
     <script src="Shelf.js?v=1"></script>
-    <script src="../overlay/web.js?v=4"></script>
+    <script src="../overlay/web.js?v=5"></script>
     <title>Cogtimizer</title>
   <script src="../shared/preferences.js"></script></head>
   <body>
@@ -564,7 +564,7 @@
       };
 
       f.renderGuide = (page) => {
-        renderOverlay(cogInvetory,optimalSteps,LANG);
+        renderOverlay(cogInvetory,optimalSteps,LANG,lastSave);
         guideElem.innerHTML = "";
         if (!optimalSteps || optimalSteps.length === 0) return;
         const total = optimalSteps.length;

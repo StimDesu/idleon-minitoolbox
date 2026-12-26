@@ -1,7 +1,7 @@
-const overlayArchive="../overlay/overlay.zip?v=cog2";
+const overlayArchive="../overlay/overlay.zip?v=cog3";
 
 // The guide only needs sprites, slot indices and base stats for moved cogs and reference slots. No profile, player names or auth.
-function cogOverlayCode(inventory, steps) {
+function cogOverlayCode(inventory, steps, save={}) {
   const icons = [""];
   const cells = Array.from({length:228}, (_, key) => {
     if (key >= 96 && key < 108) return 0;
@@ -23,6 +23,9 @@ function cogOverlayCode(inventory, steps) {
       moves.push([a,pivot],[b,pivot],[a,pivot]);
     } else moves.push([a,b]);
   }
+  // Anonymous rank in CogOrder stays fixed when a player moves or gets boosted.
+  const order=typeof save.CogO==="string"?JSON.parse(save.CogO):save.CogO||[];
+  const players=order.slice(0,228).filter(v=>typeof v==="string"&&v.startsWith("Player_")).sort();
   const stats = {};
   // A few untouched cogs identify the original board even after the first swap.
   const keys = new Set(moves.flat());
@@ -36,7 +39,9 @@ function cogOverlayCode(inventory, steps) {
   }
   for (const key of keys) {
     const cog = inventory.cogs[key];
-    if (cog && !cog.isPlayer) stats[key] = [cog.buildRate, cog.flaggy, cog.expBonus].map(v=>Number(v)||0);
+    const rank=players.indexOf(order[key])+1;
+    if (rank && cells[key]===-1) stats[key]=[rank,0,0];
+    else if (cog && !cog.isPlayer) stats[key] = [cog.buildRate, cog.flaggy, cog.expBonus].map(v=>Number(v)||0);
   }
   return "COG1." + btoa(JSON.stringify([icons,cells,moves,stats]));
 }
@@ -46,7 +51,7 @@ function mountCogOverlay(boardElem){
   overlayBox.id="cog-overlay";
   overlayBox.style.cssText="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0";
   boardElem.appendChild(overlayBox);
-  return function renderOverlay(inventory,optimalSteps,lang){
+  return function renderOverlay(inventory,optimalSteps,lang,save){
     const ru=lang==="ru";
     overlayBox.replaceChildren();
     const download=document.createElement("a");
@@ -62,7 +67,7 @@ function mountCogOverlay(boardElem){
       (ru?"Вставь код в оверлей до первого обмена. При изменении доски пересчитай план.":"Paste into the overlay before the first swap. Recalculate if the board changes.");
     copy.onclick=async()=>{
       let code;
-      try{code=cogOverlayCode(inventory,optimalSteps)}
+      try{code=cogOverlayCode(inventory,optimalSteps,save)}
       catch{note.textContent=ru?"В плане есть неподдерживаемые ячейки.":"Unsupported slots in plan.";return}
       await copyOverlayCode(code,note,copy,ru);
     };

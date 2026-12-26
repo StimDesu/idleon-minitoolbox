@@ -30,7 +30,7 @@ class CogMap:
             return b''
         return self.read(self.base+ref-1,size)
 
-    def refs(self):
+    def refs(self,unique=True):
         head=self.read(self.address,16)
         if not head:
             return
@@ -44,9 +44,53 @@ class CogMap:
         if not COUNT*2<=capacity<=2048:
             return
         refs=struct.unpack_from('<228I',raw,8)
-        if any(r%4!=1 for r in refs) or len(set(refs))<200:
+        if any(r%4!=1 for r in refs) or (unique and len(set(refs))<200):
             return
         return refs
+
+    def find_order(self,prop):
+        # CogOrder is another key of the gameAttributes Haxe dictionary.
+        for offset in range(-1024,1025):
+            item=self.read(prop+12*offset-4,8)
+            if not item:
+                continue
+            key,ref=struct.unpack('<II',item)
+            name=self.obj(key,28)
+            if (name and struct.unpack_from('<I',name,8)[0]==8 and
+                    (name[12:20]==b'CogOrder' or name[12:28]=='CogOrder'.encode('utf-16le'))):
+                order=CogMap(self.read,self.base+ref-1)
+                if order.refs(unique=False):
+                    return order
+
+    def players(self):
+        # Only the relative order of player labels is used. Do not retain names.
+        refs=self.refs(unique=False)
+        if not refs:
+            return {}
+        if getattr(self,'last_order',None)==refs:
+            return self.ranks
+        labels={}
+        for i,ref in enumerate(refs):
+            head=self.obj(ref,28)
+            if not head:
+                continue
+            n=struct.unpack_from('<I',head,8)[0]
+            if not 7<n<=80:
+                continue
+            if head[12:19]==b'Player_':
+                size,encoding=n,'latin-1'
+            elif head[12:26]=='Player_'.encode('utf-16le'):
+                size,encoding=2*n,'utf-16le'
+            else:
+                continue
+            raw=self.obj(ref,12+size)
+            if raw:
+                labels[i]=raw[12:].decode(encoding,errors='replace').encode('utf-16be')
+        if self.refs(unique=False)!=refs:
+            return {}
+        self.last_order=refs
+        self.ranks={k:i+1 for i,k in enumerate(sorted(labels,key=labels.get))}
+        return self.ranks
 
     def stats(self,ref):
         wrapper=self.obj(ref,16)
@@ -145,7 +189,20 @@ class SteamBoard:
         # Both the true CogMap and _GenINFO[8] have 252 entries. Only a
         # named CogMap property can establish identity. The other is for page info.
         candidates={}
+        panels={}
+        length=struct.pack('<I',280)
         for pos,data in self.blocks(stop):
+            # The display array is replaced on a swap. Locate its owner in
+            # one pass instead of searching later for a now stale pointer.
+            idx=data.find(length)
+            while idx>=0:
+                if idx>=4 and idx%4==0 and idx+192<=len(data) and data[idx-4]%4==1 and data[idx+36]%4==1:
+                    words=struct.unpack_from('<49I',data,idx-4)
+                    display=CogMap(self.read,((pos+idx)&~0xffffffff)+words[10]-1)
+                    tag=data[idx+36:idx+40]
+                    if panel_page(display,words,tag) and display.refs():
+                        panels[pos+idx+36]=(display,tag)
+                idx=data.find(length,idx+1)
             idx=data.find(HEADER)
             while idx>=0:
                 if idx%4==0 and idx>=12 and data[idx-12]%4==1 and data[idx-8]%4==1 and data[idx-4]%4==1:
@@ -155,7 +212,7 @@ class SteamBoard:
                 idx=data.find(HEADER,idx+1)
         if not candidates or len(candidates)>24:
             return {},{}
-        boards,panels={},{}
+        boards={}
         for pos,data in self.blocks(stop):
             for board in candidates.values():
                 if board.base!=pos & ~0xffffffff:
@@ -181,8 +238,13 @@ class SteamBoard:
 def panel_page(board,words,tag):
     # FixedArray header followed by ActorEvents_481._GenINFO. Index 3 is
     # the workbench tab, index 6 the zero-based shelf page, index 45 the display.
-    if words[1]!=280 or words[10]!=int.from_bytes(tag,'little'):
+    if words[1]!=280 or words[10]%4!=1:
         return 0
+    if words[10]!=int.from_bytes(tag,'little'):
+        # The tab container survives even when the displayed cog list changes.
+        display=CogMap(board.read,board.base+words[10]-1)
+        if not display.refs():
+            return 0
     def number(v):
         if not v&1:
             return v//2
@@ -212,7 +274,7 @@ class LiveBoard:
         self.snapshot=None
         self.stop=Event()
         self.slots=sorted({key for pair in moves for key in pair})
-        self.expected=[(i,v) for i,v in enumerate(stats) if v and any(v)]
+        self.expected=[(i,v) for i,v in enumerate(stats) if v and v[0]>=0 and any(v)]
         anchors=[pair for pair in self.expected if pair[0] not in self.slots]
         if len(anchors)>=3:
             self.expected=anchors
@@ -241,9 +303,11 @@ class LiveBoard:
                 self.searching=False
                 if not boards:
                     return
+                orders={ptr:b.find_order(ptr) for ptr,(b,_) in boards.items()}
                 previous={}
                 active=None
                 last=None
+                missing_since=None
                 while not self.stop.is_set():
                     now={}
                     for ptr,(board,tag) in boards.items():
@@ -261,16 +325,25 @@ class LiveBoard:
                         break
                     previous=now
                     ptr=active if active is not None else next(iter(now))
-                    ids=now[ptr]
+                    raw_ids=now[ptr]
+                    order=orders[ptr]
+                    ranks=order.players() if order else {}
+                    ids=tuple(-ranks[i] if i in ranks else ref for i,ref in zip(self.slots,raw_ids))
                     if last!=ids:
                         board=boards[ptr][0]
-                        values={i:board.stats(ref) for i,ref in zip(self.slots,ids)}
+                        values={i:(ref,0,0) if ref<0 else board.stats(ref) for i,ref in zip(self.slots,ids)}
                         check=board.refs()
-                        if not check or tuple(check[i] for i in self.slots)!=ids:
+                        if not check or tuple(check[i] for i in self.slots)!=raw_ids:
                             self.stop.wait(.04)
                             continue
                         last=ids
                     page=read_page(process,panels)
+                    if page:
+                        missing_since=None
+                    elif missing_since is None:
+                        missing_since=monotonic()
+                    elif monotonic()-missing_since>12:
+                        break
                     self.snapshot=(monotonic(),dict(zip(self.slots,ids)),values,page)
                     if self.stop.wait(.09):
                         break

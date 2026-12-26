@@ -141,6 +141,53 @@ class TestCogs(unittest.TestCase):
         self.assertEqual(t.align(({1:101,108:121},{1:[0,0,2],108:[11,5,16]})),'stale')
         self.assertEqual(t.index,0)
 
+    def test_shelf_sequence_and_page_hints(self):
+        # Repeated exchanges and reversals in the first three shelf slots.
+        keys=(108,109,110)
+        self.plan[2]=[[108,109],[109,110],[1,123]]
+        self.plan[3]={str(k):[k,5,20] for k in (*keys,1,123)}
+        t=self.tracker()
+        ids={k:k+500 for k in (*keys,1,123)}
+        values={i:t.stats[i] for i in ids}
+        def show(n):
+            for _ in range(2):
+                self.assertTrue(t.observe_live((ids.copy(),values.copy(),n),0,False))
+        for a,b in [(108,109),(108,109),(108,109),(109,110)]:
+            show(1)
+            ids[a],ids[b]=ids[b],ids[a]
+            values[a],values[b]=values[b],values[a]
+        for n in (1,2,3,4,3,2,1):
+            show(n)
+            self.assertEqual(t.index,2)
+            self.assertEqual(t.page_hint,(n,2) if n!=2 else None)
+            self.assertEqual(t.view,None if n!=2 else (1,123))
+
+    def test_reference_churn_on_stationary_player(self):
+        self.plan[2]=[[1,108]]
+        self.plan[1][1]=-1
+        self.plan[3]={'108':[90,20,1]}
+        t=self.tracker()
+        for i in range(10):
+            t.observe_live(({1:i,108:90},{1:[30,10,0],108:[90,20,1]},1),0,False)
+        self.assertEqual(t.index,0)
+        self.assertEqual(t.view,(1,108))
+        for i in range(10):
+            t.observe_live(({1:90,108:i},{1:[90,20,1],108:[30,10,0]},1),0,False)
+        self.assertEqual(t.index,1)
+
+    def test_replaced_display_table(self):
+        from unittest.mock import Mock,patch
+        from cog_memory import panel_page
+        board=Mock(base=0)
+        words=[0]*49
+        words[1],words[5],words[10]=280,2,101
+        with patch('cog_memory.CogMap.refs',return_value=(5,)):
+            for n in (1,2,3,4,3,2,1):
+                words[8]=2*(n-1)
+                self.assertEqual(panel_page(board,words,(57).to_bytes(4,'little')),n)
+        with patch('cog_memory.CogMap.refs',return_value=None):
+            self.assertEqual(panel_page(board,words,(57).to_bytes(4,'little')),0)
+
     def test_invalid(self):
         for move in ([96,0],[1,228],[108,124],[0,0]):
             self.plan[2]=[move]

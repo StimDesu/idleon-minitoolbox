@@ -23,6 +23,14 @@ test('Cogs uses a board buffer across pages and excludes player names',()=>{
   assert.deepEqual(JSON.parse(payload)[2],[[108,2],[123,2],[108,2]]);
 });
 
+test('Players use anonymous stable ranks across moves',()=>{
+  const inventory={cogs:{0:{isPlayer:true,icon:{type:'head'}},1:{isPlayer:true,icon:{type:'hat'}}}};
+  const code=api.cogOverlayCode(inventory,[{keyFrom:0,keyTo:1}],{CogO:['Player_Zed','Player_Anna']});
+  const data=atob(code.slice(5));
+  assert.ok(!data.includes('Zed')&&!data.includes('Anna'));
+  assert.deepEqual(JSON.parse(data)[3],{0:[2,0,0],1:[1,0,0]});
+});
+
 test('LAB1 encodes the JSON route as UTF-8 including non-Latin names',()=>{
   const route={positions:[{characterId:0,x:91,y:120}]};
   const players=[{name:'Маг ⭐',equipment:['unused']}];

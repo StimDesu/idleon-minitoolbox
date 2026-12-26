@@ -74,7 +74,11 @@ class CogTracker:
     def __init__(self,code):
         icons,self.cells,self.moves,self.stats=decode(code)
         self.patterns={i:template(name) for i,name in enumerate(icons) if i}
+        for k,icon in enumerate(self.cells):
+            if icon==-1 and self.stats[k]:
+                self.stats[k]=[-self.stats[k][0],0,0]
         self.original=self.stats.copy()
+        self.legacy=any(self.cells[i]==-1 and not self.stats[i] for pair in self.moves for i in pair)
         self.live_ids=None
         self.pending=None
         self.index=0
@@ -90,6 +94,7 @@ class CogTracker:
         self.visible=0
         self.allowed=False
         self.view=None
+        self.page_hint=None
 
     def locate(self,image):
         # Match several independent occupied cells before accepting the viewport.
@@ -163,7 +168,7 @@ class CogTracker:
     def align(self,snapshot):
         """Find the current plan prefix from live records, even after a missed frame."""
         ids,values=snapshot[:2]
-        if ids==self.live_ids:
+        if self.live_ids is not None and all(self.stats[k] is None or self.live_ids.get(k)==v for k,v in ids.items()):
             return True
         keys=list(ids)
         # Within one heap generation the game swaps the actual StringMap references.
@@ -205,13 +210,21 @@ class CogTracker:
     def observe_live(self,snapshot,bind,drag):
         self.allowed=False
         self.view=None
+        self.page_hint=None
         if drag:
             self.status='Перенос…'
             if self.index<len(self.moves) and self.ready:
                 self.view=tuple(self.moves[self.index])
             return True
-        if snapshot[0]!=self.pending:
-            self.pending=snapshot[0]
+        # Player records are refreshed by the game even while stationary.
+        # Only the actual cog references need to settle between samples.
+        stable=snapshot[0]
+        if self.legacy:
+            stable={k:v for k,v in stable.items() if self.stats[k] is not None
+                    and snapshot[1].get(k) is not None and
+                    any(near(self.original[i],snapshot[1][k]) for i in snapshot[0] if self.original[i])}
+        if stable!=self.pending:
+            self.pending=stable
             self.status='Проверяю обмен…'
             return True
         result=self.align(snapshot)
@@ -236,6 +249,7 @@ class CogTracker:
             self.view=(a,b)
             self.status='Перетащи 1 → 2'
         elif self.visible:
+            self.page_hint=(self.visible,wanted)
             self.status=f'Открой страницу {wanted} · сейчас {self.visible}'
         else:
             self.status=f'Нужна стр. {wanted} · Ctrl + номер открытой страницы'
@@ -244,6 +258,7 @@ class CogTracker:
     def observe(self,bind=0,drag=False):
         self.allowed=False
         self.view=None
+        self.page_hint=None
         if self.index==len(self.moves):
             self.status='Готово · проверь доску в игре'
             return
@@ -252,6 +267,8 @@ class CogTracker:
         visible=self.detect_page(bind)
         self.visible=visible
         if wanted and visible!=wanted:
+            if visible:
+                self.page_hint=(visible,wanted)
             self.status=(f'Открой страницу {wanted} · сейчас {visible}' if visible else
                          f'Нужна стр. {wanted} · Ctrl + номер открытой страницы')
             self.stable=self.after=0

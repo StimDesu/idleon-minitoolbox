@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent
 repo = root.parent
-files = {name: root/name for name in ['app.py', 'cog_tracker.py', 'cog_memory.py', 'Start.cmd', 'OVERLAY.txt']}
+files = {name: root/name for name in ['app.py', 'cog_tracker.py', 'cog_memory.py', 'auto_cogs.py', 'Start.cmd', 'OVERLAY.txt']}
 for name in ['data/lab-layout.json', *(f'assets/idleon/LabBonus{i}.png' for i in range(18))]:
     files[name] = repo/'lab'/name
 icons = sorted((repo/'cogs/icons/cogs').glob('*.png'))

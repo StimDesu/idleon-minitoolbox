@@ -1,4 +1,4 @@
-"""IdleOn companion overlay for Laboratory and Cogs. Reads only the visible client and exported plan."""
+"""IdleOn companion overlay for Laboratory and Cogs. Optional F8 mouse control for verified cog steps."""
 import ctypes as ct
 from ctypes import wintypes as wt
 import base64
@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 from cog_tracker import CogTracker, origin
 from cog_memory import LiveBoard
+from auto_cogs import AutoCogs, GameMouse
 
 HERE = Path(__file__).resolve().parent
 LAB = HERE if (HERE/'data/lab-layout.json').exists() else HERE.parent/'lab'
@@ -320,6 +321,9 @@ class CogGuide(Guide):
         self.reader=None
         self.viewport=None
         self.live=False
+        self.auto=AutoCogs(GameMouse(user))
+        self.key_edges=set()
+        self.held=set()
         self.use_memory=tk.BooleanVar(value=True)
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
         root.title(TITLE+' · Шестерёнки')
@@ -332,6 +336,8 @@ class CogGuide(Guide):
                  'Ctrl + ↑ скрыть / показать. В режиме «Экран» Ctrl + → / ← листают шаги.',
                  bg='#101e31',fg='white',justify='left').pack(padx=18,pady=6)
         plan_controls(root)
+        tk.Label(root,text='F8 в игре · начать / остановить автообмены     Esc · стоп',
+                 bg='#101e31',fg='#ffda47',font=('Segoe UI',11,'bold')).pack(pady=5)
         tk.Checkbutton(root,text='Сверять шестерёнки по памяти игры · только чтение',
                        variable=self.use_memory,bg='#101e31',fg='white',selectcolor='#101e31',
                        command=self.stop_reader).pack(pady=5)
@@ -340,9 +346,21 @@ class CogGuide(Guide):
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',
                  font=('Segoe UI',11)).pack(pady=12)
         self.make_window()
+        self.poll_hotkeys()
         self.tick()
 
+    def poll_hotkeys(self):
+        # Catch short taps between frame captures. The main tick validates focus.
+        held={k for k in (119,27) if user.GetAsyncKeyState(k)&0x8000}
+        if held-self.held:
+            self.key_window=user.GetForegroundWindow()
+            self.key_edges.update(held-self.held)
+        self.held=held
+        self.key_timer=self.root.after(18,self.poll_hotkeys)
+
     def stop_reader(self):
+        if self.auto.state:
+            self.auto.stop("Авто остановлено")
         if self.reader:
             self.reader.close()
             self.reader=None
@@ -351,10 +369,24 @@ class CogGuide(Guide):
             self.tracker.pending=self.tracker.live_ids=None
 
     def tick(self):
+        try:
+            self.update_board()
+        except Exception:
+            self.auto.stop('Авто остановлено · ошибка проверки')
+            raise
+
+    def update_board(self):
         t=self.tracker
         hwnd=user.GetForegroundWindow() if t else None
         rect=game_rect(hwnd) if hwnd else None
-        keys={i for i in (37,38,39,*range(49,57)) if user.GetAsyncKeyState(i)&0x8000}
+        keys={i for i in (37,38,39,27,*range(49,57)) if user.GetAsyncKeyState(i)&0x8000}
+        hot=set()
+        if self.key_edges and self.key_window==hwnd:
+            hot.update(self.key_edges)
+        self.key_edges.clear()
+        start=rect and self.visible and 119 in hot and not self.auto.state and 27 not in keys and 27 not in hot
+        if self.auto.state and (not rect or 119 in hot or 27 in keys or 27 in hot):
+            self.auto.stop('Авто остановлено')
         pressed=keys-self.keys if rect and user.GetAsyncKeyState(17)&0x8000 else set()
         self.keys=keys
         if 38 in pressed:
@@ -365,7 +397,7 @@ class CogGuide(Guide):
             x,y,w,h=rect
             # In live mode the screen only establishes viewport geometry and
             # checks periodically that the workbench is still on screen.
-            if (self.live and snapshot and snapshot[2] and self.viewport
+            if (not start and self.auto.state not in ("ready","press") and self.live and snapshot and snapshot[2] and self.viewport
                     and self.viewport[0]==rect and monotonic()<self.viewport[1]):
                 found=self.viewport[2]
             else:
@@ -398,6 +430,15 @@ class CogGuide(Guide):
             if not self.live and (37 in pressed or (39 in pressed and t.allowed)):
                 t.move(-1 if 37 in pressed else 1)
                 t.status='Сверяю доску…'
+            viewport=(x+left,y+top,w,h)
+            if start and not drag:
+                self.auto.start(hwnd,viewport,t,snapshot if self.live else None)
+            if self.auto.state:
+                self.auto.tick(hwnd,viewport,t,snapshot if self.live else None)
+            if self.auto.state:
+                t.status='АВТО · F8 / Esc стоп · '+t.status
+            elif self.auto.message:
+                t.status=self.auto.message+' · '+t.status
             if not self.win.winfo_viewable():
                 self.win.geometry('%dx%d%+d%+d'%(w,h,x+left,y+top))
                 self.win.deiconify()
@@ -407,6 +448,8 @@ class CogGuide(Guide):
             self.draw_cogs(w/960)
         else:
             self.win.withdraw()
+            if self.auto.state:
+                self.auto.stop("Авто остановлено · доска не найдена")
             if self.reader and (not rect or not self.visible):
                 self.stop_reader()
             if t:
@@ -429,6 +472,17 @@ class CogGuide(Guide):
         if t.visible:
             label+=f' · стр. {t.visible}'
         text(465,26,label+' · '+t.status,gold)
+        if self.auto.state:
+            return
+        if t.page_hint:
+            current,target=t.page_hint
+            # In the 960×540 game viewport, arrows sit at x=6 / 116, y=309.
+            # Point outward at the button while leaving the page label readable.
+            right=target>current
+            tip,base,x=(133,113,98) if right else (7,27,42)
+            c.create_polygon(tip*k,319*k,base*k,308*k,base*k,330*k,
+                             fill=gold,outline='#101626',width=max(1,2*k))
+            text(x,319,str(target),gold)
         if t.view:
             a,b=t.view
             if self.live or t.cells[a]==t.cells[b]:
@@ -493,6 +547,7 @@ def switch(root,mode,plan=None):
     if old:
         root.after_cancel(old.timer)
         if isinstance(old,CogGuide):
+            root.after_cancel(old.key_timer)
             old.stop_reader()
         old.capture.close()
     for child in root.winfo_children():
@@ -537,4 +592,8 @@ if __name__=='__main__':
     mode=sys.argv[1] if len(sys.argv)>1 else 'menu'
     switch(root,mode)
     root.deiconify()
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        if isinstance(root.guide,CogGuide):
+            root.guide.stop_reader()
