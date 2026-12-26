@@ -100,6 +100,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
 
 @media (max-width:760px){.brand b{display:none}nav a[data-go="home"]{display:none}nav a span{display:none}nav a{padding:4px 6px}.acct{max-width:120px}}
+#loginBtn{color:#ffcb45;white-space:nowrap}
+#loginBtn.on{color:#5fd394}
+#loginCode{font:700 23px var(--mono);letter-spacing:2px;user-select:all}
+#loginCode:empty{display:none}
+#googleLink{color:var(--ink);font-weight:600}
+@media(max-width:600px){.top{gap:4px;padding:0 6px}.right{gap:4px}.acct{padding:6px;max-width:84px}.lang button{padding:5px}.brand img{width:26px;height:26px}.ext{display:none}}
+@media(max-width:420px){#acctName{display:none}#acctBtn:after{content:"☰"}.brand{display:none}}
 </style>
 </head>
 <body>
@@ -108,11 +115,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
   <nav id="nav" aria-label="Tools"></nav>
   <div class="right">
     <a id="ext" class="ext" href="#" target="_blank" rel="noopener" hidden title="">↗</a>
+    <button id="loginBtn" class="acct" type="button" aria-controls="loginPanel">Sign in</button>
     <button id="acctBtn" class="acct" type="button" aria-expanded="false"><i class="dot"></i><span id="acctName"></span></button>
     <div class="hdr-ctl" style="display:flex;gap:8px;align-items:center"><div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div><button type="button" class="theme-btn" data-theme-btn></button></div>
   </div>
 </header>
 
+<section class="panel" id="loginPanel" hidden aria-label="Google">
+  <h3>IdleOn · Google</h3>
+  <div id="loginStatus" role="status"></div>
+  <div id="loginCode"></div>
+  <a id="googleLink" target="_blank" rel="noopener noreferrer" hidden></a>
+  <input id="loginFile" type="file" accept=".html,.htm" hidden>
+  <div class="row">
+    <button type="button" class="btn" id="loginStart"></button>
+    <button type="button" class="btn" id="loginApply" hidden></button>
+    <button type="button" class="ghost" id="loginRetry" hidden></button>
+    <button type="button" class="ghost" id="loginEnd" hidden></button>
+  </div>
+  <p class="note" id="loginNote"></p>
+</section>
 <div id="panel" class="panel" hidden>
   <h3 data-i="acct_title"></h3>
   <form id="nickForm" class="row">
@@ -142,6 +164,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 </main>
 <div id="frames" class="frames" hidden></div>
 
+<script src="shared/login.js"></script>
 <script>
 // Every tool lives in a folder of this repository and is served next to the hub, so the hub can reach
 // into each tool's page: hide its own header, hand it the account and switch its language.
@@ -284,10 +307,16 @@ function glue(t, f){
   const q = s => doc.querySelector(s);
   if (how.tab && q(how.tab)) q(how.tab).click();
   const input = q(how.input); if (!input) return;
+  const saveKey=acct.cloud&&t.srcKey?t.srcKey.replace(/-src$/, "-save"):null;
+  const previous=saveKey&&store.get(saveKey);
   input.value = val;
   input.dispatchEvent(new Event("input", { bubbles: true }));
   if (how.form && q(how.form)) q(how.form).requestSubmit();
   else if (how.btn && q(how.btn)) q(how.btn).click();
+  // Standalone tools cache pasted saves. Keep their previous manual copy.
+  if(saveKey&&store.get(saveKey)===val){
+    if(previous===null)store.del(saveKey);else store.set(saveKey,previous);
+  }
 }
 const acctKey = () => acct ? (acct.nick ? "n:" + acct.nick : "r:" + (acct.raw || "").length) : "";
 function openTool(t){
@@ -325,6 +354,7 @@ function setToolLang(){
 // ---------- rendering ----------
 function render(){
   L = T[lang];
+  loginRender();
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i]").forEach(el => { const v = L[el.dataset.i]; if (/hint|foot/.test(el.dataset.i)) el.innerHTML = v; else el.textContent = v; });
   $("#nick").placeholder = L.nick_ph; $("#raw").placeholder = L.raw_ph;
@@ -332,8 +362,10 @@ function render(){
   $("#nav").innerHTML = `<a href="#home" data-go="home"${view === "home" ? ' aria-current="page"' : ""}><span>${L.home}</span></a>`
     + TOOLS.map(t => `<a href="#${t.id}" data-go="${t.id}"${view === t.id ? ' aria-current="page"' : ""} title="${esc(t[lang].name)}"><img class="px" src="img/${t.icon}" alt=""><span>${esc(t[lang].name)}</span></a>`).join("");
   $("#acctBtn").classList.toggle("on", !!acct);
-  $("#acctName").textContent = acct ? (acct.nick || "raw JSON") : L.no_acct;
-  $("#status").innerHTML = !acct ? `<span class="note">${L.st_none}</span>` : acct.nick ? `<span>${L.st_nick(esc(acct.nick))}</span>` : `<span>${L.st_raw(charCount(acct.raw))}</span>`;
+  $("#acctName").textContent = acct?.cloud ? "IdleOn" : acct ? (acct.nick || "raw JSON") : L.no_acct;
+  $("#acctBtn").setAttribute("aria-label",L.acct_title);
+  $("#acctBtn").title=L.acct_title;
+  $("#status").innerHTML = !acct ? `<span class="note">${L.st_none}</span>` : acct.cloud ? `<span>IdleOn · Google · ${charCount(acct.raw)} ${lang==="ru"?"перс.":"characters"}</span>` : acct.nick ? `<span>${L.st_nick(esc(acct.nick))}</span>` : `<span>${L.st_raw(charCount(acct.raw))}</span>`;
   const tag = k => `<span class="tag${k === "nick" || k === "raw" ? " ok" : ""}">${L["t_" + k]}</span>`;
   $("#cards").innerHTML = TOOLS.map(t => `<a class="card" href="#${t.id}" data-go="${t.id}"><span class="ico"><img class="px" src="img/${t.icon}" alt=""></span><h2>${esc(t[lang].name)}</h2><p>${esc(t[lang].desc)}</p><div class="tags">${t.tags.map(tag).join("")}</div></a>`).join("")
     + LINKS.map(t => `<a class="card" href="${t.href}" target="_blank" rel="noopener"><span class="ico"><img class="px" src="img/${t.icon}" alt=""></span><h2>${esc(t[lang].name)} ↗</h2><p>${esc(t[lang].desc)}</p><div class="tags">${t.tags.map(tag).join("")}</div></a>`).join("");
@@ -381,6 +413,7 @@ function focusAdvice(id,args){
 function route(){
   const [id, ...args] = (location.hash.slice(1) || "home").split("/");
   const t = TOOLS.find(x => x.id === id);
+  if(pendingSave&&view!==id){applyCloud();return}
   view = t ? id : "home";
   $("#home").hidden = !!t; $("#frames").hidden = !t;
   if (t) {
@@ -393,6 +426,7 @@ function route(){
 
 // ---------- account ----------
 function setAccount(a, msgKey, arg){
+  if(acct?.cloud){$("#panel").hidden=true;$("#loginPanel").hidden=false;return}
   acct = a;
   if (!a) store.del("tb-acct");
   else if (!store.set("tb-acct", JSON.stringify(a))) store.del("tb-acct");   // too big for storage: keep it for this visit
@@ -401,16 +435,105 @@ function setAccount(a, msgKey, arg){
   render();
 }
 function showMsg(key, arg, err){ const v = L[key]; $("#msg").className = "msg" + (err ? " err" : ""); $("#msg").textContent = key ? (typeof v === "function" ? v(arg) : v) : ""; }
-$("#acctBtn").addEventListener("click", e => { e.stopPropagation(); const p = $("#panel"); p.hidden = !p.hidden; $("#acctBtn").setAttribute("aria-expanded", !p.hidden); if (!p.hidden) { $("#nick").value = acct && acct.nick || ""; $("#nick").focus(); } });
+$("#acctBtn").addEventListener("click", e => { e.stopPropagation(); $("#loginPanel").hidden=true;
+  if(acct?.cloud){$("#loginPanel").hidden=false;return}
+  const p = $("#panel"); p.hidden = !p.hidden; $("#acctBtn").setAttribute("aria-expanded", !p.hidden); if (!p.hidden) { $("#nick").value = acct && acct.nick || ""; $("#nick").focus(); } });
 document.addEventListener("click", e => { if (!$("#panel").hidden && !e.target.closest("#panel")) { $("#panel").hidden = true; $("#acctBtn").setAttribute("aria-expanded", "false"); } });
 $("#nickForm").addEventListener("submit", e => { e.preventDefault(); const n = $("#nick").value.trim(); if (/^[A-Za-z0-9_\-]{2,30}$/.test(n)) setAccount({ nick: n }, "m_nick", n); });
 $("#useRaw").addEventListener("click", () => { const t = $("#raw").value.trim(); try { JSON.parse(t); } catch(e){ showMsg("m_bad", null, true); return; } setAccount({ raw: t }, "m_raw"); $("#raw").value = ""; });
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; if (f) f.text().then(t => { $("#raw").value = t; $("#useRaw").click(); }); e.target.value = ""; });
 $("#forget").addEventListener("click", () => setAccount(null, "m_forgot"));
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("tb-lang", lang); render(); setToolLang(); }));
+let loginState={state:"idle"},pendingSave=null;
+const loginText={
+  idle:["Выбери исходный HTML входа. Параметры читаются локально. Файл не отправляется и не запускается.","Choose the original sign-in HTML. Settings are read locally. The file is never executed."],
+  request:["Запрашиваю код Google…","Requesting a Google code…"],
+  code:["Открой Google и введи этот код. Подтверди вход в аккаунт игры и вернись сюда. Никому не передавай код.","Open Google and enter this code. Confirm the game account and return here. Never share the code."],
+  connecting:["Подключаю Firebase…","Connecting to Firebase…"],
+  loading:["Жду сохранение игры…","Waiting for the game save…"],
+  online:["Сохранение подключено. Новые данные появятся при смене инструмента.","Connected. Switch tools to use new data."],
+  empty:["Сохранение не найдено. Проверь аккаунт игры.","No save found. Check the game account."],
+  file:["Не найден формат входа IdleOn. Выбери исходный HTML.","Choose the original IdleOn sign-in HTML."],
+  network:["Не удалось связаться с Google. Проверь сеть и доступ браузера.","Google is unreachable. Check browser access and connectivity."],
+  google:["Google отклонил запрос или не вернул ID-токен.","Google rejected the request or did not return an ID token."],
+  expired:["Срок действия кода или сессии истёк. Войди снова.","Code or session expired. Sign in again."],
+  denied:["Вход отменён в Google.","Sign-in declined at Google."],
+  firebase:["Не удалось подключить Firebase. Проверь сеть и разрешение хранить данные сайта.","Firebase connection failed. Check connectivity and browser site storage."],
+  readError:["Firebase не отдал сохранение. Попробуй переподключиться.","Firebase save unavailable. Try reconnecting."],
+  logoutError:["Не удалось завершить сеанс. Повтори выход.","Could not sign out. Retry sign-out."]
+};
+function loginRender(){
+  const {state,code,url}=loginState,ru=lang==="ru";
+  const active=["online","empty","loading","readError","logoutError"].includes(state);
+  const waiting=["request","code"].includes(state),busy=state==="connecting";
+  $("#loginBtn").title=loginText[state][ru?0:1];
+  $("#loginBtn").textContent=pendingSave?(ru?"Обновить":"Update"):["readError","empty","firebase","logoutError"].includes(state)?"Google !":active?"Google":busy||waiting?"…":ru?"Войти":"Sign in";
+  $("#loginBtn").classList.toggle("on",active);
+  $("#loginStatus").textContent=loginText[state][ru?0:1];
+  $("#loginCode").textContent=code||"";
+  $("#googleLink").hidden=!url;
+  if(url)$("#googleLink").href=url;else $("#googleLink").removeAttribute("href");
+  $("#googleLink").textContent=ru?"Открыть Google ↗":"Open Google ↗";
+  $("#loginStart").hidden=active||busy||waiting;
+  $("#loginStart").textContent=ru?"Выбрать HTML и войти":"Choose HTML and sign in";
+  $("#loginEnd").hidden=!active&&!waiting&&!(state==="firebase"&&store.get("tb-firebase-v1"));
+  $("#loginEnd").textContent=waiting?(ru?"Отмена":"Cancel"):ru?"Выйти":"Sign out";
+  $("#loginApply").hidden=!pendingSave;
+  $("#loginApply").textContent=ru?"Применить новое сохранение":"Apply new save";
+  $("#loginRetry").hidden=!["readError","firebase","loading","logoutError"].includes(state);
+  $("#loginRetry").textContent=ru?"Переподключиться":"Reconnect";
+  $("#loginNote").textContent=ru?"Неофициальный вход через Google и Firebase игры. Сессия сохраняется в этом браузере. На общем устройстве выйди после работы.":"Unofficial sign-in via Google and the game's Firebase. Session stored in this browser. Sign out on shared devices.";
+}
+function discardTools(){
+  for(const id in frames){frames[id].remove();delete frames[id]}
+}
+function applyCloud(){
+  if(!pendingSave)return;
+  acct={cloud:true,raw:pendingSave};
+  pendingSave=null;
+  discardTools();
+  $("#loginPanel").hidden=true;
+  $("#panel").hidden=true;
+  $("#acctBtn").setAttribute("aria-expanded","false");
+  route();
+}
+const login=toolboxLogin({
+  show(value){loginState=value;loginRender()},
+  receive(raw){
+    if(acct?.cloud&&raw===acct.raw){pendingSave=null;return}
+    pendingSave=raw;
+    if(!acct?.cloud||view==="home")applyCloud();
+  },
+  clear(){
+    pendingSave=null;
+    if(!acct?.cloud){loginRender();return}
+    discardTools();
+    acct=null;
+    try{acct=JSON.parse(store.get("tb-acct"))}catch{}
+    route();
+  }
+});
+$("#loginBtn").onclick=()=>{
+  $("#panel").hidden=true;
+  $("#acctBtn").setAttribute("aria-expanded","false");
+  $("#loginPanel").hidden=!$("#loginPanel").hidden;
+};
+$("#loginStart").onclick=()=>$("#loginFile").click();
+$("#loginFile").onchange=e=>{
+  const file=e.target.files[0];e.target.value="";
+  if(file)login.run(file);
+};
+$("#loginEnd").onclick=()=>login.logout();
+$("#loginRetry").onclick=()=>location.reload();
+$("#loginApply").onclick=applyCloud;
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#loginPanel,#loginBtn"))$("#loginPanel").hidden=true;
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#loginPanel").hidden=true});
 addEventListener("hashchange", route);
 if (!location.hash && store.get("tb-view") && store.get("tb-view") !== "home") location.hash = store.get("tb-view");
 route();
+login.run();
 </script>
 </body>
 </html>
