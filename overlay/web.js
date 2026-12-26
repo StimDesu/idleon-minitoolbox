@@ -1,4 +1,4 @@
-const overlayArchive="../overlay/overlay.zip?v=lab1";
+const overlayArchive="../overlay/overlay.zip?v=auto1";
 
 // The guide only needs sprites, slot indices and base stats for moved cogs. No profile, player names or auth.
 function cogOverlayCode(inventory, steps) {
@@ -49,12 +49,12 @@ function mountCogOverlay(boardElem){
     copy.disabled=!optimalSteps?.length;
     const note=document.createElement("small");
     note.textContent=copy.disabled?(ru?"Сначала рассчитай перестановки.":"Solve a board with swaps first."):
-      (ru?"Вставь код в режим «Шестерёнки» до первого обмена. При изменении доски пересчитай план.":"Paste into Cogs before the first swap. Recalculate if the board changes.");
+      (ru?"Вставь код в оверлей до первого обмена. При изменении доски пересчитай план.":"Paste into the overlay before the first swap. Recalculate if the board changes.");
     copy.onclick=async()=>{
       let code;
       try{code=cogOverlayCode(inventory,optimalSteps)}
       catch{note.textContent=ru?"В плане есть неподдерживаемые ячейки.":"Unsupported slots in plan.";return}
-      await copyOverlayCode(code,note,copy,ru,ru?"Шестерёнки":"Cogs");
+      await copyOverlayCode(code,note,copy,ru);
     };
     overlayBox.append(copy,download,note);
   }
@@ -81,11 +81,11 @@ function labOverlayCode(route,characters){
   return "LAB1."+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(""));
 }
 
-async function copyOverlayCode(code,note,copy,ru,mode){
+async function copyOverlayCode(code,note,copy,ru){
   try{
     await navigator.clipboard.writeText(code);
-    note.textContent=ru?`Код скопирован. Открой Start.cmd → ${mode} → Вставить код.`:
-      `Copied. Open Start.cmd → ${mode} → Paste code.`;
+    note.textContent=ru?`Код скопирован. Открой Start.cmd → Вставить код.`:
+      `Copied. Open Start.cmd → Paste code.`;
   }catch{
     const field=document.createElement("input");
     field.readOnly=true;
@@ -99,5 +99,5 @@ async function copyOverlayCode(code,note,copy,ru,mode){
 function copyLabPlan(route,characters,ru){
   if(!route?.validation.valid||!route.positions.length)return;
   return copyOverlayCode(labOverlayCode(route,characters),document.getElementById("overlay-note"),
-    document.getElementById("overlay-copy"),ru,ru?"Лаборатория":"Lab");
+    document.getElementById("overlay-copy"),ru);
 }

@@ -167,11 +167,11 @@ def first_move(steps):
 
 
 class Guide:
-    def __init__(self,root,path):
+    def __init__(self,root,steps):
         self.root=root
         self.tracker=Tracker()
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
-        self.steps=load(path) if path else []
+        self.steps=steps
         self.index=first_move(self.steps) if self.steps else 0
         self.bar=None
         self.visible=True
@@ -181,13 +181,7 @@ class Guide:
         root.configure(bg='#101e31')
         tk.Label(root,text='Маршрут лаборатории',bg='#101e31',fg='white',
                  font=('Segoe UI',15,'bold')).pack(padx=22,pady=8)
-        self.entry=tk.Entry(root,width=60)
-        self.entry.pack(padx=14,pady=6)
-        self.entry.bind('<Return>',lambda e:self.start())
-        inputs=tk.Frame(root,bg='#101e31')
-        inputs.pack(pady=5)
-        for title,fn in [('Вставить код',self.paste),('Начать',self.start),('Открыть JSON',self.change)]:
-            tk.Button(inputs,text=title,command=fn).pack(side='left',padx=4)
+        plan_controls(root)
         self.status=tk.StringVar(value='Вставь код LAB1 из лаборатории')
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',font=('Segoe UI',11)).pack()
         tk.Label(root,text='Открой лабораторию в игре. Голубой круг — исходная позиция.\n'
@@ -200,7 +194,6 @@ class Guide:
         for title,step in [('← Назад',-1),('Далее →',1)]:
             tk.Button(controls,text=title,command=lambda d=step:self.advance(d)).pack(side='left',padx=4)
         tk.Button(controls,text='Перейти в игру',command=focus_game).pack(side='left',padx=4)
-        tk.Button(root,text='Шестерёнки · Cogs',command=lambda:switch(root,'cogs')).pack(pady=6)
         self.make_window()
         self.tick()
 
@@ -220,39 +213,6 @@ class Guide:
         hwnd=self.hwnd
         user.SetWindowLongW(hwnd,-20,user.GetWindowLongW(hwnd,-20)|0x80000|0x20|0x80|0x8000000)
         user.SetWindowDisplayAffinity(hwnd,0x11)
-
-    def paste(self):
-        try:
-            code=self.root.clipboard_get().strip()
-        except tk.TclError:
-            messagebox.showerror('Маршрут','В буфере обмена нет текста.')
-            return
-        if not code.startswith('LAB1.'):
-            messagebox.showerror('Маршрут','Скопируй код LAB1 из лаборатории.')
-            return
-        self.entry.delete(0,'end')
-        self.entry.insert(0,code)
-        self.start()
-
-    def start(self,path=None):
-        try:
-            steps=load(path) if path else decode_lab(self.entry.get())
-        except (ValueError,OSError,RecursionError) as exc:
-            messagebox.showerror('Маршрут',str(exc))
-            return
-        if path:
-            self.entry.delete(0,'end')
-        self.steps=steps
-        self.index=first_move(steps)
-        self.bar=self.last=None
-        self.visible=True
-        self.win.withdraw()
-        self.status.set('Маршрут загружен · открой лабораторию в игре')
-
-    def change(self):
-        path=choose()
-        if path:
-            self.start(path)
 
     def advance(self,delta):
         self.index=max(0,min(len(self.steps),self.index+delta))
@@ -349,12 +309,12 @@ class Guide:
 
 
 class CogGuide(Guide):
-    def __init__(self,root):
+    def __init__(self,root,tracker):
         self.root=root
         self.visible=True
         self.keys=set()
         self.bar=None
-        self.tracker=None
+        self.tracker=tracker
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
         root.title(TITLE+' · Шестерёнки')
         root.configure(bg='#101e31')
@@ -365,44 +325,13 @@ class CogGuide(Guide):
                  'Если страница не определилась, нажми Ctrl + номер открытой страницы.\n'
                  'Ctrl + → подтвердить   Ctrl + ← назад   Ctrl + ↑ скрыть / показать',
                  bg='#101e31',fg='white',justify='left').pack(padx=18,pady=6)
-        self.entry=tk.Entry(root,width=60)
-        self.entry.pack(padx=14,pady=6)
-        self.entry.bind('<Return>',lambda e:self.start())
-        controls=tk.Frame(root,bg='#101e31')
-        controls.pack()
-        for title,fn in [('Вставить код',self.paste),('Начать',self.start),
-                         ('Перейти в игру',focus_game),('Лаборатория',lambda:switch(root,'lab'))]:
-            tk.Button(controls,text=title,command=fn).pack(side='left',padx=4)
+        plan_controls(root)
+        tk.Button(root,text='Перейти в игру',command=focus_game).pack(pady=4)
         self.status=tk.StringVar(value='Нужен код COG1')
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',
                  font=('Segoe UI',11)).pack(pady=12)
         self.make_window()
         self.tick()
-
-    def paste(self):
-        try:
-            code=self.root.clipboard_get()
-        except tk.TclError:
-            self.status.set('В буфере обмена нет текста')
-            return
-        if not code.strip().startswith('COG1.'):
-            self.status.set('Скопируй код оверлея с сайта')
-            return
-        self.entry.delete(0,'end')
-        self.entry.insert(0,code.strip())
-        self.start()
-
-    def start(self):
-        try:
-            self.tracker=CogTracker(self.entry.get())
-        except (ValueError,OSError) as exc:
-            self.status.set(str(exc))
-            self.tracker=None
-            self.win.withdraw()
-            return
-        self.visible=True
-        self.bar=None
-        self.status.set('План загружен · открой доску в игре')
 
     def tick(self):
         t=self.tracker
@@ -473,9 +402,50 @@ class CogGuide(Guide):
                 text(x+6,y+6,str(n),color)
 
 
-def switch(root,mode):
+def identify_plan(code):
+    code=code.strip()
+    if code.startswith('LAB1.'):
+        return 'lab',decode_lab(code)
+    if code.startswith('COG1.'):
+        return 'cogs',CogTracker(code)
+    raise ValueError('Скопируй код оверлея из лаборатории или шестерёнок.')
+
+
+def paste_plan(root):
+    # Fully validate the new plan before stopping the current guide.
+    try:
+        mode,plan=identify_plan(root.clipboard_get())
+    except tk.TclError:
+        messagebox.showerror(TITLE,'В буфере обмена нет текста.')
+        return
+    except (ValueError,OSError) as exc:
+        messagebox.showerror(TITLE,str(exc))
+        return
+    switch(root,mode,plan)
+
+
+def plan_controls(root):
+    tk.Button(root,text='Вставить код',command=lambda:paste_plan(root),
+              font=('Segoe UI',11,'bold'),bg='#58ead7',fg='#101e31',
+              width=24,relief='flat',pady=6).pack(padx=18,pady=8)
+    link=tk.Label(root,text='Открыть маршрут из JSON',bg='#101e31',fg='#b2cfe7',
+                  cursor='hand2',font=('Segoe UI',9,'underline'))
+    link.pack(pady=(0,12))
+    link.bind('<Button-1>',lambda event:switch(root,choose()))
+
+
+def switch(root,mode,plan=None):
     if not mode:
         return
+    if mode not in ('menu','lab','cogs'):
+        try:
+            plan=load(mode)
+            mode='lab'
+        except (ValueError,OSError,RecursionError) as exc:
+            messagebox.showerror(TITLE,str(exc))
+            if not getattr(root,'guide',None):
+                switch(root,'menu')
+            return
     old=getattr(root,'guide',None)
     if old:
         root.after_cancel(old.timer)
@@ -485,16 +455,17 @@ def switch(root,mode):
     root.guide=None
     try:
         if mode=='cogs':
-            root.guide=CogGuide(root)
+            root.guide=CogGuide(root,plan)
         elif mode=='menu':
             root.title(TITLE)
             root.configure(bg='#101e31')
             tk.Label(root,text=TITLE,bg='#101e31',fg='white',font=('Segoe UI',15,'bold')).pack(padx=24,pady=(18,4))
             tk.Label(root,text='IdleOn miniToolBox',bg='#101e31',fg='#58ead7').pack(pady=(0,8))
-            tk.Button(root,text='Шестерёнки · Cogs',width=32,command=lambda:switch(root,'cogs')).pack(padx=15,pady=10)
-            tk.Button(root,text='Лаборатория · Lab',width=32,command=lambda:switch(root,'lab')).pack(padx=15,pady=10)
+            tk.Label(root,text='Скопируй код из лаборатории или шестерёнок.\nРежим определится автоматически.',
+                     bg='#101e31',fg='white').pack(padx=22,pady=6)
+            plan_controls(root)
         else:
-            root.guide=Guide(root,None if mode=='lab' else mode)
+            root.guide=Guide(root,plan or [])
     except Exception as exc:
         if mode=='menu':
             raise
@@ -516,6 +487,7 @@ if __name__=='__main__':
     except OSError:
         user.SetProcessDPIAware()
     root=tk.Tk()
+    root.bind('<Control-v>',lambda event:paste_plan(root))
     root.withdraw()
     mode=sys.argv[1] if len(sys.argv)>1 else 'menu'
     switch(root,mode)
