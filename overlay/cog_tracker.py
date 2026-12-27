@@ -79,6 +79,8 @@ class CogTracker:
                 self.stats[k]=[-self.stats[k][0],0,0]
         self.original=self.stats.copy()
         self.legacy=any(self.cells[i]==-1 and not self.stats[i] for pair in self.moves for i in pair)
+        moved={i for pair in self.moves for i in pair}
+        self.anchors=[i for i in range(96) if i not in moved and self.patterns.get(self.cells[i]) is not None]
         self.live_ids=None
         self.pending=None
         self.index=0
@@ -102,7 +104,10 @@ class CogTracker:
         candidates=[k for k in range(96) if self.patterns.get(self.cells[k]) is not None]
         if len(candidates)<2:
             return None
-        keys=candidates[::max(1,len(candidates)//24)]
+        # On reconnect the cursor may be dozens of exchanges behind the board.
+        # Untouched cells still identify the workbench at any plan step.
+        fixed=self.anchors if len(self.anchors)>=12 else candidates
+        keys=fixed[::max(1,len(fixed)//24)]
         self.frame=frame
         if sum(self.match(k,self.cells[k]) for k in keys)<max(2,len(keys)*.48):
             return None
@@ -206,6 +211,22 @@ class CogTracker:
             self.move(1 if self.index<goal else -1)
         self.live_ids=ids
         return True
+
+    def sync_memory(self,snapshot,bind,drag,searching):
+        # Never let the visual fallback change the plan while live tracking
+        # is enabled, even when two players or identical icons trade places.
+        if snapshot and self.observe_live(snapshot,bind,drag):
+            self.status='Память · '+self.status
+            return True
+        self.clear()
+        self.pending=None
+        if snapshot:
+            self.status='Сверяю позиции · жду однозначного совпадения'
+        elif searching:
+            self.status='Ищу доску в памяти · дождись сверки'
+        else:
+            self.status='Нет данных доски · проверь Steam x64 и код плана'
+        return False
 
     def observe_live(self,snapshot,bind,drag):
         self.allowed=False

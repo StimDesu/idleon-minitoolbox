@@ -172,7 +172,7 @@ class SteamBoard:
             return buf.raw
         return b''
 
-    def blocks(self,stop):
+    def blocks(self,stop,bases=None):
         info=ct.create_string_buffer(48)
         addr=0
         chunks=0
@@ -180,6 +180,9 @@ class SteamBoard:
             base,size,state,protect,kind=struct.unpack_from('<Q16xQIII',info)
             addr=base+size
             if state!=0x1000 or protect!=4 or kind!=0x20000:
+                continue
+            # Compressed references cannot cross the renderer's 4 GiB cage.
+            if bases is not None and not any(base<b+2**32 and addr>b for b in bases):
                 continue
             for pos in range(base,addr,1024*1024):
                 if stop.is_set():
@@ -217,7 +220,7 @@ class SteamBoard:
         if not candidates or len(candidates)>24:
             return {},{}
         boards={}
-        for pos,data in self.blocks(stop):
+        for pos,data in self.blocks(stop,{b.base for b in candidates.values()}):
             for board in candidates.values():
                 if board.base!=pos & ~0xffffffff:
                     continue
@@ -271,12 +274,24 @@ def read_page(process,panels):
     return pages.pop() if len(pages)==1 else 0
 
 
+class ScanGate(Event):
+    """Suspend a search between chunks without discarding its progress."""
+    def __init__(self):
+        super().__init__()
+        self.paused=Event()
+
+    def is_set(self):
+        while self.paused.is_set() and not super().is_set():
+            self.wait(.1)
+        return super().is_set()
+
+
 class LiveBoard:
     """Poll a small slot array off the UI thread, re-locating it after V8 compaction."""
     def __init__(self,parent,stats,moves):
         self.parent=parent
         self.snapshot=None
-        self.stop=Event()
+        self.stop=ScanGate()
         self.slots=sorted({key for pair in moves for key in pair})
         self.expected=[(i,v) for i,v in enumerate(stats) if v and v[0]>=0 and any(v)]
         anchors=[pair for pair in self.expected if pair[0] not in self.slots]
@@ -289,9 +304,18 @@ class LiveBoard:
     def close(self):
         self.stop.set()
 
+    def pause(self):
+        self.stop.paused.set()
+        self.snapshot=None
+
+    def resume(self):
+        if self.stop.paused.is_set():
+            self.snapshot=None
+            self.stop.paused.clear()
+
     def current(self):
         snap=self.snapshot
-        if snap and monotonic()-snap[0]<.65:
+        if not self.stop.paused.is_set() and snap and monotonic()-snap[0]<.65:
             return snap[1:]
 
     def poll(self):
@@ -301,16 +325,23 @@ class LiveBoard:
             self.searching=False
             return
         try:
+            retry=3
             while not self.stop.is_set():
                 self.searching=True
                 boards,panels=process.find(self.expected,self.stop)
-                self.searching=False
                 if not boards:
-                    return
+                    # The game can relocate the arrays in the middle of a scan.
+                    if self.stop.wait(retry):
+                        return
+                    retry=min(60,retry*2)
+                    continue
+                retry=3
+                self.searching=False
                 orders={ptr:b.find_order(ptr) for ptr,(b,_) in boards.items()}
                 previous={}
                 active=None
                 last=None
+                values={}
                 missing_since=None
                 while not self.stop.is_set():
                     now={}
@@ -333,14 +364,18 @@ class LiveBoard:
                     order=orders[ptr]
                     ranks=order.players() if order else {}
                     ids=tuple(-ranks[i] if i in ranks else ref for i,ref in zip(self.slots,raw_ids))
-                    if last!=ids:
+                    if last!=ids or None in values.values():
                         board=boards[ptr][0]
-                        values={i:(ref,0,0) if ref<0 else board.stats(ref) for i,ref in zip(self.slots,ids)}
+                        # Reuse unchanged cells only. Verify both ends of every
+                        # swap again, including records that moved after GC.
+                        fresh={i:(ref,0,0) if ref<0 else
+                               values[i] if last and last[j]==ref and values[i] is not None else board.stats(ref)
+                                for j,(i,ref) in enumerate(zip(self.slots,ids))}
                         check=board.refs()
                         if not check or tuple(check[i] for i in self.slots)!=raw_ids:
                             self.stop.wait(.04)
                             continue
-                        last=ids
+                        last,values=ids,fresh
                     page=read_page(process,panels)
                     if page:
                         missing_since=None

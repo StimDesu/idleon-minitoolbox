@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import sys
 from time import monotonic
+from threading import Event, Thread
+from queue import SimpleQueue
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
@@ -14,7 +16,7 @@ import numpy as np
 from PIL import Image
 from cog_tracker import CogTracker, origin
 from cog_memory import LiveBoard
-from auto_cogs import AutoCogs, GameMouse
+from auto_cogs import AutoCogs, GameMouse, verified
 
 HERE = Path(__file__).resolve().parent
 LAB = HERE if (HERE/'data/lab-layout.json').exists() else HERE.parent/'lab'
@@ -322,8 +324,9 @@ class CogGuide(Guide):
         self.viewport=None
         self.live=False
         self.auto=AutoCogs(GameMouse(user))
-        self.key_edges=set()
-        self.held=set()
+        self.hotkeys=SimpleQueue()
+        self.end_keys=Event()
+        self.notice_until=0
         self.use_memory=tk.BooleanVar(value=True)
         self.capture=mss.MSS() if hasattr(mss,'MSS') else mss.mss()
         root.title(TITLE+' · Шестерёнки')
@@ -331,7 +334,7 @@ class CogGuide(Guide):
         tk.Label(root,text='Шестерёнки',bg='#101e31',fg='white',
                  font=('Segoe UI',15,'bold')).pack(pady=8)
         tk.Label(root,text='Скопируй код после расчёта на сайте и начни с исходной доски.\n'
-                 'Перетаскивай 1 → 2. В режиме «Память» шаги и отмены сверяются с игрой.\n'
+                 'Дождись «Готов к F8». Персонажи и шестерёнки сверяются автоматически.\n'
                  'Если страница не определилась, нажми Ctrl + номер открытой страницы.\n'
                  'Ctrl + ↑ скрыть / показать. В режиме «Экран» Ctrl + → / ← листают шаги.',
                  bg='#101e31',fg='white',justify='left').pack(padx=18,pady=6)
@@ -346,17 +349,17 @@ class CogGuide(Guide):
         tk.Label(root,textvariable=self.status,bg='#101e31',fg='#58ead7',
                  font=('Segoe UI',11)).pack(pady=12)
         self.make_window()
-        self.poll_hotkeys()
+        Thread(target=self.poll_hotkeys,daemon=True).start()
         self.tick()
 
     def poll_hotkeys(self):
-        # Catch short taps between frame captures. The main tick validates focus.
+        # Tk can be busy resizing a frame. Only sample F8 and Esc.
         held={k for k in (119,27) if user.GetAsyncKeyState(k)&0x8000}
-        if held-self.held:
-            self.key_window=user.GetForegroundWindow()
-            self.key_edges.update(held-self.held)
-        self.held=held
-        self.key_timer=self.root.after(18,self.poll_hotkeys)
+        while not self.end_keys.wait(.015):
+            current={k for k in (119,27) if user.GetAsyncKeyState(k)&0x8000}
+            if current-held:
+                self.hotkeys.put((user.GetForegroundWindow(),monotonic(),current-held))
+            held=current
 
     def stop_reader(self):
         if self.auto.state:
@@ -381,9 +384,10 @@ class CogGuide(Guide):
         rect=game_rect(hwnd) if hwnd else None
         keys={i for i in (37,38,39,27,*range(49,57)) if user.GetAsyncKeyState(i)&0x8000}
         hot=set()
-        if self.key_edges and self.key_window==hwnd:
-            hot.update(self.key_edges)
-        self.key_edges.clear()
+        while not self.hotkeys.empty():
+            window,at,edges=self.hotkeys.get()
+            if window==hwnd and (self.auto.state or monotonic()-at<.6):
+                hot.update(edges)
         start=rect and self.visible and 119 in hot and not self.auto.state and 27 not in keys and 27 not in hot
         if self.auto.state and (not rect or 119 in hot or 27 in keys or 27 in hot):
             self.auto.stop('Авто остановлено')
@@ -392,13 +396,15 @@ class CogGuide(Guide):
         if 38 in pressed:
             self.visible=not self.visible
         found=None
-        snapshot=self.reader.current() if self.reader else None
+        memory=self.use_memory.get()
+        snapshot=self.reader.current() if memory and self.reader else None
         if rect and self.visible:
             x,y,w,h=rect
             # In live mode the screen only establishes viewport geometry and
             # checks periodically that the workbench is still on screen.
             action_due=self.auto.state in ("ready","press") and monotonic()>=self.auto.next_at
-            if (not start and not action_due and self.live and snapshot and snapshot[2] and self.viewport
+            if (not start and not action_due and memory and self.viewport
+                    and (not self.auto.state or self.live and snapshot and snapshot[2])
                     and self.viewport[0]==rect and monotonic()<self.viewport[1]):
                 found=self.viewport[2]
             else:
@@ -413,7 +419,7 @@ class CogGuide(Guide):
             self.bar,(left,top,w,h),_=found
             bind=next((k-48 for k in pressed if 49<=k<=56),0)
             drag=bool(user.GetAsyncKeyState(1)&0x8000)
-            if self.use_memory.get():
+            if memory:
                 pid=wt.DWORD()
                 user.GetWindowThreadProcessId(hwnd,ct.byref(pid))
                 if self.reader and self.reader.parent!=pid.value:
@@ -421,25 +427,34 @@ class CogGuide(Guide):
                     snapshot=None
                 if not self.reader:
                     self.reader=LiveBoard(pid.value,t.original,t.moves)
-            self.live=bool(snapshot and t.observe_live(snapshot,bind,drag))
-            if not self.live:
-                t.observe(bind,drag)
-            if self.live:
-                t.status='Память · '+t.status
+                self.reader.resume()
+                self.live=t.sync_memory(snapshot,bind,drag,self.reader.searching)
             else:
-                t.status=('Сверяю с игрой · ' if self.reader and self.reader.searching else 'Экран · ')+t.status
-            if not self.live and (37 in pressed or (39 in pressed and t.allowed)):
-                t.move(-1 if 37 in pressed else 1)
-                t.status='Сверяю доску…'
+                self.live=False
+                t.observe(bind,drag)
+                t.status='Экран · '+t.status
+                if 37 in pressed or (39 in pressed and t.allowed):
+                    t.move(-1 if 37 in pressed else 1)
+                    t.status='Сверяю доску…'
             viewport=(x+left,y+top,w,h)
-            if start and not drag:
-                self.auto.start(hwnd,viewport,t,snapshot if self.live else None)
+            if start:
+                self.notice_until=monotonic()+3
+                if drag:
+                    self.auto.stop('F8 · отпусти мышь и нажми снова')
+                elif memory and not snapshot:
+                    self.auto.stop('F8 · дождись «Готов к F8»')
+                else:
+                    self.auto.start(hwnd,viewport,t,snapshot if self.live else None)
+            if self.auto.message.startswith('F8 ·') and monotonic()>self.notice_until:
+                self.auto.message=''
             if self.auto.state:
                 self.auto.tick(hwnd,viewport,t,snapshot if self.live else None)
             if self.auto.state:
                 t.status='АВТО · F8 / Esc стоп · '+t.status
             elif self.auto.message:
                 t.status=self.auto.message+' · '+t.status
+            elif self.live and (t.view or t.page_hint) and not drag and verified(t,snapshot):
+                t.status='Готов к F8 · '+t.status
             if not self.win.winfo_viewable():
                 self.win.geometry('%dx%d%+d%+d'%(w,h,x+left,y+top))
                 self.win.deiconify()
@@ -455,8 +470,11 @@ class CogGuide(Guide):
             self.win.withdraw()
             if self.auto.state:
                 self.auto.stop("Авто остановлено · доска не найдена")
-            if self.reader and (not rect or not self.visible):
-                self.stop_reader()
+            if self.reader:
+                self.reader.pause()
+                self.viewport=None
+                self.live=False
+                t.pending=None
             if t:
                 t.allowed=False
                 t.after=t.stable=0
@@ -554,7 +572,7 @@ def switch(root,mode,plan=None):
     if old:
         root.after_cancel(old.timer)
         if isinstance(old,CogGuide):
-            root.after_cancel(old.key_timer)
+            old.end_keys.set()
             old.stop_reader()
         old.capture.close()
     for child in root.winfo_children():
@@ -603,4 +621,5 @@ if __name__=='__main__':
         root.mainloop()
     finally:
         if isinstance(root.guide,CogGuide):
+            root.guide.end_keys.set()
             root.guide.stop_reader()

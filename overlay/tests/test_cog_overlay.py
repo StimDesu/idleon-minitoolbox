@@ -188,6 +188,52 @@ class TestCogs(unittest.TestCase):
         with patch('cog_memory.CogMap.refs',return_value=None):
             self.assertEqual(panel_page(board,words,(57).to_bytes(4,'little')),0)
 
+    def test_memory_gap_handles_player_chain_without_manual_input(self):
+        self.plan[1][2]=self.plan[1][3]=-1
+        self.plan[2]=[[1,2],[1,3],[1,4],[1,5]]
+        self.plan[3]={'1':[100,0,0],'2':[1,0,0],'3':[2,0,0],'4':[40,0,0],'5':[50,0,0]}
+        t=self.tracker()
+        ids={1:101,2:-1,3:-2,4:104,5:105}
+        values={i:t.stats[i] for i in ids}
+        def refresh():
+            for _ in range(2):
+                self.assertTrue(t.sync_memory((ids.copy(),values.copy(),1),0,False,False))
+        refresh()
+        self.assertEqual(t.view,(1,2))
+        self.assertFalse(t.sync_memory(None,0,False,True))
+        self.assertIsNone(t.view)
+        self.assertFalse(t.allowed)
+        self.assertNotIn('Ctrl',t.status)
+        for a,b in t.moves[:3]:
+            ids[a],ids[b]=ids[b],ids[a]
+            values[a],values[b]=values[b],values[a]
+        refresh()
+        self.assertEqual(t.index,3)
+        self.assertEqual(t.view,(1,5))
+        self.assertFalse(t.allowed)
+        self.assertEqual(t.stats[4],[-2,0,0])
+
+    def test_reconnect_after_many_swaps_uses_untouched_cells(self):
+        self.plan[2]=[[i,108] for i in range(80)]
+        self.t=self.tracker()
+        self.cells[:80]=[3]*80
+        self.show(1)
+        self.assertIsNone(self.t.locate(Image.new('RGB',(960,540))))
+
+    def test_stop_while_search_suspended(self):
+        from cog_memory import ScanGate
+        from threading import Thread
+        gate=ScanGate()
+        gate.paused.set()
+        result=[]
+        thread=Thread(target=lambda:result.append(gate.is_set()),daemon=True)
+        thread.start()
+        thread.join(.03)
+        self.assertFalse(result)
+        gate.set()
+        thread.join(1)
+        self.assertEqual(result,[True])
+
     def test_invalid(self):
         for move in ([96,0],[1,228],[108,124],[0,0]):
             self.plan[2]=[move]

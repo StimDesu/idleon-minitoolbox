@@ -1,4 +1,4 @@
-const overlayArchive="../overlay/overlay.zip?v=cog4";
+const overlayArchive="../overlay/overlay.zip?v=cog5";
 
 // The guide only needs sprites, slot indices and base stats for moved cogs and reference slots. No profile, player names or auth.
 function cogOverlayCode(inventory, steps, save={}) {

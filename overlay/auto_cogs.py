@@ -74,9 +74,12 @@ class AutoCogs:
         self.message=message
 
     def start(self,hwnd,rect,t,snapshot):
+        if not snapshot:
+            return self.stop('F8 · включи сверку по памяти игры')
+        if not snapshot[2]:
+            return self.stop('F8 · жду номер страницы запаса')
         if not verified(t,snapshot) or not (t.page_hint or t.view):
-            self.stop('Для F8 нужен свежий план и режим «Память»')
-            return
+            return self.stop('F8 · дождись подтверждения доски')
         cells=t.cells.copy()
         for a,b in t.moves[t.index:]:
             if (a<96<=b and cells[a]==-1) or (b<96<=a and cells[b]==-1):
@@ -106,8 +109,16 @@ class AutoCogs:
             raise
 
     def step(self,hwnd,rect,t,snapshot,now):
-        if (hwnd,rect)!=(self.hwnd,self.rect) or not snapshot or not snapshot[2]:
-            return self.stop('Остановлено · нет подтверждения окна или страницы')
+        if (hwnd,rect)!=(self.hwnd,self.rect):
+            return self.stop('Остановлено · изменилось окно')
+        if not snapshot or not snapshot[2]:
+            # On release the game can briefly replace its UI records. No
+            # further input until the original action is fully confirmed.
+            if self.state=='wait' and now<self.deadline:
+                return
+            if self.state=='turn' and now<self.turn_deadline:
+                return
+            return self.stop('Остановлено · нет подтверждения страницы')
         # A late second page event may arrive even after the pointer has
         # moved to the next source. Discard its coordinates before pressing.
         if self.turns and self.state in ('turn','ready','press'):

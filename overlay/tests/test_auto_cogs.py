@@ -113,6 +113,19 @@ class AutoTest(unittest.TestCase):
         self.assertIsNone(self.a.state)
         self.mouse.press.assert_not_called()
 
+    def test_missing_sample_after_mouse_up_does_not_repeat_input(self):
+        self.advance(2)
+        self.sync(2)
+        self.advance(5)
+        self.assertEqual(self.a.state,'wait')
+        self.snapshot=None
+        self.advance(2)
+        self.assertEqual(self.mouse.press.call_count,2)
+        self.swap(1,123,2)
+        self.advance()
+        self.assertEqual(self.a.state,'ready')
+        self.assertEqual(self.t.index,1)
+
     def test_no_blind_retry(self):
         self.advance(15)
         self.assertIsNone(self.a.state)
