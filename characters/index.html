@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../shared/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Characters · IdleOn miniToolBox</title>
+<link rel="icon" href="../img/characters.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="gear.css">
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="row"><a href="../#home">IdleOn miniToolBox</a>
+    <div class="lang row"><button data-lang="en">EN</button><button data-lang="ru">RU</button></div>
+    <button class="theme-btn" type="button" data-theme-btn></button>
+  </header>
+  <div class="row heading">
+    <h1 data-i="title"></h1>
+    <div class="tabs row"><button data-tab="gear" data-i="gear"></button><button data-tab="cards" data-i="cards"></button></div>
+  </div>
+  <section id="import" class="box">
+    <form class="row" id="nickForm"><input type="text" id="nick" required pattern="[A-Za-z0-9_\-]{2,30}"><button data-i="load"></button></form>
+    <textarea id="save" spellcheck="false" aria-label="JSON"></textarea>
+    <div class="row"><button id="go" class="primary" data-i="read"></button><label class="file"><span data-i="file"></span><input id="file" type="file" accept=".json,.txt,application/json,text/plain"></label></div>
+  </section>
+  <section id="msg" role="status" class="box"></section>
+  <section class="box" id="team" hidden>
+    <div class="row bulk">
+      <strong id="counter"></strong>
+      <button id="all" data-i="all"></button>
+      <button id="none" data-i="none"></button>
+      <label class="row"><span data-i="group"></span><select id="groupGoal"></select></label>
+    </div>
+    <div id="roster"></div>
+    <small class="muted" data-i="autoInfo"></small>
+  </section>
+  <div id="empty" class="box" data-i="empty" hidden></div>
+  <section id="gear" hidden></section>
+  <section id="cards" hidden></section>
+</main>
+<script src="../shared/profile.js"></script>
+<script src="../shared/hat-data.js"></script>
+<script src="../shared/portraits.js"></script>
+<script src="gear-data.js"></script>
+<script src="gear.js"></script>
+<script src="cards-data.js"></script>
+<script src="../account/src/cards.js"></script>
+<script src="cards.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

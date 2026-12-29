@@ -2,7 +2,7 @@
 const CardPlan=(()=>{
  const mastery={1:[24,25,33,34],3:[27,28,36,37],4:[30,31,39,45],6:[32,40,41,75],7:[53,57,58],9:[52,54,55],19:[97,98,99]};
  const normalize=x=>String(x).replaceAll("_"," ").trim().toLowerCase();
- function read(chars,get,n,list){
+ function read(chars,get,n,list,groups=D.cardGroups){
    const counts=get("Cards0");
    if(!counts||typeof counts!=="object")return null;
    const boosted=i=>new Set(String(get("OptLacc",i)||"").split(","));
@@ -14,7 +14,7 @@ const CardPlan=(()=>{
    }
    if(n("UpgVault",44)>0)passive.add(12);
    const pool=[],auto=[];
-   const sets=D.cardGroups.map((group,id)=>{
+   const sets=groups.map((group,id)=>{
      let total=0,owned=0;
      for(const card of group.cards){
        const qty=Number(counts[card.id])||0;
@@ -95,3 +95,4 @@ const CardPlan=(()=>{
  }
  return {read,pick,jobFor};
 })();
+if(typeof module!=="undefined"&&module.exports)module.exports=CardPlan;

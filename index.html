@@ -7,6 +7,7 @@
 <title>IdleOn miniToolBox</title>
 <meta name="description" content="Small Legends of Idleon tools in one place: anvil craft planner, cooking planner, stat finder, item guide, cog optimizer, lab route, star chart. One account, EN/RU.">
 <link rel="icon" href="img/craft.png">
+<link rel="stylesheet" href="dashboard/dashboard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{
@@ -94,14 +95,17 @@ button{font:500 13px var(--body);cursor:pointer;border-radius:6px}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #ffcb45;outline-offset:2px}
 
 /* home */
-.home{max-width:1180px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:grid;gap:22px}
+.home{max-width:1180px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.home>h2{font:700 21px var(--display);margin:4px 0 -6px}
+.home{overflow-anchor:none;scroll-margin-top:var(--hh)}
+.hero .row{margin-top:16px}
 .hero h1{font-family:var(--display);font-size:clamp(26px,4vw,40px);margin:0 0 6px;letter-spacing:.01em;text-wrap:balance}
 .hero h1 span{color:var(--gold)}
 .hero p{margin:0;color:var(--muted);max-width:70ch;font-size:15px}
 .status{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .status b{font-family:var(--display);font-size:16px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
-.card{display:grid;grid-template-columns:72px 1fr;gap:4px 14px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 14px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s;overflow-wrap:anywhere}
 .card:hover{border-color:var(--gold)}
 @media (prefers-reduced-motion:no-preference){.card:hover{transform:translateY(-2px)}}
 .card .ico{grid-row:1/4;width:72px;height:72px;display:grid;place-items:center;background:#1d2233;border-radius:8px}
@@ -198,19 +202,32 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
   <section class="hero">
     <h1>IdleOn <span>mini</span>ToolBox</h1>
     <p data-i="hero"></p>
+    <div class="row"><button id="welcomeLogin" class="btn" data-i="connect"></button><button id="welcomeFile" class="ghost" data-i="import"></button></div>
   </section>
-  <div class="status" id="status"></div>
+  <div id="dashboard"></div>
+  <h2 data-i="tools"></h2>
   <div class="cards" id="cards"></div>
   <p class="foot" data-i="foot"></p>
 </main>
 <div id="frames" class="frames" hidden></div>
 
 <script src="shared/login.js?v=4"></script>
+<script src="shared/profile.js"></script>
+<script src="dashboard/reminders.js"></script>
+<script src="dashboard/board.js"></script>
+<script src="dashboard/icons.js"></script>
+<script src="dashboard/dashboard.js"></script>
 <script>
 // Every tool lives in a folder of this repository and is served next to the hub, so the hub can reach
 // into each tool's page: hide its own header, hand it the account and switch its language.
 // The same works in a local preview (python -m http.server in the repository root).
 const TOOLS = [
+  { id:"characters", icon:"characters.svg", url:"characters/", hashNick:true,
+    langKey:"ch-lang", hide:".wrap > header, #import",
+    nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
+    en:{ name:"Characters", desc:"Plan equipment, crafts and upgrade stones across your roster. Choose cards and sets by activity." },
+    ru:{ name:"Персонажи", desc:"Снаряжение, общий план крафта и камни улучшения. Подбор карт и наборов под занятие каждого героя." },
+    tags:["nick","raw","enru"] },
   { id:"account", icon:"account.png", url:"account/", hashNick:true,
     langKey:"aa-lang", srcKey:"aa-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
@@ -286,27 +303,25 @@ const LINKS = [
 ];
 const T = {
   en: {
-    home:"Home", tools:"Tools", acct_title:"Account for all tools", use_nick:"Use username", nick_ph:"IdleOn username",
+    home:"Dashboard", tools:"Tools", acct_title:"Account for all tools", use_nick:"Use username", nick_ph:"IdleOn username",
     nick_hint:'The profile you published on <a href="https://www.idleonefficiency.com" target="_blank" rel="noopener">idleonefficiency.com</a>; it is only as fresh as your last publish.',
     or:"or raw save JSON", raw_ph:"Raw game JSON (IdleOn Efficiency → Raw data)", use_raw:"Use this save", open:"Open file…", forget:"Forget",
     acct_note:"Stored only in this browser. Every tool you open here gets the same account.",
     no_acct:"No account", m_nick:n=>`Username ${n} set for all tools.`, m_raw:"Save set for all tools.", m_bad:"This is not JSON.", m_forgot:"Account removed.",
-    hero:"Small tools for Legends of Idleon in one place. Set your account once in the top right corner, then switch between tools: each one gets your save and language automatically.",
-    st_none:"No account yet: open the account button in the top right to enter a username or paste a raw save.",
-    st_nick:n=>`Account: <b>${n}</b> (published profile)`, st_raw:n=>`Account: <b>raw save</b>${n ? `, ${n} characters` : ""}`,
+    hero:"Connect your save once to see daily and weekly tasks, plan gear and choose cards for every character. All tools share the same profile.",
+    connect:"Sign in with Google",import:"Username or save JSON",
     t_nick:"username", t_raw:"raw JSON", t_enru:"EN / RU", t_ru:"RU", t_steam:"Steam mod",
     ext:"Open in a new tab", loading:"Loading…",
     foot:'All tools live in one repository: <a href="https://github.com/StimDesu/idleon-minitoolbox" target="_blank" rel="noopener">idleon-minitoolbox</a>. Each one also opens on its own page. Legends of Idleon and its art belong to Lavaflame2; these are unofficial fan tools.'
   },
   ru: {
-    home:"Главная", tools:"Инструменты", acct_title:"Аккаунт для всех инструментов", use_nick:"Взять по нику", nick_ph:"Ник в IdleOn",
+    home:"Ежедневник", tools:"Инструменты", acct_title:"Аккаунт для всех инструментов", use_nick:"Взять по нику", nick_ph:"Ник в IdleOn",
     nick_hint:'Берётся профиль, опубликованный на <a href="https://www.idleonefficiency.com" target="_blank" rel="noopener">idleonefficiency.com</a>: он свежий на момент последней публикации.',
     or:"или raw JSON сохранения", raw_ph:"Raw JSON игры (IdleOn Efficiency → Raw data)", use_raw:"Взять это сохранение", open:"Открыть файл…", forget:"Забыть",
     acct_note:"Хранится только в этом браузере. Каждый инструмент здесь получает один и тот же аккаунт.",
     no_acct:"Нет аккаунта", m_nick:n=>`Ник ${n} задан для всех инструментов.`, m_raw:"Сохранение задано для всех инструментов.", m_bad:"Это не JSON.", m_forgot:"Аккаунт удалён.",
-    hero:"Небольшие инструменты для Legends of Idleon в одном месте. Задайте аккаунт один раз в правом верхнем углу и переключайтесь между инструментами: каждый сам получит сохранение и язык.",
-    st_none:"Аккаунт не задан: нажмите кнопку аккаунта справа вверху, чтобы ввести ник или вставить raw-сохранение.",
-    st_nick:n=>`Аккаунт: <b>${n}</b> (опубликованный профиль)`, st_raw:n=>`Аккаунт: <b>raw-сохранение</b>${n ? `, персонажей ${n}` : ""}`,
+    hero:"Подключите сохранение, чтобы увидеть дела на день и неделю, спланировать крафт и подобрать карты для каждого персонажа. Все инструменты получат один и тот же профиль.",
+    connect:"Войти через Google",import:"Ник или JSON сохранения",
     t_nick:"ник", t_raw:"raw JSON", t_enru:"EN / RU", t_ru:"RU", t_steam:"мод для Steam",
     ext:"Открыть в новой вкладке", loading:"Загрузка…",
     foot:'Все инструменты живут в одном репозитории: <a href="https://github.com/StimDesu/idleon-minitoolbox" target="_blank" rel="noopener">idleon-minitoolbox</a>. Каждый открывается и на своей странице. Legends of Idleon и её графика принадлежат Lavaflame2; это неофициальные фанатские инструменты.'
@@ -325,7 +340,6 @@ const frames = {};        // tool id -> iframe
 let view = "home";
 
 const toolUrl = t => t.url + (acct?.cloud?"?sync=1":"") + (t.hashNick && acct && acct.nick ? "#" + encodeURIComponent(acct.nick) : "");
-const charCount = raw => { try { let o = JSON.parse(raw); if (o.data && !o.ChestOrder) o = o.data; let n = 0; while (("Lv0_" + n) in o) n++; return n; } catch(e){ return 0; } };
 
 // ---------- tool glue (same origin only) ----------
 function prepStorage(t){
@@ -484,7 +498,9 @@ function render(){
   $("#acctName").textContent = acct?.cloud ? "IdleOn" : acct ? (acct.nick || "raw JSON") : L.no_acct;
   $("#acctBtn").setAttribute("aria-label",L.acct_title);
   $("#acctBtn").title=L.acct_title;
-  $("#status").innerHTML = !acct ? `<span class="note">${L.st_none}</span>` : acct.cloud ? `<span>IdleOn · Google · ${charCount(acct.raw)} ${lang==="ru"?"перс.":"characters"}</span>` : acct.nick ? `<span>${L.st_nick(esc(acct.nick))}</span>` : `<span>${L.st_raw(charCount(acct.raw))}</span>`;
+  $(".hero").hidden=!!acct;
+  if(view==="home"||!acct) Dashboard.update(acct,lang,TOOLS);
+  else Dashboard.suspend(acct);
   const tag = k => `<span class="tag${k === "nick" || k === "raw" ? " ok" : ""}">${L["t_" + k]}</span>`;
   $("#cards").innerHTML = TOOLS.map(t => `<a class="card" href="#${t.id}" data-go="${t.id}"><span class="ico"><img class="px" src="img/${t.icon}" alt=""></span><h2>${esc(t[lang].name)}</h2><p>${esc(t[lang].desc)}</p><div class="tags">${t.tags.map(tag).join("")}</div></a>`).join("")
     + LINKS.map(t => `<a class="card" href="${t.href}" target="_blank" rel="noopener"><span class="ico"><img class="px" src="img/${t.icon}" alt=""></span><h2>${esc(t[lang].name)} ↗</h2><p>${esc(t[lang].desc)}</p><div class="tags">${t.tags.map(tag).join("")}</div></a>`).join("");
@@ -503,7 +519,11 @@ function focusAdvice(id,args){
     const retry=()=>setTimeout(apply,100);
     if(!doc)return retry();
     let target;
-    if(id==="masterclass"&&/^[0123]$/.test(args[0])){
+    if(id==="characters"&&["gear","cards"].includes(args[0])){
+      const show=frames[id].contentWindow.showCharacterTab;
+      if(!show)return retry();
+      show(args[0]);
+    }else if(id==="masterclass"&&/^[0123]$/.test(args[0])){
       const b=doc.querySelector('button[data-tab="'+args[0]+'"]');
       if(!b)return retry();
       b.click();doc.querySelector('[data-view="0"]')?.click();
@@ -552,6 +572,7 @@ function setAccount(a, msgKey, arg){
   showMsg(msgKey, arg);
   reloadFrames();
   render();
+  if(view==="home")window.scrollTo(0,0);
 }
 function showMsg(key, arg, err){ const v = L[key]; $("#msg").className = "msg" + (err ? " err" : ""); $("#msg").textContent = key ? (typeof v === "function" ? v(arg) : v) : ""; }
 $("#acctBtn").addEventListener("click", e => { e.stopPropagation(); $("#loginPanel").hidden=true;
@@ -562,6 +583,8 @@ $("#nickForm").addEventListener("submit", e => { e.preventDefault(); const n = $
 $("#useRaw").addEventListener("click", () => { const t = $("#raw").value.trim(); try { JSON.parse(t); } catch(e){ showMsg("m_bad", null, true); return; } setAccount({ raw: t }, "m_raw"); $("#raw").value = ""; });
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; if (f) f.text().then(t => { $("#raw").value = t; $("#useRaw").click(); }); e.target.value = ""; });
 $("#forget").addEventListener("click", () => setAccount(null, "m_forgot"));
+$("#welcomeLogin").onclick=e=>{e.stopPropagation();$("#loginBtn").click()};
+$("#welcomeFile").onclick=e=>{e.stopPropagation();$("#acctBtn").click()};
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("tb-lang", lang); render(); setToolLang(); }));
 let loginState={state:"idle"},pendingSave=null,receivedAt=null,appliedAt=null;
 let missingRoster=false;

@@ -6,6 +6,9 @@ Paste your Legends of Idleon save and see every constellation (A-1 … F-9) in o
 
 The page picks English or Russian from your browser language; the EN/RU switch in the corner overrides it.
 
+The chart starts empty until the hub supplies a profile, you open a username link or you load a save.
+There is no bundled profile. The standalone chart does not read or write a separate cached save.
+
 ## What the page shows
 
 | Mark | Meaning |

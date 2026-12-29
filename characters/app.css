@@ -1,0 +1,60 @@
+:root{
+  --bg:#f3f4f8; --panel:#ffffff; --panel2:#f7f8fb; --ink:#1b1f33; --muted:#666c86; --line:#dcdfea;
+  --gold:#b98200; --gold-bg:#fff1c7; --ok:#1f8a55; --ok-bg:#d9f2e4; --bad:#c4391a;
+  --head:#151a30; --head-ink:#e6e8f4; --head-muted:#9097b3; --head-line:#262c48;
+  --display:"Chakra Petch",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  --hh:62px; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1020; --panel:#151a30; --panel2:#11162a; --ink:#e6e8f4; --muted:#9097b3; --line:#262c48;
+  --gold:#ffcb45; --gold-bg:#3b3112; --ok:#5fd394; --ok-bg:#143326; --bad:#ff8a6b;
+  --head:#0a0d1a; --head-line:#20263f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1020; --panel:#151a30; --panel2:#11162a; --ink:#e6e8f4; --muted:#9097b3; --line:#262c48;
+  --gold:#ffcb45; --gold-bg:#3b3112; --ok:#5fd394; --ok-bg:#143326; --bad:#ff8a6b;
+  --head:#0a0d1a; --head-line:#20263f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
+[hidden]{display:none!important}
+img.px{image-rendering:pixelated}
+button{font:500 13px var(--body);cursor:pointer;border-radius:6px}
+
+
+.wrap{max-width:1280px;margin:auto;padding:20px 16px 50px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.wrap>header a{color:inherit;margin-right:auto;font:700 18px var(--display)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.heading{justify-content:space-between}
+h1{font:700 26px var(--display);margin:0}
+button,select,input,textarea,.file{max-width:100%;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font:500 13px var(--body)}
+button,select,.file,summary,input[type=checkbox]{cursor:pointer}
+button:hover,select:hover,.file:hover{border-color:var(--gold)}
+button[aria-pressed=true],.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs{gap:4px;padding:4px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
+.tabs button{border:0;font-size:14px;padding:8px 16px}
+input[type=checkbox]{accent-color:var(--ok);width:17px;height:17px;flex:none;margin:0}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.box{min-width:0;border:1px solid var(--line);background:var(--panel);padding:14px;border-radius:12px}
+#team,#import{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+textarea{resize:vertical;min-height:60px;font:12px var(--mono)}
+#msg,#empty{text-align:center;padding:32px 16px}
+.bulk label{margin-left:auto}
+.bulk strong{margin-right:6px}
+#roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(192px,100%),1fr));gap:8px}
+.member{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);background:var(--panel2);border-radius:9px;border:1px solid var(--line);padding:0 9px 9px}
+.member:has(:checked){border-color:color-mix(in srgb,var(--ok) 44%,var(--line))}
+.member:not(:has(:checked)) .who,.member:not(:has(:checked)) .face{opacity:.55}
+.member label{cursor:pointer;display:flex;align-items:center;gap:5px}
+.face{display:block;width:65px;height:65px;margin-left:-7px;flex:none;image-rendering:pixelated}
+.who{display:grid;min-width:0;flex:1}
+.who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{font-size:12px;color:var(--muted)}
+.member select{width:100%;padding:5px 6px}
+.muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+small.muted{font-size:13px}
+@media(max-width:700px){.bulk label{margin-left:0}.wrap{padding:12px 8px 32px}.box{padding:10px}
+#roster{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.member{padding:0 6px 6px}
+.face{display:none}.member label{min-height:57px}.member select{font-size:12px}
+.tabs button{padding:8px 10px}.who small{font-size:11px}}
+@media(max-width:359px){#roster{grid-template-columns:1fr}.face{display:block}}

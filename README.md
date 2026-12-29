@@ -2,13 +2,20 @@
 
 **Live page: https://stimdesu.github.io/idleon-minitoolbox/**
 
-Small Legends of Idleon tools in one repository, under one header. Set the account (IdleOn Efficiency username or
-raw save JSON) and the language once; every tool gets them.
+Small Legends of Idleon tools in one repository, under one header. Sign in, enter a published IdleOn Efficiency
+username or import a save JSON once. The dashboard and tools use that profile and language.
+
+[Ежедневник](https://stimdesu.github.io/idleon-minitoolbox/#home) показывает дела на день, неделю и накопленные
+ресурсы. Кнопка «Настроить» открывает закрепление, скрытие и добавление своих задач. Настройки хранятся в браузере.
+[Снаряжение и камни](https://stimdesu.github.io/idleon-minitoolbox/#characters/gear) и
+[карты](https://stimdesu.github.io/idleon-minitoolbox/#characters/cards) рассчитываются для выбранных персонажей.
 
 [Вспомогательный оверлей](overlay/) объединяет лабораторию и шестерёнки. [Скачать для Windows](https://stimdesu.github.io/idleon-minitoolbox/overlay/overlay.zip)
 
 | Folder | Tool | Page |
 |---|---|---|
+| [dashboard/](dashboard/) | Daily and weekly tasks, reset timers, collections and local reminders | [Home](https://stimdesu.github.io/idleon-minitoolbox/#home) |
+| [characters/](characters/) | Shared gear and upgrade stone budgets, activity-based decks and card sets | [Characters](https://stimdesu.github.io/idleon-minitoolbox/#characters) |
 | [account/](account/) | Account Advisor, cross-world priorities, talent transfers and save comparison | [/account/](https://stimdesu.github.io/idleon-minitoolbox/account/) |
 | [craft/](craft/) | Craft Planner: anvil crafts, materials, forge smelting | [/craft/](https://stimdesu.github.io/idleon-minitoolbox/craft/) |
 | [masterclass/](masterclass/) | MasterClass Advisor, class upgrades, resources and talent comparisons | [/masterclass/](https://stimdesu.github.io/idleon-minitoolbox/masterclass/) |
@@ -28,7 +35,7 @@ The tools used to live in their own repositories; they were moved here with `git
 
 - `index.html` (the hub) opens each tool in a frame from its folder. Same origin, so the hub hides the tool's own
   header, fills in the username or save and switches the language (`TOOLS` list in `index.html`).
-- Every tool also works on its own page: `/<folder>/`; `/<folder>/#Username` loads a profile.
+- The dashboard is part of the hub. Individual tools also work on their own pages at `/<folder>/`. Most accept `/<folder>/#Username` for a published profile.
 - One GitHub Pages workflow (`.github/workflows/pages.yml`) publishes the whole repository as is. Built pages
   (`<folder>/index.html`) are committed, so there is no build step on the server.
 - Every page has EN / RU and a light / dark theme switch (`shared/theme.js`, one choice for all pages; Cogtimizer keeps its own look).
