@@ -2,17 +2,33 @@
 
 Open the [gear planner](https://stimdesu.github.io/idleon-minitoolbox/#characters/gear) or [card planner](https://stimdesu.github.io/idleon-minitoolbox/#characters/cards) in the hub. Select the characters to include. Auto reads each AFKtarget from the save. You can override an activity per character or for the whole selection. Activity overrides stay in this browser under a key derived from the first character. Unnamed rosters use session-only choices. Importing JSON into the standalone planner does not save another copy.
 
+## Reading the forecast
+
+The browser builds a fresh snapshot on every hub save update or JSON import. It reads current equipment and upgrades, obols, talent levels, available account bonuses, card ranks, chips and sets. PVStatList anchors the four saved primary stats when present. New gear and card bonuses enter the flat, equipment, percent and post-percent groups of TotalStats. An unexplained difference in the starting stat stays in the flat component. The combined column evaluates the full loadout in one pass.
+
+Combat uses maximum normal hit damage, with separate base, percent and total groups, their diminishing returns, weapon power, class stat, speed, HP, MP and final multipliers. The two AFK combat options target damage or AFK rate. Mining, chopping, catching, fishing, trapping, worship, lab, cooking and spelunking use skill efficiency. Divinity has fixed AFK rate, so its forecast uses meditation EXP/h including the expected double-EXP claim. Drop, defence, accuracy, coin and EXP estimates reuse Stat Finder. Crystal cards prioritize spawn and loot with the drop multiplier shown separately. Dungeons offer card recommendations only.
+
+These are projections. The save does not fully describe live buffs, lab connectivity, some late account multipliers or special forms. The model omits some dynamic bonuses, including parts of Caverns, Tome, research, meal upgrades, voting and event systems. Damage excludes crit rolls, hit timing, skill coefficients and map-specific exceptions. Skill efficiency alone cannot predict items per hour. Relative gains can also differ from the game near caps and breakpoints.
+
+For a closer absolute comparison enter the in-game current maximum hit or skill efficiency with the saved loadout. Calibration preserves the estimated ratio above the formula's fixed offset. This assumes any missing factors stay constant. The number applies only to the same character and metric and is cleared by new save data.
+
 ## Gear and upgrade stones
 
 - The plan covers eight worn slots. It reads EquipOrder, EMm0, chest and bag quantities and modifiers, class, level, the highest Smithing level, anvil tabs and known recipes. All selected characters share one stock pool. An unselected character's bag still counts. Their worn items are never allocated.
-- Each candidate gets a weighted score for the activity. The slot breakdown shows the weights, changes, trade-offs and recipe. The algorithm allocates the largest available gain first and recalculates against remaining stock. It may miss a better combination. The default replacement threshold is five points. Empty slots accept smaller gains.
+- The planner tests each slot against the current character and ranks the modeled relative gain. It allocates the largest available gain first and rechecks remaining stock. A greedy plan can miss a stronger combination. The default replacement threshold is 0.1%. Empty slots accept smaller gains.
 - The next recipe may consume the replaced item. Disable that option to keep worn gear. Special gear is protected by default. Modified spare equipment can be worn and is excluded from ingredients. The optional deficit plan shows missing materials for currently unlocked recipes. Closest future goals use remaining inventory individually and are outside the budget.
 - Stones are a separate step, limited by inventory and available slots. Default settings use main-stat stones and hold them when the next replacement consumes the item and each ingredient is at least 80% ready. The expected number of hits accounts for attempts ending when all slots fill. The displayed budget is an estimate, with one stone type per piece. It excludes risky and special stones. The guild bonus is included. Check the Gambit toggle if its base-point estimate differs from your account.
-- Scoring does not simulate final DPS, set synergies, attack timing or all account effects. The normal gear model does not evaluate dungeon equipment. The planner makes no in-game changes.
+- Stones use expected successful applications and the mean of random stat rolls. Each slot shows the estimated effect of the replacement and stones separately. The planner makes no in-game changes.
+
+## Sending a craft plan
+
+Select all or a subset of characters and use the batch button below the totals. Each character also has a button for their own recipes. Only the final craft targets and relevant reservations cross into the Craft Planner. It expands recipes itself and checks the current save before crediting worn ingredients. Modified spares and equipment reserved to wear stay out of the ingredient pool.
+
+Manual orders remain separate. By default a new transfer replaces the previous suggestions. Turn on the keep option to accumulate other slots. Sending the same slot twice updates it. The planner remembers the targets per named roster and recomputes quantities on refresh. Re-send to choose new targets after an upgrade. No save data is added to the URL.
 
 ## Cards
 
-The shared Account Advisor rules calculate card levels, set ranks, passive unlocks and Lab chips. The optimizer assigns owned cards to doubled and ordinary slots by dynamic programming for one of 19 goals. It keeps existing assignments on ties. The target set is scored separately. The comparison shows the selected cards' own effects and losses, before most account multipliers. Actual hourly gains depend on the map, caps and other bonuses.
+The shared Account Advisor rules calculate card levels, set ranks, passive unlocks and Lab chips. Cards display the in-game border for their star level. For modeled activities the search starts with the current deck on the proposed gear. It tests full decks after individual swaps, moves to doubled slots and set changes, keeping ties in place. Spare passive or empty slots can receive secondary bonuses. This is a local search. The individual card change compares just that swap on the current loadout. The separate card column includes the new set. Bonus priorities remain for dungeons, crystal mobs and incomplete saves.
 
 ## Update
 
@@ -21,6 +37,9 @@ Refresh the Item Guide and Account Advisor data and atlases first. The card extr
 ```
 python characters/gear_extract.py --game "<game folder>"
 python characters/cards_extract.py "<game folder>"
+python characters/skills_extract.py --game "<game folder>"
+python characters/build.py
+python craft/build.py
 python account/build.py
-node --test characters/*.test.js account/tests/*.test.js
+node --test characters/*.test.js craft/tests/*.test.js account/tests/*.test.js
 ```

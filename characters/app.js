@@ -23,6 +23,85 @@
   const activities=CardsOptimizer.activities;
   const isGoal=id=>activities.some(a=>a.id===id);
   const goal=p=>overrides[p.index]||CardsOptimizer.detectActivity(save,p.index);
+  const observed=new Map();
+  function forecasts(context){
+    const ru=lang==="ru", box=$("#impact");
+    const fmt=v=>Impact.format(v,ru);
+    const note=(v)=>'<strong class="'+(v>0?'ok':v<0?'bad':'muted')+'">'+Impact.percent(v,ru)+'</strong>';
+    const title=t("Прогноз по занятию","Activity forecast");
+    const headers=t(["Персонаж","Показатель","Сейчас","Вещи¹","Карты²","Вместе","Прирост"],
+      ["Character","Metric","Now","Gear¹","Cards²","Combined","Change"]);
+    const rows=[],edit=[];
+    for(const p of players){
+      if(!selected.has(p.index))continue;
+      const id=goal(p), m=context.engine.forPlayer(p,id);
+      const activity=esc(context.activityNames[id]), name=esc(p.name);
+      const first='<th scope="row">'+name+'<small>'+activity+'</small></th>';
+      if(!m){
+        rows.push('<tr>'+first+'<td colspan="6">'+(id==="dungeon"?t("Доступен подбор карт подземелья","Dungeon deck only"):t("Недостаточно данных","Insufficient data"))+'</td></tr>');
+        continue;
+      }
+      const gear=context.gearRows.filter(r=>r.player.index===p.index);
+      const deck=context.cardPlan?.plans.find(q=>q.player.index===p.index);
+      const current=m.compare(), withGear=m.compare(gear);
+      const withCards=deck?.impact;
+      const both=withCards?m.compare(gear,deck.plannedCards,deck.plannedSet):withGear;
+      const detail=v=>v.toLocaleString(ru?"ru":"en",{maximumFractionDigits:4});
+      const cell=r=>r?'<td title="'+detail(r.after)+'">'+note(r.percent)+'</td>':'<td>—</td>';
+      const label=Impact.label(m,ru);
+      rows.push('<tr data-hero="'+p.index+'">'+first+'<td>'+label+(m.observed?' *':'')+'</td>'+
+        '<td title="'+detail(m.before)+'">'+fmt(current.before)+'</td>'+cell(gear.length?withGear:null)+cell(withCards)+
+        '<td title="'+detail(both.after)+'"><b>'+fmt(both.after)+'</b></td><td>'+note(both.percent)+
+        '<small title="'+detail(both.delta)+'">'+(both.delta>0?'+':'')+fmt(both.delta)+'</small></td></tr>');
+      if(m.kind==="damage"||m.kind==="skill"){
+        edit.push('<label>'+name+' · '+(m.kind==="skill"?activity:label)+
+          '<input type="text" autocomplete="off" data-anchor="'+m.anchor+'" data-min="'+m.offset+'" value="'+
+          (m.observed||'')+'" placeholder="≈ '+fmt(m.raw)+'"></label>');
+      }
+    }
+    const opened=box.querySelector("details")?.open;
+    const folded=box.querySelector(".forecast-body")?.hidden || false;
+    box.innerHTML='<div class="row"><strong>'+title+'</strong><small class="muted">'+
+      t("≈ Оценка по формулам игры","≈ Game formula estimate")+'</small><button type="button" aria-controls="forecastBody"></button></div>'+
+      '<div class="forecast-body" id="forecastBody">'+
+      '<div class="gear-table"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
+      rows.join("")+'</tbody></table></div><small class="muted">'+
+      t("¹ Снаряжение со средним результатом камней. ² Карты с набором. Итог пересчитывается для обеих замен сразу. Для боя показан максимум обычного удара без крита. Оценка может отличаться из-за временных эффектов и неполных данных о бонусах аккаунта.",
+        "¹ Gear with expected stone results. ² Cards and set. The combined result is recalculated from both changes. Combat uses maximum normal non-critical hit. Temporary effects and incomplete account bonuses can affect these estimates.")+'</small>'+
+      (edit.length?'<details '+(opened?'open':'')+'><summary>'+t("Уточнить по значению из игры","Adjust using in-game values")+'</summary>'+
+      '<small class="muted">'+t("Введи текущий максимальный урон или эффективность при тех же вещах и картах. Подойдут 1,25e9, 1.25B или 1250000000. Звёздочка означает ручную базу. Скрытые множители считаются постоянными. Новое сохранение сбросит эти поля.",
+      "Enter current maximum damage or efficiency with the saved gear and cards. Examples include 1.25e9, 1.25B or 1250000000. An asterisk marks a manual baseline. Hidden multipliers are treated as constant. A new save clears these fields.")+
+      '</small><form id="calibrate"><div>'+edit.join("")+'</div><div class="row"><button class="primary">'+t("Применить","Apply")+
+      '</button><button type="reset">'+t("Сбросить","Reset")+'</button></div></form></details>':'')+'</div>';
+    const fold=box.querySelector("[aria-controls]"),body=$("#forecastBody");
+    function collapse(value){
+      body.hidden=value;
+      fold.setAttribute("aria-expanded",String(!value));
+      fold.textContent=value?t("Показать","Show"):t("Свернуть","Collapse");
+    }
+    fold.onclick=()=>collapse(!body.hidden);
+    collapse(folded);
+    box.querySelectorAll("tbody td").forEach(td=>{td.dataset.label=headers[td.cellIndex]});
+    const form=$("#calibrate");
+    if(form){
+      form.oninput=e=>e.target.setCustomValidity("");
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const updates=new Map();
+        for(const input of form.querySelectorAll("input")){
+          const value=input.value.trim(), v=Impact.parseAmount(value);
+          if(value && !(v>Number(input.dataset.min))){
+            input.setCustomValidity(t("Нужно число больше ","Enter a number above ")+input.dataset.min);
+            input.reportValidity();return;
+          }
+          updates.set(input.dataset.anchor,v);
+        }
+        updates.forEach((v,k)=>v?observed.set(k,v):observed.delete(k));
+        plan();
+      };
+      form.onreset=e=>{e.preventDefault();observed.clear();plan()};
+    }
+  }
   function options(value){
     return activities.map(a=>`<option value="${a.id}" ${value===a.id?"selected":""}>${esc(a[lang])}</option>`).join("");
   }
@@ -65,11 +144,22 @@
       $("[data-tab="+id+"]").setAttribute("aria-pressed",tab===id);
       $("#"+id).hidden=!active || id!==tab;
     }
+    $("#impact").hidden=!active;
     if(!active)return;
-    const context={save,players,lang,selected:[...selected],activities:Object.fromEntries(players.map(p=>[p.index,goal(p)])),
+    const context={save,players,lang,observed,selected:[...selected],activities:Object.fromEntries(players.map(p=>[p.index,goal(p)])),
       activityNames:Object.fromEntries(activities.map(a=>[a.id,a[lang]]))};
-    const engine=tab==="gear"?GearOptimizer:CardsOptimizer;
-    engine.render($("#"+tab),context);
+    context.cardState=CardsOptimizer.read(save,players);
+    context.engine=Impact.create(context);
+    context.onGear=result=>{
+      context.gearRows=result.rows;
+      context.cardPlan=CardsOptimizer.calculate(context);
+      forecasts(context);
+    };
+    if(tab==="gear")GearOptimizer.render($("#gear"),context);
+    else{
+      context.onGear(GearOptimizer.optimize(context,GearOptimizer.settings($("#gear"))));
+      CardsOptimizer.render($("#cards"),context);
+    }
   }
   function render(){
     document.documentElement.lang=lang;
@@ -87,6 +177,8 @@
   }
   function clear(){
     save=null;players=[];profile=null;selected.clear();overrides={};
+    observed.clear();
+    $("#impact").replaceChildren();
     for (const id of ["gear","cards"]){
       const section=$("#"+id);
       section.replaceWith(section.cloneNode(false));
@@ -110,6 +202,7 @@
         const all=selected.size===players.length;
         selected=new Set(next.map(p=>p.index).filter(i=>all || selected.has(i)));
       }
+      observed.clear();
       save=data;players=next;status="";
     }catch{clear();status="bad"}
     render();

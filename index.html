@@ -225,8 +225,8 @@ const TOOLS = [
   { id:"characters", icon:"characters.svg", url:"characters/", hashNick:true,
     langKey:"ch-lang", hide:".wrap > header, #import",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
-    en:{ name:"Characters", desc:"Plan equipment, crafts and upgrade stones across your roster. Choose cards and sets by activity." },
-    ru:{ name:"Персонажи", desc:"Снаряжение, общий план крафта и камни улучшения. Подбор карт и наборов под занятие каждого героя." },
+    en:{ name:"Characters", desc:"Estimate damage and skill efficiency with new gear, stones and decks. Send selected recipes to Craft Planner." },
+    ru:{ name:"Персонажи", desc:"Прогноз урона и эффективности навыков при смене вещей, камней и карт. Перенос рецептов в план крафта." },
     tags:["nick","raw","enru"] },
   { id:"account", icon:"account.png", url:"account/", hashNick:true,
     langKey:"aa-lang", srcKey:"aa-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
@@ -425,12 +425,34 @@ function openTool(t){
     f = document.createElement("iframe");
     f.title = t[lang].name;
     f.src = toolUrl(t);
-    f.addEventListener("load", () => { if (f.src !== "about:blank") glue(t, f); });
+    f.addEventListener("load", () => {
+      if (f.src === "about:blank")return;
+      glue(t,f);
+      if(t.id==="craft")deliverGearCraft(f);
+    });
     $("#frames").appendChild(f);
     frames[t.id] = f;
   }
   for (const id in frames) frames[id].hidden = id !== t.id;
   refreshTool(t,f);
+  if(t.id==="craft")deliverGearCraft(f);
+}
+// A one-shot transfer works for a freshly opened planner and a cached frame.
+// The usual hub import supplies its save. No profile data goes in the hash.
+let gearRequest=null;
+function openGearCraft(source,request){
+  if(view!=="characters" || frames.characters?.contentWindow!==source || !acct ||
+    frames.characters.dataset.acct!==acctKey())return false;
+  gearRequest={account:acct,request};
+  location.hash="craft";
+  return true;
+}
+function deliverGearCraft(f){
+  if(!gearRequest || view!=="craft" || f!==frames.craft ||
+      typeof f.contentWindow.receiveGearPlan!=="function" || f.dataset.acct!==acctKey())return;
+  const {account,request}=gearRequest;
+  gearRequest=null;
+  if(account===acct || (account.cloud && acct?.cloud)) f.contentWindow.receiveGearPlan(request);
 }
 function reloadFrames(){
   for (const id in frames) {
@@ -551,6 +573,7 @@ function focusAdvice(id,args){
 }
 function route(){
   const [id, ...args] = (location.hash.slice(1) || "home").split("/");
+  if(id!=="craft")gearRequest=null;
   const t = TOOLS.find(x => x.id === id);
   if(pendingSave&&view!==id){applyCloud();return}
   view = t ? id : "home";

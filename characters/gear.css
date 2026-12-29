@@ -28,7 +28,8 @@
 .gear-change{flex:1 1 auto;min-width:0}
 .gear-item,.gear-chip,.gear-stone{display:inline-flex;align-items:center;gap:6px;max-width:100%}
 .gear-stone{flex:0 0 22%;color:var(--gold)}
-.gear-score{font:600 13px var(--mono);text-align:right;color:var(--ok);flex:0 0 56px}
+.gear-score{font:600 13px var(--mono);text-align:right;color:var(--ok);flex:0 0 86px;white-space:nowrap}
+.gear-result{font-size:13px;font-variant-numeric:tabular-nums}
 .gear-detail{border-top:1px solid var(--line);padding:14px;background:var(--panel2);border-radius:0 0 12px 12px;font-size:13px}
 .gear-info{gap:4px}
 .gear-chip{border-radius:6px;border:1px solid var(--line);padding:0 8px 0 4px;background:var(--panel);font-size:13px}

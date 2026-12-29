@@ -15,7 +15,7 @@ username or import a save JSON once. The dashboard and tools use that profile an
 | Folder | Tool | Page |
 |---|---|---|
 | [dashboard/](dashboard/) | Daily and weekly tasks, reset timers, collections and local reminders | [Home](https://stimdesu.github.io/idleon-minitoolbox/#home) |
-| [characters/](characters/) | Shared gear and upgrade stone budgets, activity-based decks and card sets | [Characters](https://stimdesu.github.io/idleon-minitoolbox/#characters) |
+| [characters/](characters/) | Damage and skill efficiency forecasts, equipment, stones, decks and craft transfers | [Characters](https://stimdesu.github.io/idleon-minitoolbox/#characters) |
 | [account/](account/) | Account Advisor, cross-world priorities, talent transfers and save comparison | [/account/](https://stimdesu.github.io/idleon-minitoolbox/account/) |
 | [craft/](craft/) | Craft Planner: anvil crafts, materials, forge smelting | [/craft/](https://stimdesu.github.io/idleon-minitoolbox/craft/) |
 | [masterclass/](masterclass/) | MasterClass Advisor, class upgrades, resources and talent comparisons | [/masterclass/](https://stimdesu.github.io/idleon-minitoolbox/masterclass/) |

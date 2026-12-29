@@ -99,6 +99,15 @@ label.chk{font-size:13px;display:inline-flex;gap:6px;align-items:center;cursor:p
 
 /* plan */
 .plan{display:grid;gap:5px}
+#gearPlan{display:grid;gap:6px;border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;background:var(--panel2)}
+#gearPlan strong{margin-inline-end:auto}
+.gear-item{display:flex;align-items:center;gap:7px;line-height:1.3}
+.gear-item>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.gear-item small{display:block;color:var(--muted)}
+.gear-item b{font:600 13px var(--mono)}
+.gear-item button{padding:4px}
+.gear-used{color:var(--gold);font-size:12px}
+.gear-stale{color:var(--bad);font-size:13px}
 .pl{display:grid;grid-template-columns:72px minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;padding:4px 6px;background:var(--panel2);border:1px solid var(--line);border-radius:6px}
 .pl .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl .nm small{display:block;color:var(--muted);font-size:11.5px}
@@ -237,6 +246,7 @@ details.card>summary .note{flex:1 1 300px}
         <h2 id="h-plan" data-i="plan"></h2>
         <button id="clear" type="button" class="ghost" data-i="clear"></button>
       </div>
+      <div id="gearPlan" hidden></div>
       <div class="plan" id="plan"></div>
       <div class="opts">
         <label class="chk"><input type="checkbox" id="expand" checked><span data-i="opt_expand"></span></label>
@@ -296,6 +306,8 @@ details.card>summary .note{flex:1 1 300px}
   <p class="foot" data-i="foot"></p>
 </div>
 <div id="tip" hidden></div>
+<script src="../shared/profile.js"></script>
+<script src="src/gear.js"></script>
 <script>
 const D = __DATA__;
 const T = {
@@ -427,30 +439,36 @@ let plan = []; try { plan = JSON.parse(store.get("cp-plan") || "[]").filter(p =>
 let tabSel = +(store.get("cp-tab") || 0) || 0;
 let lastMsg = null;
 let oilSel = "";
+let gearSlots=[], gearKey=null, waitingGear=null, gearError=false;
 
 // ---------- save ----------
 function addInv(map, order, qty){
-  if (!Array.isArray(order) || !Array.isArray(qty)) return;
-  order.forEach((id, i) => { const q = Number(qty[i]) || 0; if (id && id !== "Blank" && id !== "LockedInvSpace" && q > 0) map[id] = (map[id] || 0) + q; });
+  if (!order || !qty || typeof order!=="object") return;
+  for(const i of Object.keys(order)){
+    const id=order[i], q=Number(qty[i])||0;
+    if (/^\d+$/.test(i) && id && id !== "Blank" && id !== "LockedInvSpace" && q>0) map[id]=(map[id]||0)+q;
+  }
 }
 function parseSave(text){
-  let o = JSON.parse(text.trim()), names = null;
-  if (o && o.data && typeof o.data === "object" && !("ChestOrder" in o)) { names = o.charNames || o.playerNames; o = o.data; }
-  if (!o || !("ChestOrder" in o || "AnvilCraftStatus" in o)) throw new Error("nokey");
+  const o = ToolboxProfile.parse(text);
+  if (!("ChestOrder" in o || "AnvilCraftStatus" in o || "Lv0_0" in o)) throw new Error("nokey");
   const A = k => o[k] == null ? null : asArr(o[k]);
-  names = names || A("playerNames");
-  const stor = {}, inv = {}, forge = {};
+  const names=A("playerNames")||A("charNames")||A("CharacterNames");
+  const stor = {}, inv = {}, forge = {}, parts={}, invParts={};
   addInv(stor, A("ChestOrder"), A("ChestQuantity"));
+  CraftGear.safeParts(A("ChestOrder"),A("ChestQuantity"),A("CMm"),D.items,parts);
   const chars = [];
-  for (let n = 0; ("Lv0_" + n) in o; n++) {
+  for (let n=0;n<30;n++) {
+    if (!("Lv0_"+n in o)) continue;
     const lv = A("Lv0_" + n) || [];
     addInv(inv, A("InventoryOrder_" + n), A("ItemQTY_" + n));
+    CraftGear.safeParts(A("InventoryOrder_"+n),A("ItemQTY_"+n),A("IMm_"+n),D.items,invParts);
     const num = m => { const r = {}; if (m && typeof m === "object") for (const k in m) r[k] = Number(m[k]) || 0; return r; };
-    chars.push({ name: (names && names[n]) || null, smith: Number(lv[2]) || 0, bags: num(A("InvBagsUsed_" + n)), cap: num(A("MaxCarryCap_" + n)) });
+    chars.push({ index:n, equipped:asArr(A("EquipOrder_"+n)?.[0]), name: (names && names[n]) || null, smith: Number(lv[2]) || 0, bags: num(A("InvBagsUsed_" + n)), cap: num(A("MaxCarryCap_" + n)) });
   }
   const fo = A("ForgeItemOrder") || [], fq = A("ForgeItemQty") || [];
   addInv(forge, fo, fq);
-  const anvil = (A("AnvilCraftStatus") || []).map(asArr);
+  const anvil = A("AnvilCraftStatus") || [];
   const flv = A("ForgeLV") || [], gem = A("GemItemsPurchased") || [], bribe = A("BribeStatus") || [];
   let oil = "";                     // the double-bar oil used most in the forge right now
   const oc = {}; for (let s = 1; s < fo.length; s += 3) if (D.oils[fo[s]] && D.oils[fo[s]].eff === "DoubleBarsForge") oc[fo[s]] = (oc[fo[s]] || 0) + 1;
@@ -462,12 +480,12 @@ function parseSave(text){
   const tabs = o.CYAnvilTabsOwned == null ? D.tabs.length : Math.max(1, Number(o.CYAnvilTabsOwned) || 1);
   const brimN = Number(gem[104]) || 0;
   const chest = {}; { const c = A("InvStorageUsed"); if (c && typeof c === "object") for (const k in c) chest[k] = Number(c[k]) || 0; }
-  return { chars, stor, inv, forge, anvil, slots, tabs, chest, known:{fExtra:flv[4]!=null,fBribe:bribe[9]!=null,fBrim:gem[104]!=null&&!brimN}, brimN, extra: Math.round(Number(flv[4]) || 0), brim: brimN > 0, bribe: Number(bribe[9]) === 1, oil };
+  return { profile:ToolboxProfile.key(o), chars, parts, invParts, stor, inv, forge, anvil, slots, tabs, chest, known:{fExtra:flv[4]!=null,fBribe:bribe[9]!=null,fBrim:gem[104]!=null&&!brimN}, brimN, extra: Math.round(Number(flv[4]) || 0), brim: brimN > 0, bribe: Number(bribe[9]) === 1, oil };
 }
 const bestSmith = () => acct && acct.chars.length ? Math.max(...acct.chars.map(c => c.smith)) : null;
 function known(e){                 // this anvil entry's recipe is found (AnvilCraftStatus >= 0)
   if (!acct) return true;
-  const row = acct.anvil[e.t]; return Array.isArray(row) && Number(row[e.k]) >= 0;
+  const row=asArr(acct.anvil[e.t]); return row?.[e.k]!=null && Number(row[e.k])>=0;
 }
 const tabOpen = t => !acct || acct.tabs > t;   // CYAnvilTabsOwned: tabs opened by using "Anvil Tab N" items
 const unlocked = r => R[r.id].all.some(known);
@@ -486,6 +504,8 @@ function owned(){
 function compute(){
   const own = owned(), expand = $("#expand").checked;
   const planQ = {}; plan.forEach(p => planQ[p.id] = (planQ[p.id] || 0) + p.q);
+  const gear=CraftGear.budget(gearSlots,acct,own,$("#useInv").checked,D.items);
+  for(const [id,entries] of gear.groups)planQ[id]=(planQ[id]||0)+entries.length;
   const crafts = Object.assign({}, planQ);
   let demand = {};
   for (let it = 0; it < 40; it++) {
@@ -494,17 +514,17 @@ function compute(){
     if (!expand) break;
     let changed = false;
     for (const m in demand) if (R[m]) {
-      const want = (planQ[m] || 0) + Math.max(0, demand[m] - (own[m] || 0));
+      const want = (planQ[m] || 0) + Math.max(0, demand[m] - (gear.stock[m] || 0));
       if ((crafts[m] || 0) !== want) { crafts[m] = want; changed = true; }
     }
     for (const m in crafts) if (!(m in planQ) && !(m in demand)) { delete crafts[m]; changed = true; }
     if (!changed) break;
   }
   const rows = Object.keys(demand).map(id => {
-    const need = demand[id], have = own[id] || 0, made = expand && R[id] ? (crafts[id] || 0) - (planQ[id] || 0) : 0;
+    const need = demand[id], have = gear.stock[id] || 0, made = expand && R[id] ? (crafts[id] || 0) - (planQ[id] || 0) : 0;
     return { id, need, have, made, miss: Math.max(0, need - have - made) };
   });
-  return { own, planQ, crafts, rows };
+  return { own, planQ, crafts, rows, gear };
 }
 function forgeMult(){
   const ex = Math.max(0, Number($("#fExtra").value) || 0), oil = D.oils[oilSel];
@@ -562,9 +582,81 @@ function renderGrid(own, planQ){
       + `</button>`;
   }).join("");
 }
+// The manual plan remains editable and independent of the character selections.
+function rememberGear(){
+  if(!gearSlots.some(s=>s.craft))gearSlots=[];
+  if(!gearKey)return;
+  if(gearSlots.length)store.set(gearKey,JSON.stringify(gearSlots));
+  else store.del(gearKey);
+}
+function gearAccount(live){
+  const key=acct?.profile?"cp-gear-v1:"+acct.profile:null;
+  if(!live||key!==gearKey){
+    gearKey=key;
+    gearSlots=[];
+    gearError=false;
+    try{
+      const cached=key && JSON.parse(store.get(key));
+      if(Array.isArray(cached))gearSlots=CraftGear.merge([],cached,R,D.items);
+    }catch{}
+  }
+  if(acct && waitingGear){
+    const req=waitingGear;
+    waitingGear=null;
+    importGear(req);
+  }
+}
+function importGear(request){
+  gearError=!!(request.profile && acct.profile && request.profile!==acct.profile);
+  if(!gearError){
+    gearSlots=CraftGear.merge(request.keep?gearSlots:[],request.slots,R,D.items);
+    rememberGear();
+  }
+  requestAnimationFrame(()=>$("#h-plan").scrollIntoView({block:"start"}));
+}
+window.receiveGearPlan=request=>{
+  if(!Array.isArray(request?.slots))return;
+  if(!acct){waitingGear=request;return}
+  importGear(request);
+  renderAll();
+};
+function renderGear(gear){
+  const el=$("#gearPlan"), t=(ru,en)=>lang==="ru"?ru:en;
+  el.hidden=!gearSlots.length && !gearError;
+  if(el.hidden){el.replaceChildren();return}
+  const byIndex=new Map((acct?.chars||[]).map(c=>[c.index,c.name||"#"+(c.index+1)]));
+  const rows=[];
+  for(const [id,entries] of gear.groups){
+    const counts=new Map();
+    for(const entry of entries)counts.set(entry.player,(counts.get(entry.player)||0)+1);
+    const names=[...counts].map(([i,q])=>esc(byIndex.get(i)||"#"+(i+1))+(q>1?" ×"+q:"")).join(", ");
+    const warning=!usable(R[id])?L.locked_r:R[id].lv>bestSmith()?L.need_lv({lv:R[id].lv,best:bestSmith()}):"";
+    rows.push(`<div class="gear-item">${icon(id)}
+      <div data-item="${esc(id)}">${esc(nm(id))}<small>${names}</small>${warning?`<span class="gear-stale">${esc(warning)}</span>`:""}</div><b>×${entries.length}</b>
+      <button type="button" class="x" data-drop="${esc(id)}" aria-label="${t("Убрать","Remove")} ${esc(nm(id))}">×</button></div>`);
+  }
+  const used=Object.entries(gear.worn).map(([id,q])=>esc(nm(id))+" ×"+q).join(", ");
+  el.innerHTML=`<div class="row"><strong>${t("Из персонажей","From Characters")} · ${gear.total}</strong><button class="ghost" type="button" data-drop="*">${t("Убрать рекомендации","Remove suggestions")}</button></div>
+    ${gearError?`<div class="gear-stale">${t("Профиль сменился. Повторите перенос.","Profile changed. Send the plan again.")}</div>`:""}
+    ${gear.done?`<div class="note">${t("Уже надето, исключено","Already equipped, excluded")} · ${gear.done}</div>`:""}
+    ${gear.changed?`<div class="gear-stale">${t("Надетые вещи изменились. Проверьте рецепты.","Worn gear changed. Review the recipes.")}</div>`:""}
+    ${rows.join("")}
+    ${used?`<div class="gear-used">${t("В рецепты пойдут надетые вещи","Recipes will consume worn items")} · ${used}</div>`:""}
+    ${gear.total?`<p class="note">${t("Запасные вещи с улучшениями и вещи для переодевания не расходуются. Ручные заказы прибавляются к рекомендациям.",
+      "Upgraded spares and reserved gear are excluded from ingredients. Manual orders count in addition to the suggestions.")}</p>`:""}
+    ${gear.total && (!$("#expand").checked||!$("#useInv").checked)?`<div class="gear-stale">${t("Для полного расчёта включите крафт деталей и учёт инвентарей.","Enable subcrafts and inventories for the full calculation.")}</div>`:""}`;
+}
+$("#gearPlan").onclick=event=>{
+  const id=event.target.closest("[data-drop]")?.dataset.drop;
+  if(!id)return;
+  gearSlots=id==="*"?[]:gearSlots.filter(s=>s.craft!==id);
+  gearError=false;
+  rememberGear();renderAll();
+};
 function renderPlan(res){
+  renderGear(res.gear);
   const best = bestSmith();
-  if (!plan.length) { $("#plan").innerHTML = `<p class="note">${L.plan_empty}</p>`; }
+  if (!plan.length) { $("#plan").innerHTML = res.gear.total?"":`<p class="note">${L.plan_empty}</p>`; }
   else $("#plan").innerHTML = plan.map((p, i) => {
     const r = R[p.id], warn = [];
     if (best != null && r.lv > best) warn.push(L.need_lv({ lv: r.lv, best }));
@@ -577,7 +669,7 @@ function renderPlan(res){
   let n = 0, xp = 0, lv = 0;
   for (const id in res.crafts) { const c = res.crafts[id]; n += c; xp += c * R[id].xp; lv = Math.max(lv, R[id].lv); }
   const miss = res.rows.filter(r => r.miss > 0).length, ready = res.rows.length - miss;
-  $("#summary").innerHTML = plan.length ? `<span>${L.sum_crafts}: <b>${fmt(n)}</b></span><span>${L.sum_xp}: <b>${fmt(xp)}</b></span><span>${L.sum_lv}: <b>${lv}</b></span>`
+  $("#summary").innerHTML = (plan.length||res.gear.total) ? `<span>${L.sum_crafts}: <b>${fmt(n)}</b></span><span>${L.sum_xp}: <b>${fmt(xp)}</b></span><span>${L.sum_lv}: <b>${lv}</b></span>`
     + `<span>${L.sum_ready}: <b>${ready}/${res.rows.length}</b></span>` : "";
 }
 function renderNeeds(res){
@@ -799,7 +891,7 @@ $("#plan").addEventListener("click", e => {
   savePlan(); renderAll();
 });
 $("#plan").addEventListener("change", e => { const i = e.target.dataset.qi; if (i == null) return; plan[+i].q = Math.max(1, Math.floor(+e.target.value) || 1); savePlan(); renderAll(); });
-$("#clear").addEventListener("click", () => { plan = []; savePlan(); renderAll(); });
+$("#clear").addEventListener("click", () => { plan = []; gearSlots=[]; gearError=false; rememberGear(); savePlan(); renderAll(); });
 $("#q").addEventListener("input", () => { const r = compute(); renderGrid(r.own, r.planQ); });
 $("#rq").addEventListener("input", () => renderRes(owned()));
 for (const id of ["showAll","expand","useInv","useForge","onlyMissing","resZero","fBrim","fBribe"]) {
@@ -832,6 +924,7 @@ function syncForge(a){
 function setAccount(a){
   forgeOverrides.clear();
   acct = a;
+  gearAccount(false);
   syncForge(a);
   if (a) { oilSel = a.oil;
     const saved=ToolPrefs.read("craft");
@@ -847,6 +940,7 @@ const forgeOverrides=new Set();
 for(const id of forgeInputs)$("#"+id).addEventListener("input",()=>forgeOverrides.add(id));
 window.refreshToolbox=text=>{
   acct=parseSave(text);
+  gearAccount(true);
   syncForge(acct);
   if(!forgeOverrides.has("fOil"))oilSel=acct.oil;
   renderAll();
@@ -896,7 +990,19 @@ ToolPrefs.watch("craft",()=>acct?({
 }):({...ToolPrefs.read("craft"),...ToolPrefs.fields(searches)}));
 applyLang();
 const hashNick = decodeURIComponent(location.hash.slice(1)), savedNick = store.get("cp-nick");
-if (isNick(hashNick)) loadNick(hashNick);
+if(new URLSearchParams(location.search).get("from")==="characters" && window.opener){
+  let incoming;
+  try { incoming=window.opener.GearTransfer?.take(window); } catch {}
+  window.opener=null;
+  if(incoming){
+    lang=incoming.lang;
+    applyLang();
+    if(load(JSON.stringify(incoming.save)))window.receiveGearPlan(incoming.request);
+  }
+  history.replaceState(null,"",location.pathname);
+}
+else if (isNick(hashNick)) loadNick(hashNick);
+else if (window.parent!==window) { /* Wait for the hub. Ignore any unrelated standalone save. */ }
 else if (store.get("cp-src") === "nick" && savedNick) loadNick(savedNick);
 else { const s = store.get("cp-save"); if (s) load(s, "ok_saved"); }
 </script>

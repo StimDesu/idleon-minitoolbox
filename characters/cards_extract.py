@@ -1,4 +1,5 @@
 """Rebuild after account/extract.py: python characters/cards_extract.py "<game folder>"."""
+import gzip
 import json
 import re
 import sys
@@ -6,9 +7,19 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root.parent / "shared"))
-from gamecode import literal, read_game
+from gamecode import Assets, literal, read_game
 
-game, _ = read_game(sys.argv[1])
+game, pak = read_game(sys.argv[1])
+assets = Assets(game, pak)
+# The game draws no overlay at level 1. Its frame sits 6px left and 4px above the 56x72 card.
+for stars in range(1, 7):
+    entry = assets.ent[f"assets/data/CardEquipBorder{stars}.png"]
+    start = entry["position"]
+    png = pak[start:start+entry["length"]]
+    if png.startswith(b"\x1f\x8b"):
+        png = gzip.decompress(png)
+    assert png.startswith(b"\x89PNG")
+    (root / f"frame-{stars}.png").write_bytes(png)
 account = json.loads((root.parent / "account/src/data.json").read_text("utf8"))
 names = json.loads((root.parents[1] / "IdleOn-Rusificator/translation/monsters.json").read_text("utf8"))
 groups = account["cardGroups"]

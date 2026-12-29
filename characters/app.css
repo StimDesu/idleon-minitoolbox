@@ -52,6 +52,34 @@ textarea{resize:vertical;min-height:60px;font:12px var(--mono)}
 .who small{font-size:12px;color:var(--muted)}
 .member select{width:100%;padding:5px 6px}
 .muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#impact{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.forecast-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#impact>div>strong{font-size:16px;margin-right:auto}
+#impact th small,#impact td small{display:block;color:var(--muted);font-size:12px}
+#impact tbody th:first-child{color:var(--ink);font-weight:600;max-width:180px;overflow-wrap:anywhere}
+#impact tbody th small{font-weight:400}
+#impact tbody td{font-variant-numeric:tabular-nums}
+#impact tbody tr:hover{background:var(--panel2)}
+#impact summary{font-weight:600;color:var(--gold)}
+#calibrate,#calibrate label,#calibrate>div:first-child{display:grid;gap:6px;min-width:0}
+#calibrate{gap:12px;margin-top:8px;font-size:13px}
+#calibrate>div:first-child{grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px}
+#calibrate label{overflow-wrap:anywhere;align-content:end}
+@media(max-width:780px){
+  #impact .gear-table table,#impact .gear-table tbody{display:block}
+  #impact .gear-table thead{display:none}
+  #impact .gear-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding:8px 0}
+  #impact .gear-table tbody tr :is(td,th){border:0;padding:2px 3px;text-align:left;overflow-wrap:anywhere;white-space:normal}
+  #impact .gear-table tr th:first-child{grid-column:span 2;max-width:none}
+  #impact .gear-table td:nth-child(2){font-size:12px;color:var(--muted);text-align:right}
+  #impact .gear-table td:nth-child(7){grid-area:2/3;text-align:right}
+  #impact .gear-table td:nth-child(6){grid-area:2/2}
+  #impact .gear-table td:nth-child(4),#impact .gear-table td:nth-child(5){grid-row:3}
+  #impact .gear-table td:nth-child(n+3):before{content:attr(data-label);display:block;font-size:12px;color:var(--muted)}
+  #impact .gear-table td:nth-child(7) small{display:none}
+  #impact .gear-table tr td[colspan]{grid-column:1/-1;text-align:left}
+  #impact>.row small{order:3;flex-basis:100%}
+}
 small.muted{font-size:13px}
 @media(max-width:700px){.bulk label{margin-left:0}.wrap{padding:12px 8px 32px}.box{padding:10px}
 #roster{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.member{padding:0 6px 6px}

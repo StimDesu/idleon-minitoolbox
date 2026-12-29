@@ -1,12 +1,13 @@
 // Read-only deck planning. Both pages use the same card and set rules from Account Advisor.
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports)
-    module.exports = factory(require("./cards-data.js"), require("../account/src/cards.js"));
-  else root.CardsOptimizer = factory(CardsCatalog, CardPlan);
-})(globalThis, (catalog, cardPlan) => {
+    module.exports = factory(require("./cards-data.js"), require("../account/src/cards.js"),require("./impact"));
+  else root.CardsOptimizer = factory(CardsCatalog, CardPlan, Impact);
+})(globalThis, (catalog, cardPlan, Impact) => {
   "use strict";
   const activities = [
-    ["afk", "АФК-бой", "AFK combat"],
+    ["afk", "АФК-бой · урон", "AFK combat · damage"],
+    ["afkrate", "АФК-бой · процент АФК", "AFK combat · AFK rate"],
     ["fight", "Активный бой", "Active combat"],
     ["drop", "Дроп", "Drops"],
     ["classxp", "Опыт класса в активном бою", "Active class EXP"],
@@ -77,6 +78,7 @@
     const skill = {46:5, 47:1.5, 84:2, 50:1, 48:.5, 82:.8};
     const skillSets = {2:1, 5:5, 3:.4, 10:.8};
     switch (activity) {
+      case "afkrate":
       case "afk": return [{...battle, 43:9, 47:2, 80:5, 42:1.8, 96:5}, {7:8, 8:2, 12:1.4}];
       case "drop": return [{...battle, 10:10, 101:25, 12:.5}, {13:1, 12:1}];
       case "classxp": return [{...battle, 44:6, 100:14, 20:4}, {9:3, 12:1, 0:player.level < 50 ? 1 : 0}];
@@ -154,11 +156,69 @@
     return result;
   }
 
-  function plan(state, player, activity) {
+  // Score complete decks. Search changes of set, single-card replacements and moves
+  // between doubled and regular slots. Start with the worn deck and keep it on ties.
+  function optimizeDeck(state, player, metric, gearRows) {
+    const {deck}=player, {pool, multiplier}=state, equipped=deck.equipped;
+    const relevant={
+      damage:[1,2,3,4,5,6,7,8,9,18,19,29,42,48,82,96],skill:[5,7,9,24,27,30,32,57,82,84,98],
+      drop:[2,10,82,101],accuracy:[2,5,6,7,9,17,23,82],defence:[15,26],afkrate:[43],divinity:[47],
+      money:[5,7,9,11,82],classxp:[2,44,82,100],skillxp:[50]
+    }[metric.kind];
+    const candidates=[...pool.values()].filter(c=>relevant.includes(c.stat));
+    const loadout=metric.loadout(gearRows);
+    const measure=(ids,set)=>metric.evaluate(metric.project(loadout,metric.fromDeck(ids),set?{[set.id]:set.value}:{}));
+    let ids=equipped.slice(), set=state.sets[deck.current], value=measure(ids,set);
+    const baseline=value;
+    for(let round=0;round<deck.slots*2+2;round++){
+      let next=null;
+      function consider(proposed,target){
+        const v=measure(proposed,target);
+        if(v>value+Math.abs(value)*1e-12){
+          value=v;
+          next={ids:proposed,set:target};
+        }
+      }
+      for(const choice of state.sets)if(choice.lv && choice!==set)consider(ids,choice);
+      const positions=ids.map((_,i)=>i).sort((a,b)=>Number(!!ids[a])-Number(!!ids[b]));
+      for(const c of candidates){
+        const from=ids.indexOf(c.id);
+        for(const pos of positions){
+          if(pos===from || (from>=0 && deck.doubles.includes(pos)===deck.doubles.includes(from)))continue;
+          const proposed=ids.slice();
+          if(from>=0)proposed[from]=ids[pos];
+          proposed[pos]=c.id;
+          consider(proposed,set);
+        }
+      }
+      if(!next)break;
+      ({ids,set}=next);
+    }
+    // Fill an unused or passive slot with an activity bonus only on an exact tie.
+    // It may be useful for AFK gains even when it cannot increase efficiency.
+    const [extras]=priorities(metric.activity,player);
+    const fillers=[...pool.values()].filter(c=>extras[c.stat] && !ids.includes(c.id))
+      .sort((a,b)=>extras[b.stat]*b.value-extras[a.stat]*a.value);
+    for(let i=0;i<ids.length && fillers.length;i++){
+      if(pool.has(ids[i]))continue;
+      const trial=ids.slice();
+      trial[i]=fillers[0].id;
+      if(measure(trial,set)>=value){ids=trial;fillers.shift()}
+    }
+    const picks=ids.map((id,i)=>{
+      const card=pool.get(id),dbl=deck.doubles.includes(i);
+      if(!card)return null;
+      return {...card,from:equipped.indexOf(id),dbl,bonus:bonus(card,dbl,multiplier)};
+    });
+    return {picks,set,relevant,improvement:value-baseline};
+  }
+
+  function plan(state, player, activity, metric, gearRows=[]) {
     const {pool, passive, multiplier, sets} = state;
     const {deck} = player;
     const [weights, setWeights] = priorities(activity, player);
-    const recommended = assign(pool, deck, weights, multiplier);
+    const optimized = metric?.primary && optimizeDeck(state,player,metric,gearRows);
+    const recommended = optimized ? optimized.picks : assign(pool, deck, weights, multiplier);
     const picked = new Set(recommended.filter(Boolean).map(x => x.id));
     const totals = new Map();
     const add = (card, side, value) => {
@@ -174,7 +234,14 @@
       if (old) add(old, "before", bonus(old, dbl, multiplier));
       if (card) add(card, "after", card.bonus);
       else if (old && target) add(old, "after", bonus(old, dbl, multiplier));
-      return {index, dbl, current, target, card, changed:current !== target};
+      const slot={index, dbl, current, target, card, changed:current !== target};
+      if(metric?.primary && deck.known && slot.changed && card){
+        const test=deck.equipped.slice();
+        if(card.from>=0)test[card.from]=current;
+        test[index]=target;
+        slot.single=metric.compare([],metric.fromDeck(test));
+      }
+      return slot;
     });
     const deltas = [...totals.values()].filter(x => Math.abs(x.after-x.before) > .0001)
       .sort((a,b) => (b.after-b.before)*(weights[b.card.stat] || 0) - (a.after-a.before)*(weights[a.card.stat] || 0));
@@ -182,18 +249,27 @@
     const setScore = s => s.value * setWeights[s.id];
     const choices = sets.filter(s => s.lv > 0 && setWeights[s.id])
       .sort((a,b) => setScore(b)-setScore(a) || (b.id === deck.current) - (a.id === deck.current));
-    const targetSet = choices[0];
-    const auto = [...passive.values()].filter(x => weights[x.stat] || deck.equipped.includes(x.id));
-    return {player, activity, slots, auto, currentSet, targetSet, deltas,
+    const targetSet = optimized ? optimized.set : choices[0];
+    const auto = [...passive.values()].filter(x => (optimized ? optimized.relevant.includes(x.stat) : weights[x.stat]) || deck.equipped.includes(x.id));
+    const plannedCards=metric?.fromDeck(slots.map(s=>s.target));
+    const activeSet=targetSet || currentSet;
+    const plannedSet=activeSet?{[activeSet.id]:activeSet.value}:{};
+    const impact=metric && deck.known ? metric.compare([],plannedCards,plannedSet) : null;
+    const setImpact=metric?.primary && deck.setKnown && metric.compare([],undefined,plannedSet);
+    return {player, activity, slots, auto, currentSet, targetSet, deltas,metric,impact,plannedCards,plannedSet,setImpact,
       setChange:!!targetSet && targetSet.id !== deck.current,
       changes:slots.filter(x => x.changed).length, matched:picked.size};
   }
 
-  function calculate({save, players, selected, activities:goals = {}}) {
-    const state = read(save, players);
+  function calculate(context) {
+    const {save, players, selected, activities:goals = {}}=context;
+    const state = context.cardState || read(save, players);
     if (!state) return null;
-    const plans = state.chars.filter(p => selected.includes(p.index))
-      .map(p => plan(state, p, goals[p.index] || detectActivity(save, p.index)));
+    const engine=context.engine || Impact.create({...context,cardState:state});
+    const plans = state.chars.filter(p => selected.includes(p.index)).map(p=>{
+      const goal=goals[p.index] || detectActivity(save,p.index);
+      return plan(state,p,goal,engine.forPlayer(p,goal),context.gearRows?.filter(r=>r.player.index===p.index));
+    });
     return {state, plans};
   }
 
@@ -206,7 +282,7 @@
     const goal = id => activities.find(x => x.id === id)?.[ru ? "ru" : "en"] || "";
     const format = new Intl.NumberFormat(ru ? "ru" : "en", {maximumFractionDigits:3});
     const fmt = n => format.format(n);
-    const data = calculate(context);
+    const data = context.cardPlan || calculate(context);
     if (!data || !data.state.pool.size && !data.state.passive.size) {
       container.innerHTML = `<p class="box">${t("В сохранении нет открытых карт (Cards0).", "No unlocked cards found in this save (Cards0).")}</p>`;
       return;
@@ -221,11 +297,13 @@
       return escape((ru && card?.nameRu) || card?.name || key || "—");
     };
     const effect = (card, value) => escape(((ru && card.ru) || card.en).replace("{", fmt(value)));
-    const sprite = (i, set = false) => {
+    const sprite = (i, set = false, level = 1) => {
       if (!Number.isInteger(i)) return "";
       const x = (i % 16) * (set ? 112 : 56) + (set ? 42 : 14);
       const y = Math.floor(i / 16) * (set ? 72 : 36) + (set ? 18 : 0);
-      return `<i aria-hidden="true" class="cards-icon${set ? " cards-set-icon" : ""}" style="background-position:-${x}px -${y}px"></i>`;
+      const stars=Math.min(6,Math.max(0,level-1));
+      const frame=!set && stars ? `<img class="cards-frame" alt="" src="frame-${stars}.png">` : "";
+      return `<i aria-hidden="true" class="cards-icon${set ? " cards-set-icon" : ""}" style="background-position:-${x}px -${y}px">${frame}</i>`;
     };
     const setLine = p => {
       const target = p.targetSet, current = p.currentSet;
@@ -234,6 +312,7 @@
       return `${sprite(catalog.groups[target.id].icon,true)}<div>
         <span class="muted">${p.setChange ? before + " → " : t("Уже выбран", "Already active") + " · "}</span>
         <b>${effect(target,target.value)}</b>
+        ${p.setChange && p.setImpact?`<small>${t("Только набор","Set only")} · ${Impact.percent(p.setImpact.percent,ru)}</small>`:""}
         <small>${t("Страница", "Page")} ${Math.floor(target.id/3)+1} · #${target.id%3+1} · Lv ${target.lv} · ${target.owned}/${target.size} ${t("карт", "cards")}</small></div>`;
     };
     const slotView = (slot, known) => {
@@ -246,10 +325,11 @@
       else status = t("Поставить", "Equip");
       return `<div class="cards-slot ${changed ? "cards-changed" : "cards-keep"}">
         <div class="cards-slothead"><b>#${index+1} ${dbl ? "×2" : ""}</b><span>${status}</span></div>
-        <div class="cards-pick">${sprite(defs.get(target)?.icon)}<div>
+        <div class="cards-pick">${sprite(defs.get(target)?.icon,false,(card||state.pool.get(target)||state.passive.get(target))?.lv)}<div>
           <b>${name(target)}</b>${card ? ` <span class="cards-stars">${card.lv-1}★</span>` : ""}
           ${card ? `<small>${effect(card,card.bonus)}</small>` : ""}</div></div>
         ${changed && current ? `<small class="muted">${t("Сейчас", "Now")} · ${name(current)}</small>` : ""}
+        ${slot.single ? `<small class="${slot.single.percent<0?'bad':slot.single.percent>0?'ok':'muted'}">${card.from>=0?t("Перестановка","Swap"):t("Одна замена","Single change")} · ${Impact.percent(slot.single.percent,ru)}</small>` : ""}
       </div>`;
     };
     const delta = ({card,before,after}) => {
@@ -269,7 +349,7 @@
         : !known ? t("Рекомендации", "Suggestions")
         : p.changes ? t("Замены", "Changes") + " · " + p.changes
         : t("Карты на месте", "Cards in place");
-      const best = compare && deltas[0].after > deltas[0].before ? delta(deltas[0]) : "";
+      const best = p.impact ? Impact.label(p.metric,ru)+" ≈ "+Impact.summary(p.impact,ru) : compare && deltas[0].after > deltas[0].before ? delta(deltas[0]) : "";
       return `<details class="cards-person box" data-player="${player.index}" ${open ? "open" : ""}>
         <summary><span class="cards-who"><b>${escape(player.name)}</b><span class="muted">${goal(p.activity)}</span></span>
           <span class="cards-preview">${best}</span>
@@ -284,7 +364,7 @@
           ${compare ? `<div class="cards-deltas"><b>${t("Изменения от карт без набора", "Changes from cards, excluding the set")}</b>
             <div class="row">${deltas.map(delta).join("")}</div></div>` : ""}
           ${auto.length ? `<details><summary>${t("Уже действуют без экипировки", "Already active without equipping")} · ${auto.length}</summary>
-            <div class="cards-grid">${auto.map(c => `<div class="cards-pick">${sprite(c.icon)}<div><b>${name(c.id)}</b>
+            <div class="cards-grid">${auto.map(c => `<div class="cards-pick">${sprite(c.icon,false,c.lv)}<div><b>${name(c.id)}</b>
               <small>${effect(c,c.value)}</small></div></div>`).join("")}</div></details>` : ""}
         </div>
       </details>`;
@@ -297,8 +377,8 @@
         <label><input type="checkbox" ${filtered ? "checked" : ""}> ${t("Только замены", "Changes only")}</label>
         <button type="button" class="cards-toggle"></button>
       </div>
-      <small class="muted">${t("Приоритеты оценочные. Учтены чипы ×2, талант Легенды и предел 20% для карты удвоения опыта за АФК. Сравниваются бонусы карт до других усилителей аккаунта. Изменения процентов показаны в процентных пунктах.",
-        "Priorities are estimates. Bonuses include ×2 chips, the Legend talent and the 20% cap for double AFK EXP. Changes compare card bonuses before other account modifiers. Percentage differences are in percentage points.")}</small>
+      <small class="muted">${t("Для урона и эффективности подбираем колоду и набор под рекомендованное снаряжение. Строка героя показывает эффект карт отдельно на текущем снаряжении. Чипы ×2 и пассивные карты учтены. Дельты бонусов внизу указаны в процентных пунктах. Для подземелий и кристаллов используются приоритеты бонусов.",
+        "Damage and efficiency decks and sets are chosen for the proposed equipment. Each character row shows the cards alone on current gear. Includes ×2 chips and passive cards. Bonus differences below use percentage points. Dungeons and crystal mobs use bonus priorities.")}</small>
       ${plans.map(person).join("")}
     </div>`;
     const planner = container.querySelector(".cards-planner");
