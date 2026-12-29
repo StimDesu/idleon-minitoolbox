@@ -108,3 +108,69 @@ test("stone and card forecasts simulate the whole loadout without mutating the s
   near(m.compare(rows,{96:8}).after,m.compare(rows).after*1.08);
   assert.equal(JSON.stringify(ctx.save),old);
 });
+
+test("saved lab links gate stamps, vials and damage independently",()=>{
+  const save={Lv0_0:[100,0,0,0,0,0,0,0,0,0,0,0,700],AFKtarget_0:"Laboratory",
+    StampLv:[{0:7}],CauldronInfo:{4:{15:8}},Breeding:{1:[3,2,1,1]},GreenStacks:["x","y"],
+    Lab:{0:[91,353,824,377,1177,163,1330,380],14:{1:1,17:1}}};
+  for(let i=1;i<4;i++){
+    save["CharacterClass_"+i]=7;
+    save["Lv0_"+i]=save.Lv0_0;
+    save["AFKtarget_"+i]="Laboratory";
+  }
+  const linked=setup(save).m.base.model;
+  assert.equal(linked.world.lab.linked.length,4);
+  assert.equal(linked.stamp("BaseDmg"),14);
+  assert.equal(linked.vial("WeaponPOW"),8);
+  assert.equal(linked.world.lab.damage,7+2*3);
+  const inactive=setup({...save,Lab:{...save.Lab,0:[]}}).m.base.model;
+  assert.equal(inactive.world.lab.linked.length,0);
+  assert.equal(inactive.stamp("BaseDmg"),7);
+  assert.equal(inactive.vial("WeaponPOW"),4);
+  assert.equal(inactive.world.lab.damage,0);
+});
+test("meal mastery, ribbons and sailing artifacts apply only to their own groups",()=>{
+  const save={Meals:[[10]],CauldronP2W:{4:{9:0}},StuG:[2],StatueLevels_0:[[10]]};
+  const base=setup(save).m.base.model;
+  const boosted=setup({...save,Sailing:{3:{16:2,30:2,31:2}},CookMaster:[[5]],Ribbon:{28:2}}).m.base.model;
+  near(base.meal("TotDmg"),20);
+  near(boosted.meal("TotDmg"),20*1.5*1.14);
+  near(base.sigil(4),75);
+  near(boosted.sigil(4),225);
+  near(boosted.statue(0),base.statue(0)*1.3);
+  assert.equal(boosted.world.shimmer,3);
+});
+test("permanent plush tiers are counted once and daily rewards come from the save",()=>{
+  const base=setup({},"mining").m;
+  const flag=require("./base").GM.n2l[68];
+  const save={DailyGift:"[[100]]",DailyGiftPlush:[[0,2,0,0,0,0],[0,2,0]],Research:{20:{5:3}},OptLacc:{311:flag}};
+  const m=setup(save,"mining").m;
+  assert.deepEqual(m.explain(m.base).mining,{gifts:9,munch:1.3,event:2,ores:1});
+  near(m.before-12,(base.before-12)*9*1.3*2);
+  near(setup(save,"fishing").m.before,setup({},"fishing").m.before);
+  near(setup({...save,DailyGift:[[1000]]},"mining").m.before-12,(m.before-12)*2);
+});
+test("Tome uses mastery thresholds, sparse stamps, saved progress and no fictitious times",()=>{
+  const {points}=require("./tome");
+  assert.equal(points([10,2,100,2],20,429),0);
+  assert.equal(points([10,2,100,2],20,430),100);
+  assert.equal(points([10,3,200,0],undefined,500),0);
+  assert.equal(points([10,3,200,0],51,500),0);
+  const save={Lv0_0:[2000,45,51],OptLacc:{196:1}};
+  const original=setup(save).m;
+  const updated=setup({...save,StampLv:[{0:5000,2:5000,length:10000}]}).m;
+  assert.equal(updated.base.model.world.tome.points-original.base.model.world.tome.points,Math.ceil(1000*.85**.7));
+  assert.ok(updated.before>original.before);
+});
+test("Killroy, eclipse and friend bonuses change the expected damage groups",()=>{
+  const base=setup({}).m;
+  const m=setup({KRbest:{mushG:100000}}).m;
+  near(m.before,base.before*2);
+  const data=require("./skills-data"), map=data.death[0][0][1];
+  const save={KLA_0:{[map]:[-2e9]},Rift:[20],OptLacc:{476:"0,12000"}};
+  const enhanced=setup(save).m;
+  assert.equal(enhanced.base.model.world.eclipse,1);
+  assert.equal(enhanced.base.model.world.friends[0],100);
+  const plain=setup({...save,Rift:[19],OptLacc:{}}).m;
+  near(enhanced.explain(enhanced.base).uncappedTotal,plain.explain(plain.base).uncappedTotal*1.05*2);
+});

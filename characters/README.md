@@ -8,9 +8,13 @@ The browser builds a fresh snapshot on every hub save update or JSON import. It 
 
 Combat uses maximum normal hit damage, with separate base, percent and total groups, their diminishing returns, weapon power, class stat, speed, HP, MP and final multipliers. The two AFK combat options target damage or AFK rate. Mining, chopping, catching, fishing, trapping, worship, lab, cooking and spelunking use skill efficiency. Divinity has fixed AFK rate, so its forecast uses meditation EXP/h including the expected double-EXP claim. Drop, defence, accuracy, coin and EXP estimates reuse Stat Finder. Crystal cards prioritize spawn and loot with the drop multiplier shown separately. Dungeons offer card recommendations only.
 
-These are projections. The save does not fully describe live buffs, lab connectivity, some late account multipliers or special forms. The model omits some dynamic bonuses, including parts of Caverns, Tome, research, meal upgrades, voting and event systems. Damage excludes crit rolls, hit timing, skill coefficients and map-specific exceptions. Skill efficiency alone cannot predict items per hour. Relative gains can also differ from the game near caps and breakpoints.
+Open **Forecast breakdown** to see how the current loadout was evaluated. Damage shows the four factors after caps. Efficiency shows selected terms including the common skill multiplier. Permanent plush tiers, daily gift gains, Ore Munch, event purchases and passive ore cards are separate sources for mining. Each reads the current save.
 
-For a closer absolute comparison enter the in-game current maximum hit or skill efficiency with the saved loadout. Calibration preserves the estimated ratio above the formula's fixed offset. This assumes any missing factors stay constant. The number applies only to the same character and metric and is cleared by new save data.
+The browser rebuilds Tome progress, lab links and node effects, ribbons and meal mastery, shiny pets, sigils, artifact and set boosts, Divinity links, farming, research, Killroy records and eclipse skulls. Tome thresholds use total class levels. Star talent points and statues are evaluated for each character. Relative gains use the same groups and caps as the baseline.
+
+These are projections. Live voting, temporary buffs, special forms and some late-game bonuses are unavailable or incomplete. The saved lab layout can differ from live connections near a range boundary. Tome progress is reconstructed, and the construction artifact uses saved player cog rates. Damage excludes crit rolls, hit timing, skill coefficients and map-specific exceptions. Skill efficiency alone cannot predict items per hour. Relative gains can also differ from the game near caps and breakpoints.
+
+Manual calibration is optional. For an absolute comparison enter the in-game current maximum hit or skill efficiency with the saved loadout. Calibration preserves the estimated ratio above the formula's fixed offset. This assumes any missing factors stay constant. The number applies only to the same character and metric and is cleared by new save data.
 
 ## Gear and upgrade stones
 

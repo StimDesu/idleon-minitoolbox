@@ -1,9 +1,9 @@
 // Build a snapshot once. Candidate equipment, card decks and sets never mutate it.
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports)
-    module.exports = factory(require("./base"),require("../library/src/core"),require("./combat"),require("./skills"));
-  else root.Impact = factory(CharacterBase, Library, Combat, Skills);
-})(globalThis, (data, library, combat, skills) => {
+    module.exports = factory(require("./base"),require("../library/src/core"),require("./combat"),require("./skills"),require("./bonuses"));
+  else root.Impact = factory(CharacterBase, Library, Combat, Skills, CharacterBonuses);
+})(globalThis, (data, library, combat, skills, bonuses) => {
   "use strict";
   const {GM,f5}=data;
   const n=x=>Number.isFinite(+x)?+x:0;
@@ -32,10 +32,27 @@
     const c=book?.chars.find(p=>p.i===M.n), points=c?.points[0] || M.ch.sl;
     const levels={};
     const symbols=[149,374,539].reduce((a,k)=>a+library.symbol(n(points[k])),0);
-    const common=c ? c.base+book.slug+symbols+(c.arctis || n(points[505])%10===1?c.minor:0) : 0;
+    const at=(k,...indices)=>n(indices.reduce((x,i)=>parse(x?.[i]),M.A(k)));
+    const minor=c && bonuses.god(M,1) ?
+      Math.ceil(15*M.skill(14)/(60+M.skill(14))*(1+Math.round(M.ola(430))/100)*Math.max(1,M.bubble("Y2ACTIVE"))):0;
+    const common=c ? Math.floor(M.set("KATTLEKRUK_SET")+c.base+book.slug+symbols+minor) : 0;
+    const superLevel=50+10*at("Spelunk",18,7)+at("Spelunk",45,5);
+    const oldBest=M.getbonus2, best=new Map();
+    M.getbonus2=id=>{
+      if(!c||id<100||!GM.tal[id])return oldBest(id);
+      if(!best.has(id)){
+        const [x,y,curve]=GM.tal[id];
+        const max=Math.max(0,...book.chars.map(hero=>{
+          const lv=n(hero.points[0]?.[id]);
+          return lv>0?lv+library.talentBonus(hero,id,common,hero.super.some(preset=>preset.includes(id))?superLevel:0):0;
+        }));
+        best.set(id,max?f5(curve,x,y,max):0);
+      }
+      return best.get(id);
+    };
     for(const [key,v] of Object.entries(points)){
       if(!(n(v)>0) || !/^\d+$/.test(key)) continue;
-      levels[key]=n(v)+(c?library.talentBonus(c,+key,common,c.super[c.active].includes(+key)?50:0):0);
+      levels[key]=n(v)+(c?library.talentBonus(c,+key,common,c.super[c.active].includes(+key)?superLevel:0):0);
     }
     const original=M.tal;
     if(c)M.tal=(w,id,index)=>{
@@ -112,9 +129,10 @@
       const k=n(table.endBonus[j%40])-1;
       if(k>=0)wins[k]+=n(table.endVal[j%40]);
     }
+    const emperor=bonuses.emperor(M,at);
     const mult=3.5*(1+M.pristine(8)/100)*(1+at("GemItemsPurchased",11)/10)*
-      (1+(25*at("Sailing",3,32)+Math.min(10,at("TaskZZ2",5,4))+M.ach(379)+M.ach(373)+wins[31]+M.set("GODSHARD_SET"))/100);
-    M.win=i=>mult*wins[i];
+      (1+(25*at("Sailing",3,32)+Math.min(10,at("TaskZZ2",5,4))+M.ach(379)+M.ach(373)+wins[31]+emperor+50*at("BundlesReceived","ban_i")+M.set("GODSHARD_SET"))/100);
+    M.win=i=>wins[i]*([20,22,24,31].includes(i)?1:i>=20?mult/3.5:mult);
     const friends=1+2*at("Spelunk",18,26),owl=M.owl;
     M.owl=k=>owl(k)*friends;
     const feather=M.ola(279);
@@ -125,13 +143,17 @@
 
   function snapshot(source,book,player,state){
     const i=player.index, {model:M,statFormula,secondary}=data.forPlayer(source,i);
+    const companion=M.comp;
+    M.comp=id=>id===0 && M.skill(14)<2?0:companion(id);
+    const set=M.set,shimmer=Math.min(10,1+n(parse(M.A("Sailing")?.[3])?.[31]));
+    M.set=k=>set(k)*shimmer;
     const levels=talents(M,book), eq=equipment(M,source), deck=collection(state,i);
     if(state){
       const original=M.cardLv;
       M.card=k=>n(deck.cards[k]);
       M.cardLv=id=>(state.pool.get(id)||state.passive.get(id))?.lv ?? original(id);
     }
-    const extraPercent=accountBonuses(M);
+    const extraPercent=accountBonuses(M)+bonuses.apply(M,source,state);
     const saved=M.A("PVStatList_"+i), stats={}, gear=eq.gear, cards=deck.cards;
     const gold=M.gfoodMult(), goldSlope=gold?M.gfood("AllStatz")/gold*(1+(M.set("SECRET_SET")+50*M.comp(174))/100)/100:0;
     // TotalStats: equipment multiplier, flat effects, percent group, post-percent additions.
@@ -154,7 +176,7 @@
         return Math.max(0,Math.floor((base+diff)*(mult+change/100)+after+1e-8));
       };
     });
-    const base={stats,model:M,talents:levels,...eq,cards,sets:deck.sets};
+    const base={stats,secondary,model:M,talents:levels,...eq,cards,sets:deck.sets};
     const pendant=M.chip("pend");
     function change(g,slot,values,sign){
       for(const [k,v] of Object.entries(values))

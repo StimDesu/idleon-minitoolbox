@@ -84,4 +84,14 @@ js = (js.replace("__STATS__", dump(data)).replace("__LIBRARY__", dump(books))
                  block("function moveFormula(", "function skillEffFormula(")+"\n"+
                  block("function skillExpFormula(", "function ownedItem("))
         .replace("__MODELS__", block("function cardLv(", "const fixedNum")+"\n"+block("function model(){", "function dropFormula(")))
+# Preserve the order of the monument rounding and include the shared cosmos bonus.
+js = js.replace("Math.ceil(lv / (250 + lv) * 10) * base * Math.max(1, mul)",
+                "Math.ceil(lv / (250 + lv) * 10 * base * Math.max(1, mul))")
+js = js.replace("(t === 0 ? Math.floor(GM.cosmo00 * hv(4, 0)) / 100 : 0)",
+                "Math.floor(GM.cosmo00 * hv(4, 0)) / 100")
+# The optimizer reconstructs the active lab nodes from the save.
+js = js.replace('["W8", "A9", "M9"].forEach(k => { if (bub[k] != null) bub[k] = null; });',
+                'M.tomeBubble = k => bub[k] || 0;')
+js = js.replace('compass4.includes(letter(cat) + i) ? null : 1', 'compass4.includes(letter(cat) + i) ? M.exalt?.() : 1')
+js = js.replace("if (cat0 >= 0 && cat0 < 2) s *= 2;", "if (cat0 >= 0 && cat0 < 2 && M.world?.lab.nodes[7]) s *= 2;")
 (here / "base.js").write_text(js+"\n", encoding="utf-8")

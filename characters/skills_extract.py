@@ -25,7 +25,31 @@ def extract(src):
     assert len(maps) > 80 and len(tools) > 25
     food = {key: [item["Effect"], item["Amount"]] for key, item in items.parse(src).items()
             if item.get("Effect") in ("MoveSpdBoosts", "HpBaseBoosts", "BaseDmgBoosts", "WeaponPowerBoosts")}
-    return dict(tools=tools, maps=maps, boosts=food,
+    layout = json.loads((HERE.parent / "lab/data/lab-layout.json").read_text(encoding="utf-8"))
+    xy = lambda p: [p["x"], p["y"]]
+    lab = {k: [xy(p) for p in layout[k]] for k in ("bonuses", "jewels")}
+    lab.update(origin=xy(layout["origin"]), values=[float(r[12]) for r in table("JewelDesc")])
+    ninja, res, rand = table("NinjaInfo"), table("Research"), table("RANDOlist")
+    order = ninja[32]
+    tome = [[float(r[1]), int(r[2]), float(r[3]), order.index(str(i)) if str(i) in order else -1]
+            for i, r in enumerate(table("Tome"))]
+    death = [[[key, targets.index(key) if key in targets else -1] for key in world]
+             for world in table("DeathNoteMobs")]
+    defence = {key: float(d) for key,d in re.findall(
+        r'addNewMonster\("([^"]+)",\{[^}]*?Defence:([0-9.eE+\-]+)',src) if key in monsters}
+    plush = [[i,j,float(x.split(",")[2])] for i,r in enumerate(table("GiftsPlushies"))
+             if r[0] == "0" for j,x in enumerate(r[5:8]) if ",0," in x and "(Daily)" not in x]
+    return dict(dungeonRanks=list(map(float,rand[29])), plush=plush, fountain=float(table("HoleFountUPG")[1][16][6]), lab=lab, tome=tome, death=death, defence=defence,
+                farmStat=float(ninja[36][19]), merits=list(map(float,ninja[41][1::3])),
+                rogue=list(map(float,res[47])), grid={i:float(table("ResGridSquares")[i][2]) for i in [47,127]},
+                gridBoost=list(map(float,res[5])),
+                royal=[float(res[41][0]),float(res[42][0]),float(table("ArmoryUpg")[45][5])],
+                ore=[float(r[0][3]) for r in table("OreMunch")],
+                atomDmg=float(table("AtomInfo")[9][4]), eventDmg=float(table("RandoListo2")[13][19]),
+                exotic=[[float(r[3]),int(r[4])] for r in table("MarketExoticInfo")],
+                shiny=[[int(rand[90][int(p[5])]) for p in row] for row in table("PetStats")[:4]],
+                shinyValue=list(map(float,rand[92])),
+                tools=tools, maps=maps, boosts=food,
                 minehead=list(map(float,table("Research")[20])),
                 damageFund=[[int(row[3]), float(row[4])] for row in table("ResourceFund")[4]],
                 fish=[[float(row[7]) for row in group] for group in table("FishToolkitInfo")],

@@ -86,3 +86,10 @@ small.muted{font-size:13px}
 .face{display:none}.member label{min-height:57px}.member select{font-size:12px}
 .tabs button{padding:8px 10px}.who small{font-size:11px}}
 @media(max-width:359px){#roster{grid-template-columns:1fr}.face{display:block}}
+#math{font-size:13px;overflow-wrap:anywhere}
+#math summary{font-size:14px}
+#math p{margin:10px 0 4px;line-height:1.55}
+#math ul{list-style:none;padding:0;margin:6px 0 0}
+#math li{padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#math li div{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:5px;color:var(--muted)}
+#math li strong{color:var(--ink);white-space:nowrap}

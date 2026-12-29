@@ -151,7 +151,7 @@ function model(){
   }));
   const cardsFound = Math.floor(list(A("Cards1")).length / 100);
   ["W2", "A2", "M2", "W4", "A4", "M4"].forEach(k => { if (bub[k] != null) bub[k] *= cardsFound; });
-  ["W8", "A9", "M9"].forEach(k => { if (bub[k] != null) bub[k] = null; });   // x GenInfo[84] (not in the save)
+  M.tomeBubble = k => bub[k] || 0;   // x GenInfo[84] (not in the save)
   M.bubble = k => bub[k] == null ? (["W8", "A9", "M9"].includes(k) ? null : 0) : bub[k];
   const maxedVials = list(ci[4]).filter(v => v >= 13).length, vialMult = 2 * (1 + ((at(A("Rift"), 0) > 34 ? 2 * maxedVials : 0) + M.vault(42)) / 100);   // MF10 (x2) taken as active
   M.vial = k => { let s = 0; GM.vial.forEach((r, i) => { if (r[3] === k) s += f5(r[0], r[1], r[2], at(ci[4], i)); }); return s * vialMult; };
@@ -168,11 +168,11 @@ function model(){
         const your = lv0(charN)[Number(f[10])] || 0, st = lv * (200 / (20 * Number(f[4]))), d = 3;
         n = st > d ? (d + (st - d) * Math.pow(your / (st - d), .75)) * (20 * Number(f[4]) / 200) : st * (20 * Number(f[4]) / 200);
       }
-      const ex = compass4.includes(letter(cat) + i) ? null : 1;   // exalted stamps: x(1 + StampDoubler/100), not counted
+      const ex = compass4.includes(letter(cat) + i) ? M.exalt?.() : 1;   // exalted stamps: x(1 + StampDoubler/100), not counted
       s += (ex || 1) * f5(f[1], Number(f[2]), Number(f[3]), Math.floor(n));
     }));
     if (key.includes("Eff")) s *= Math.max(M.tal(1, 625), 1);
-    if (cat0 >= 0 && cat0 < 2) s *= 2;   // Mainframe "Certified Stamp Book" taken as active
+    if (cat0 >= 0 && cat0 < 2 && M.world?.lab.nodes[7]) s *= 2;   // Mainframe "Certified Stamp Book" taken as active
     if (["BaseDmg", "BaseHP", "BaseAcc", "BaseDef"].includes(key)) s *= 1 + M.vault(16) / 100;
     if (cat0 >= 0 && cat0 < 2) s *= 1 + M.pristine(17) / 100;
     return s;
@@ -289,12 +289,12 @@ function model(){
   const holes = list(A("Holes")).map(list), hv = (r, i) => at(holes[r], i);
   const fount = t => { const m = at(list(holes[32])[t], 13); return Math.round((m === 0 ? 1 : 1.5 + .5 * m) * at(list(holes[31])[t], 13) * (GM.fount13[t] || 0)); };
   const monRaw = (t, i, mul) => { const base = GM.mon[10 * t + i] || 0, lv = hv(15, 10 * t + i);
-    return base < 30 ? lv * base * Math.max(1, mul) : .1 * Math.ceil(lv / (250 + lv) * 10) * base * Math.max(1, mul); };
+    return base < 30 ? lv * base * Math.max(1, mul) : .1 * Math.ceil(lv / (250 + lv) * 10 * base * Math.max(1, mul)); };
   M.monument = (t, i) => {
     if (!holes.length) return 0;
     const f = 1 + fount(t) / 100;
     if (i === 9) return monRaw(t, 9, f);
-    return monRaw(t, i, (1 + monRaw(t, 9, f) / 100 + (t === 0 ? Math.floor(GM.cosmo00 * hv(4, 0)) / 100 : 0)) * f);
+    return monRaw(t, i, (1 + monRaw(t, 9, f) / 100 + Math.floor(GM.cosmo00 * hv(4, 0)) / 100) * f);
   };
   // GetSetBonus(NAME,"Bonus"): sets unlocked for good are listed in OptLacc[379] (wearing every part also counts; not checked here)
   M.set = name => String(list(A("OptLacc"))[379] || "").split(",").includes(name) ? (GM.sets[name] || 0) : 0;   // x AllShimmerBonuses = max(1, ...artifact 31), artifact not counted

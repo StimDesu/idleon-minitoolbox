@@ -31,7 +31,9 @@
     const title=t("Прогноз по занятию","Activity forecast");
     const headers=t(["Персонаж","Показатель","Сейчас","Вещи¹","Карты²","Вместе","Прирост"],
       ["Character","Metric","Now","Gear¹","Cards²","Combined","Change"]);
-    const rows=[],edit=[];
+    const rows=[],edit=[],formulas=[];
+    let world;
+    const multi=x=>"×"+fmt(x);
     for(const p of players){
       if(!selected.has(p.index))continue;
       const id=goal(p), m=context.engine.forPlayer(p,id);
@@ -54,21 +56,47 @@
         '<td title="'+detail(both.after)+'"><b>'+fmt(both.after)+'</b></td><td>'+note(both.percent)+
         '<small title="'+detail(both.delta)+'">'+(both.delta>0?'+':'')+fmt(both.delta)+'</small></td></tr>');
       if(m.kind==="damage"||m.kind==="skill"){
+        world=m.base.model.world;
+        const r=m.explain(m.base);
+        const parts=m.kind==="damage"?[
+          [t("Базовый урон","Base damage"),fmt(r.baseDamage)],
+          [t("Бонус урона","Damage bonus"),multi(r.percent)],
+          [t("Общий урон","Total damage"),multi(r.total)],
+          [t("Итоговые множители","Final multipliers"),multi(r.finalMultiplier)]
+        ]:[[t("Общая эффективность","All efficiency"),multi(r.all)]];
+        parts.push([t("Очки Тома ≈","Tome points ≈"),fmt(world.tome.points)],
+          [t("Бонус Тома","Tome bonus"),Impact.percent(m.kind==="damage"?world.tome.damage:world.tome.skill,ru)]);
+        if(r.power)parts.push([t("Сила инструмента","Tool power"),fmt(r.power)]);
+        if(r.mining)parts.push([t("Карты руды","Ore cards"),multi(r.mining.ores)],
+          [t("Подарки и игрушки","Gifts and plushies"),multi(r.mining.gifts)],
+          ["Ore Munch",multi(r.mining.munch)],[t("Магазин события","Event shop"),multi(r.mining.event)]);
+        formulas.push('<li><b>'+name+' · '+activity+' ≈ '+fmt(m.raw)+'</b><div>'+
+          parts.map(([label,value])=>'<span>'+label+' <strong>'+value+'</strong></span>').join("")+'</div></li>');
         edit.push('<label>'+name+' · '+(m.kind==="skill"?activity:label)+
           '<input type="text" autocomplete="off" data-anchor="'+m.anchor+'" data-min="'+m.offset+'" value="'+
           (m.observed||'')+'" placeholder="≈ '+fmt(m.raw)+'"></label>');
       }
     }
-    const opened=box.querySelector("details")?.open;
+    const opened=box.querySelector("#manual")?.open;
+    const expanded=box.querySelector("#math")?.open;
+    const account=world?[
+      t("Героев в цепи лаборатории ≈ ","Linked lab characters ≈ ")+world.lab.linked.length,
+      t("Активных узлов ≈ ","Active nodes ≈ ")+world.lab.nodes.filter(Boolean).length,
+      t("Самоцветов ≈ ","Jewels ≈ ")+world.lab.gems.filter(Boolean).length
+    ].join(" · "):"";
     const folded=box.querySelector(".forecast-body")?.hidden || false;
     box.innerHTML='<div class="row"><strong>'+title+'</strong><small class="muted">'+
-      t("≈ Оценка по формулам игры","≈ Game formula estimate")+'</small><button type="button" aria-controls="forecastBody"></button></div>'+
+      t("≈ Авторасчёт по сохранению","≈ Calculated from save")+'</small><button type="button" aria-controls="forecastBody"></button></div>'+
       '<div class="forecast-body" id="forecastBody">'+
       '<div class="gear-table"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+
       rows.join("")+'</tbody></table></div><small class="muted">'+
       t("¹ Снаряжение со средним результатом камней. ² Карты с набором. Итог пересчитывается для обеих замен сразу. Для боя показан максимум обычного удара без крита. Оценка может отличаться из-за временных эффектов и неполных данных о бонусах аккаунта.",
         "¹ Gear with expected stone results. ² Cards and set. The combined result is recalculated from both changes. Combat uses maximum normal non-critical hit. Temporary effects and incomplete account bonuses can affect these estimates.")+'</small>'+
-      (edit.length?'<details '+(opened?'open':'')+'><summary>'+t("Уточнить по значению из игры","Adjust using in-game values")+'</summary>'+
+      (formulas.length?'<details id="math" '+(expanded?'open':'')+'><summary>'+t("Из чего складывается прогноз","Forecast breakdown")+'</summary>'+
+        '<p>'+account+'</p><small class="muted">'+t("Текущая экипировка без ручной поправки. Бонусы Тома уже учтены в группах. Для навыков показаны отдельные составляющие формулы.",
+        "Current gear without manual adjustment. Tome bonuses are included in the groups. Skill rows show selected terms.")+
+        '</small><ul>'+formulas.join("")+'</ul></details>':'')+
+      (edit.length?'<details id="manual" '+(opened?'open':'')+'><summary>'+t("Сверить с игрой вручную (необязательно)","Compare with the game (optional)")+'</summary>'+
       '<small class="muted">'+t("Введи текущий максимальный урон или эффективность при тех же вещах и картах. Подойдут 1,25e9, 1.25B или 1250000000. Звёздочка означает ручную базу. Скрытые множители считаются постоянными. Новое сохранение сбросит эти поля.",
       "Enter current maximum damage or efficiency with the saved gear and cards. Examples include 1.25e9, 1.25B or 1250000000. An asterisk marks a manual baseline. Hidden multipliers are treated as constant. A new save clears these fields.")+
       '</small><form id="calibrate"><div>'+edit.join("")+'</div><div class="row"><button class="primary">'+t("Применить","Apply")+

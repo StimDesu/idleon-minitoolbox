@@ -51,12 +51,12 @@
       const style=[1,2,1,1,7,3,8,10][n("Divinity",index)] || 1;
       const linked=bonus("comp",0)===1 || Array.from({length:12},(_,i)=>n("Divinity",i+12)).includes(6);
       const fixed=style*(1+n("GemItemsPurchased",130)/4)*pct(150*n("Spelunk",18,15))
-        *pct(75*n("Spelunk",18,20))*(1+bonus("comp",32))*(linked?2:1)
+        *pct(75*n("Spelunk",18,20))*pct(bonus("merit",10))*pct(10*opt(427))*pct(50*opt(618))*(1+bonus("comp",32))*(linked?2:1)
         *pct(bonus("getbonus2",506))*(1+bonus("comp",16));
       const normal=10*Math.max(0,n("Divinity",25)-10)+box("22c")+bonus("sigil",22)
         +6*bonus("cardLv","w5a5")+stamp("DivineExp")+bubble("M3ACTIVE")+bonus("statue",23)
         +bonus("meal","DivExp")+vial("DivXP")+tal(464)+10*n("TaskZZ2",4,4)
-        +(hasMastery && totalLv[14]>=100?25:0)+sign("62")+bonus("guild",14)
+        +(hasMastery && totalLv[14]>=150?25:0)+sign("62")+bonus("guild",14)
         +bonus("arcade",37)+bonus("set","MAGMA_SET")+bonus("vault",72);
       const double=bubble("DubEXP")+bonus("bribe",7)+bonus("guild",15)+box("14a")+15*bonus("superBit",10);
       return {offset:0,evaluate:s=>fixed*pct(normal+num(s.gear["%_DIVINITY_EXP"]))*pct(num(s.sets[10]))
@@ -88,10 +88,14 @@
       prayer = Math.round(30 * Math.max(1,1+(n("PrayOwned",1)-1)/10) * scale);
     }
     const allSet = bonus("guild",6) + prayer;
+    const world=M.world, gem=world?.lab.gems, hole=i=>n("Holes",13,i)>0;
+    const layers=hole(49)?15*(n("Holes",11,1)+n("Holes",11,3)*hole(50)
+      +n("Holes",11,5)*hole(79)+n("Holes",11,7)*hole(98)):0;
+    const account=world?world.palette(10)+world.friends[2]+world.tome.skill+layers:0;
     const allFixed = pct(bonus("meal","Seff") + tal(646) + bonus("chipVal","toteff")
-      + 3 * passive("Crystal4") + masteryEff + opt(422) + opt(180))
+      + 3 * passive("Crystal4") + masteryEff + opt(422) + opt(180)*(world?.shimmer??1) + account)
       * pct(bonus("win",14)) * Math.max(.01, pct(-bonus("buff",40,2)-bonus("prayer",17,1)));
-    const allFlat = stamp("BaseAllEff") + box("20b") + bonus("chipVal","eff") + tal(636);
+    const allFlat = stamp("BaseAllEff") + box("20b") + bonus("chipVal","eff") + tal(636) + num(gem?.[12]) + num(world?.shiny[22]);
     const blessing = data.blessing * n("Divinity",30);
     const blessingRate = ((bubble("MinEff") + bubble("ChopEff")) / 100) ** 2;
     const maestro = bonus("maestro",43,id-1);
@@ -127,7 +131,7 @@
       const slope = multi ? food / multi * pct(bonus("set","SECRET_SET") + 50*bonus("comp",174)) / 100 : 0;
       return g => pct(food + slope * (g("%_GOLD_FOOD_EFFECT") - worn));
     }
-    let calculate, offset = 0;
+    let calculate, offset = 0, mining;
     switch (activity) {
       case "mining": {
         offset = 12;
@@ -139,11 +143,23 @@
           const key = "Ore" + i;
           return a * pct(num(cardsById.get(key)?.value) * passive(key));
         },1);
+        const plush=new Map();
+        for(const row of world?.list("DailyGiftPlush")||[]){
+          for(let index=0;index<84 && row?.[index]!=null;index+=3){
+            const key=+row[index];
+            if(key>=0)plush.set(key,Math.max(plush.get(key)??-1,num(row[index+1])));
+          }
+        }
+        // Permanent plush bonuses stack by unlocked tier. Daily gains are already in DailyGift.
+        const gifts=data.plush.reduce((s,[key,rank,value])=>s+(plush.get(key)>=rank?value:0),n("DailyGift",0,0));
+        const munch=[1,3,5,6].reduce((x,i)=>x*pct(data.ore[i]*n("Research",20,5*i)),1);
+        mining={gifts:pct(gifts),munch,event:1+(world?.event(68)??0),ores};
         const flat = q + stamp("BaseMinEff") + fund[0];
         const gear = tal(85) + rift + bonus("set","COPPER_SET") + fund[1];
         const cards = sign("MiningEff") + vial("MinEff") + bonus("monument",0,0);
         const food = goldenFood("MiningEff");
         const mult = level * pct(box("MinEffPct") + maestro) * pct(power) * pct(fund[2]) * ores
+          * mining.munch * mining.gifts * mining.event
           * pct(bonus("arcade",75)) * pct(bubble("MinEff")) * storage(101,"Copper");
         calculate = (s,a,w,b,all,g,c) => offset + (flat + b + (s+1)**.6*str)
           * (1 + (s/100)**.35*str) * mult * all * food(g) * pct(gear + g("%_MINING_EFFICINCY"))
@@ -197,7 +213,7 @@
       }
       case "cooking": {
         const chow = Object.entries(data.maps).filter(([map,kills]) =>
-          kills - n("KLA_" + index,map,0) >= 1e6).length;
+          read("KLA_" + index,map,0)!=null && kills - n("KLA_" + index,map,0) >= 1e6).length;
         const skill = tal(146) * Math.min(chow,tal(146,2)) + tal(85);
         const flat = 250 + stamp("CookingEff") + rift + box("19a");
         calculate = (s,a,w,b,all,g) => (flat + b + s**.6*str + g("_COOKING_EFFICNCY"))
@@ -222,16 +238,20 @@
         break;
       }
     }
+    function allEfficiency(state){
+      return allFixed * pct(allGear + num(state.gear?.["%_SKILL_EFFICIENCY"])) *
+        pct(allCard + num(state.cards?.[84])) * pct(allSet + num(state.sets?.[2]));
+    }
     function evaluate(state) {
       const g = key => num(state.gear?.[key]), c = key => num(state.cards?.[key]);
       const s = Math.max(0,num(state.stats?.STR)), a = Math.max(0,num(state.stats?.AGI)), w = Math.max(0,num(state.stats?.WIS));
-      const all = allFixed * pct(allGear + g("%_SKILL_EFFICIENCY")) * pct(allCard + c(84)) * pct(allSet + num(state.sets?.[2]));
+      const all = allEfficiency(state);
       // Goharut's flat blessing varies with total efficiency and the mean of STR, AGI and WIS.
       const rating = Math.max(1,all + blessingRate + Math.sqrt((s+a+w)/3)/7);
       const flat = allFlat + blessing * Math.min(1.8,Math.max(.1,4*((rating+1e4)/(1000*(rating+1)))**2));
       return calculate(s,a,w,flat,all,g,c);
     }
-    return {evaluate, offset, power};
+    return {evaluate, offset, power, explain:state=>({all:allEfficiency(state),power,mining})};
   }
   return {prepare};
 });
