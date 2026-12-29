@@ -51,6 +51,10 @@ button,.file{font:500 13px var(--body);background:var(--ink);color:var(--bg);bor
 button:focus-visible,.file:focus-within,textarea:focus-visible,label.chk:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .msg{font-size:13px;color:var(--muted)} .msg.err{color:var(--map)}
 .stats{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+#empty{text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:32px 16px}
+#empty h2{margin:8px 0;font:700 21px var(--display)}
+#empty p{color:var(--muted);margin:0 auto;max-width:48ch}
+#empty:not([hidden]) ~ :is(.legend,.stats,.tablebox,.foot){display:none}
 .stat b{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums}
 .stat span{color:var(--muted);font-size:12.5px;margin-left:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);align-items:center}
@@ -118,11 +122,15 @@ tr.isdone td{background:var(--done-row)} tr.isdone td.rq{color:var(--muted)}
     <div class="row">
       <button id="go" type="button" data-i="parse"></button>
       <label class="file"><span data-i="open"></span><input id="file" type="file" accept=".json,.txt,application/json,text/plain"></label>
-      <button id="demo" type="button" class="ghost" data-i="demo"></button>
-      <span id="msg" class="msg" role="status"></span>
     </div>
   </div>
 
+  <span id="msg" class="msg" role="status" hidden></span>
+  <section id="empty">
+    <img src="../img/stars.svg" alt="" width="48" height="48">
+    <h2 data-i="title"></h2>
+    <p data-i="empty"></p>
+  </section>
   <div class="stats" id="stats"></div>
   <div class="legend">
     <span><i class="s-ok">✓</i><span data-i="lg_ok"></span></span>
@@ -142,13 +150,13 @@ tr.isdone td{background:var(--done-row)} tr.isdone td.rq{color:var(--muted)}
 
 <script>
 const STARS = [{"i":0,"id":"A-1","w":"Мир 1","region":"Blunder Hills","map":"Blunder Hills","need":4,"pts":3,"req":"Ур. 30","loc":"Справа вверху, на дереве (иногда закрыта баффами или подсказкой квестов)","en":"Reach Lv 30 on four players","k":"lv","min":30,"req_en":"Reach Lv 30","loc_en":"Top right, up in the tree (buffs or the quest helper can cover it)","w_en":"World 1","area":{"w":"w1","hi":[502.5,157],"mobs":[]}},{"i":1,"id":"A-2","w":"Мир 1","region":"Blunder Hills","map":"Where the Branches End","need":1,"pts":3,"req":"AFK здесь 1+ ч","loc":"Справа внизу, на ветке","en":"AFK here for 1+ hours.","k":"afk","h":1,"req_en":"AFK here for 1+ h","loc_en":"Bottom right, on the branch","w_en":"World 1","area":{"w":"w1","hi":[733.5,117],"mobs":[["Wood Mushroom","Wood_Mushroom_Idle.gif"]]}},{"i":2,"id":"A-3","w":"Мир 1","region":"Blunder Hills","map":"Valley Of The Beans","need":4,"pts":3,"req":"Дойти до звезды","loc":"На бревне у портала к слаймам","en":"Reach this star on 4 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"On the log by the portal to the slimes","w_en":"World 1","area":{"w":"w1","hi":[577.5,207],"mobs":[["Bored Bean","Bored_Bean_Idle.gif"]]}},{"i":3,"id":"A-4","w":"Мир 1","region":"Blunder Hills","map":"Tucked Away","need":3,"pts":4,"req":"Дойти до звезды","loc":"Справа внизу, левый край платформы","en":"Reach this star on 3 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Bottom right, left end of the platform","w_en":"World 1","area":{"w":"w1","hi":[470.5,366],"mobs":[["Gigafrog","Gigafrog_Idle.gif"]]}},{"i":4,"id":"A-5","w":"Мир 1","region":"Blunder Hills","map":"The Office","need":3,"pts":5,"req":"Убить Dr. Defecaus","loc":"Нижняя платформа, слева","en":"Defeat Dr. Defecaus on 3 players","k":"ev","req_en":"Defeat Dr. Defecaus","loc_en":"Bottom platform, left side","w_en":"World 1","area":{"w":"w1","hi":[410.5,117],"mobs":[["Dr Defecaus","Dr_Defecaus_Idle.gif"]]}},{"i":5,"id":"A-6","w":"Мир 1","region":"Blunder Hills","map":"Freefall Caverns","need":1,"pts":3,"req":"Дойти любым лучником","loc":"Верхняя платформа с порталом, слева","en":"Reach this star as any Archer Class","k":"cls","lo":18,"hi":30,"req_en":"Reach it as any Archer","loc_en":"Top platform with the portal, left side","w_en":"World 1","area":{"w":"w1","hi":[233.5,152],"mobs":[]}},{"i":6,"id":"A-7","w":"Мир 1","region":"Blunder Hills","map":"Winding Willows","need":2,"pts":3,"req":"AFK здесь 2+ ч","loc":"Нижняя правая платформа","en":"AFK here for 2+ hours on 2 players","k":"afk","h":2,"req_en":"AFK here for 2+ h","loc_en":"Bottom right platform","w_en":"World 1","area":{"w":"w1","hi":[695.5,243],"mobs":[["Baby Boa","Baby_Boa_Idle.gif"]]}},{"i":7,"id":"A-8","w":"Мир 1","region":"Blunder Hills","map":"Dewdrop Colosseum","need":3,"pts":4,"req":"Пройти Колизей","loc":"Нижняя платформа, крайний правый угол","en":"Clear the colosseum on 3 players","k":"ev","req_en":"Clear the Colosseum","loc_en":"Bottom platform, far right corner","w_en":"World 1","area":{"w":"w1","hi":[575.5,151],"mobs":[]}},{"i":8,"id":"A-9","w":"Мир 1","region":"Blunder Hills","map":"End Of The Road","need":3,"pts":5,"req":"Убить Амарока быстрее 20 с","loc":"Платформа Амарока, справа","en":"Defeat Amarok in under 20 seconds on 3 players","k":"ev","req_en":"Defeat Amarok in under 20 s","loc_en":"Amarok's platform, right side","w_en":"World 1","area":{"w":null,"hi":null,"mobs":[]}},{"i":9,"id":"A-10","w":"Мир 1","region":"Blunder Hills","map":"Echoing Egress","need":1,"pts":4,"req":"Дойти любым магом","loc":"Справа над нижним порталом","en":"Reach this star as any Mage Class","k":"cls","lo":31,"hi":43,"req_en":"Reach it as any Mage","loc_en":"Right above the lower portal","w_en":"World 1","area":{"w":"w1","hi":[296.5,195],"mobs":[]}},{"i":12,"id":"B-1","w":"Мир 2","region":"Yum-Yum Desert","map":"The Mimic Hole","need":3,"pts":4,"req":"Дойти до звезды","loc":"Левый нижний угол карты, на стене","en":"Reach this star on 3 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Bottom left corner of the map, on the wall","w_en":"World 2","area":{"w":"w2","hi":[369.5,250],"mobs":[["Biggie Hours","Biggie_Hours_Idle.gif"],["Mimic","Mimic_Idle.gif"]]}},{"i":13,"id":"B-2","w":"Мир 2","region":"Yum-Yum Desert","map":"Faraway Piers","need":1,"pts":4,"req":"Дойти любым магом","loc":"Справа от магазина, под настилом","en":"Reach this star as any Mage Class","k":"cls","lo":31,"hi":43,"req_en":"Reach it as any Mage","loc_en":"Right of the shop, under the deck","w_en":"World 2","area":{"w":"w2","hi":[137.5,172],"mobs":[]}},{"i":14,"id":"B-3","w":"Мир 2","region":"Yum-Yum Desert","map":"The Grandioso Canyon","need":3,"pts":4,"req":"AFK здесь 4+ ч","loc":"Нижняя правая платформа, слева","en":"AFK here for 4+ hours on 3 players","k":"afk","h":4,"req_en":"AFK here for 4+ h","loc_en":"Bottom right platform, left side","w_en":"World 2","area":{"w":"w2","hi":[548.5,260],"mobs":[["Mafioso","Mafioso_Idle.gif"]]}},{"i":15,"id":"B-4","w":"Мир 2","region":"Yum-Yum Desert","map":"Slamabam Straightaway","need":4,"pts":5,"req":"Дойти до звезды","loc":"Правый нижний угол карты","en":"Reach this star on 4 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Bottom right corner of the map","w_en":"World 2","area":{"w":"w2","hi":[430.5,112],"mobs":[["Mashed Potato","Mashed_Potato_Idle.gif"]]}},{"i":16,"id":"B-5","w":"Мир 2","region":"Yum-Yum Desert","map":"Sandstone Colosseum","need":4,"pts":3,"req":"Пройти Колизей","loc":"Средняя левая платформа, справа от верёвки","en":"Clear the colosseum on 4 players","k":"ev","req_en":"Clear the Colosseum","loc_en":"Middle left platform, right of the rope","w_en":"World 2","area":{"w":"w2","hi":[315.5,261],"mobs":[]}},{"i":17,"id":"B-6","w":"Мир 2","region":"Yum-Yum Desert","map":"Efaunt's Tomb","need":1,"pts":5,"req":"Убить Эфаунта новичком","loc":"Под крайним левым кактусом (секретный класс тоже считается новичком)","en":"Defeat Efaunt as any Beginner Class","k":"beg","req_en":"Defeat Efaunt as a Beginner","loc_en":"Under the leftmost cactus (the secret class line counts as Beginner)","w_en":"World 2","area":{"w":"w2","hi":[742.5,208],"mobs":[]}},{"i":18,"id":"B-7","w":"Мир 2","region":"Yum-Yum Desert","map":"Up Up Down Down","need":3,"pts":3,"req":"AFK здесь 8+ ч","loc":"На кактусе рядом с Loominadi","en":"AFK here for 8+ hours on 3 players","k":"afk","h":8,"req_en":"AFK here for 8+ h","loc_en":"On the cactus next to Loominadi","w_en":"World 2","area":{"w":"w2","hi":[601.5,116],"mobs":[["Moonmoon","Moonmoon_Idle.gif"]]}},{"i":19,"id":"B-8","w":"Мир 2","region":"Yum-Yum Desert","map":"YumYum Grotto","need":4,"pts":4,"req":"Ур. 65","loc":"Под порталом на рыбалку","en":"Reach Lv 65 on four players","k":"lv","min":65,"req_en":"Reach Lv 65","loc_en":"Under the fishing portal","w_en":"World 2","area":{"w":"w2","hi":[255.5,142],"mobs":[]}},{"i":23,"id":"C-1","w":"Мир 3","region":"Frostbite Tundra","map":"Frostbite Towndra","need":6,"pts":6,"req":"Ур. 90","loc":"Под порталом в мир 4","en":"Reach Lv 90 on 6 players","k":"lv","min":90,"req_en":"Reach Lv 90","loc_en":"Under the World 4 portal","w_en":"World 3","area":{"w":"w3","hi":[203.5,317],"mobs":[]}},{"i":24,"id":"C-2","w":"Мир 3","region":"Frostbite Tundra","map":"Steep Sheep Ledge","need":4,"pts":4,"req":"Убить овцу голыми руками","loc":"Правый нижний угол","en":"Defeat a sheepie barehanded on four players","k":"ev","req_en":"Defeat a sheepie barehanded","loc_en":"Bottom right corner","w_en":"World 3","area":{"w":"w3","hi":[223.5,262],"mobs":[["Sheepie","Sheepie_Idle.gif"]]}},{"i":25,"id":"C-3","w":"Мир 3","region":"Frostbite Tundra","map":"Trappers Folley","need":5,"pts":4,"req":"Трапперство 15 (засчитывается при входе на карту)","loc":"Платформа между плакатами Pingy и Dung Beat","en":"Reach Lv 15 trapping on five players","k":"skill","s":7,"min":15,"req_en":"Trapping Lv 15 (counts when you enter the map)","loc_en":"Platform between the Pingy and Dung Beat posters","w_en":"World 3","area":{"w":"w3","hi":[139.5,252],"mobs":[]}},{"i":26,"id":"C-4","w":"Мир 3","region":"Frostbite Tundra","map":"Refrigeration Station","need":3,"pts":4,"req":"AFK здесь 16+ ч","loc":"Левый нижний угол, сливается с фоном","en":"AFK for 16+ hrs on 3 players","k":"afk","h":16,"req_en":"AFK here for 16+ h","loc_en":"Bottom left corner, blends into the background","w_en":"World 3","area":{"w":"w3","hi":[366.5,211],"mobs":[["Bloque","Bloque_Idle.gif"],["Dilapidated Slush","Dilapidated_Slush_Idle.gif"]]}},{"i":27,"id":"C-5","w":"Мир 3","region":"Frostbite Tundra","map":"Rollin' Tundra","need":4,"pts":5,"req":"Дойти до 11-й волны","loc":"Справа на нижней платформе, у правого портала","en":"Reach wave 11 on 4 players","k":"ev","req_en":"Reach wave 11","loc_en":"Right side of the bottom platform, near the right portal","w_en":"World 3","area":{"w":"w3","hi":[507.5,246],"mobs":[["Snowman","Snowman_Idle.gif"]]}},{"i":28,"id":"C-6","w":"Мир 3","region":"Frostbite Tundra","map":"Thermonuclear Climb","need":9,"pts":5,"req":"AFK здесь 10+ ч","loc":"Правый нижний угол","en":"AFK for 10+ hrs on 9 players","k":"afk","h":10,"req_en":"AFK here for 10+ h","loc_en":"Bottom right corner","w_en":"World 3","area":{"w":"w3","hi":[624.5,232],"mobs":[["Thermister","Thermister_Idle.gif"]]}},{"i":29,"id":"C-7","w":"Мир 3","region":"Frostbite Tundra","map":"Crystal Basecamp","need":6,"pts":6,"req":"Дойти до звезды","loc":"Правый верхний угол","en":"Reach this star on 6 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Top right corner","w_en":"World 3","area":{"w":"w3","hi":[610.5,108],"mobs":[["Neyeptune","Neyeptune_Idle.gif"]]}},{"i":30,"id":"C-8","w":"Мир 3","region":"Frostbite Tundra","map":"Hell Hath Frozen Over","need":4,"pts":5,"req":"Убить Bloodbone","loc":"У самого правого края, сливается с фоном","en":"Kill a bloodbone on 4 players","k":"ev","req_en":"Kill a Bloodbone","loc_en":"Far right edge, blends into the background","w_en":"World 3","area":{"w":"w3","hi":[227.5,101],"mobs":[["Bloodbone","Bloodbone_Idle.gif"]]}},{"i":34,"id":"D-1","w":"Мир 4","region":"Hyperion Nebula","map":"Outer World Town","need":8,"pts":5,"req":"Ур. 120","loc":"Левый верхний угол, на крыше кухни","en":"Reach Lv 120 on 8 players","k":"lv","min":120,"req_en":"Reach Lv 120","loc_en":"Top left corner, on the kitchen roof","w_en":"World 4","area":{"w":"w4","hi":[700.5,299],"mobs":[]}},{"i":35,"id":"D-2","w":"Мир 4","region":"Hyperion Nebula","map":"Spaceway Raceway","need":3,"pts":3,"req":"Всех грибов до респауна","loc":"Под порталом на следующую карту","en":"Defeat all mushrooms before any respawn on 3 players","k":"ev","req_en":"Defeat all mushrooms before any respawn","loc_en":"Under the portal to the next map","w_en":"World 4","area":{"w":"w4","hi":[657.5,230],"mobs":[["Mutated Mush","Mutated_Mush_Idle.gif"],["Purp Mushroom","Purp_Mushroom_Idle.gif"]]}},{"i":36,"id":"D-3","w":"Мир 4","region":"Hyperion Nebula","map":"Donut Drive-In","need":4,"pts":4,"req":"Кулинария 15 (засчитывается при входе на карту)","loc":"Под Oinkin","en":"Reach Lv 15 Cooking on 4 players","k":"skill","s":10,"min":15,"req_en":"Cooking Lv 15 (counts when you enter the map)","loc_en":"Under Oinkin","w_en":"World 4","area":{"w":"w4","hi":[527.5,331],"mobs":[["Donut","Donut_Idle.gif"]]}},{"i":37,"id":"D-4","w":"Мир 4","region":"Hyperion Nebula","map":"Wurm Highway","need":3,"pts":4,"req":"Дойти до звезды","loc":"Левый край самой нижней платформы","en":"Reach this star on 3 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Left side of the lowest platform","w_en":"World 4","area":{"w":"w4","hi":[227.5,308],"mobs":[["Flying Worm","Flying_Worm_Idle.gif"]]}},{"i":38,"id":"D-5","w":"Мир 4","region":"Hyperion Nebula","map":"Cocoa Tunnel","need":4,"pts":3,"req":"Всех чокки до респауна","loc":"Справа на верхней платформе","en":"Defeat all choccies before any respawn on 4 players","k":"ev","req_en":"Defeat all choccies before any respawn","loc_en":"Right side of the top platform","w_en":"World 4","area":{"w":"w4","hi":[156.5,145],"mobs":[["Choccie","Choccie_Idle.gif"]]}},{"i":39,"id":"D-6","w":"Мир 4","region":"Hyperion Nebula","map":"Standstill Plains","need":4,"pts":3,"req":"Дойти до звезды","loc":"Под порталом на следующую карту","en":"Reach this star on 4 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Under the portal to the next map","w_en":"World 4","area":{"w":"w4","hi":[254.5,138],"mobs":[["Biggole Wurm","Biggole_Wurm_Idle.gif"]]}},{"i":40,"id":"D-7","w":"Мир 4","region":"Hyperion Nebula","map":"Shelled Shores","need":4,"pts":3,"req":"Мегакрит по Clammy","loc":"Справа на нижней левой платформе","en":"Hit a megacrit on a Clammy on 4 players","k":"ev","req_en":"Megacrit a Clammy","loc_en":"Right side of the bottom left platform","w_en":"World 4","area":{"w":"w4","hi":[386.5,136],"mobs":[["Clammie","Clammie_Idle.gif"]]}},{"i":44,"id":"E-1","w":"Мир 5","region":"Smolderin' Plateau","map":"Magma Rivertown","need":10,"pts":5,"req":"Ур. 200","loc":"Справа от платформы с артефактами","en":"Reach Lv 200 on 10 players","k":"lv","min":200,"req_en":"Reach Lv 200","loc_en":"Right of the artifact platform","w_en":"World 5","area":{"w":"w5","hi":[677.5,99],"mobs":[]}},{"i":45,"id":"E-2","w":"Мир 5","region":"Smolderin' Plateau","map":"Niagrilled Falls","need":6,"pts":4,"req":"Всех maccies до респауна","loc":"На потоке лавы над нижней платформой","en":"Defeat all maccies before any respawn on 6 players","k":"ev","req_en":"Defeat all maccies before any respawn","loc_en":"On a lava flow above the bottom platform","w_en":"World 5","area":{"w":"w5","hi":[571.5,197],"mobs":[["Maccie","Maccie_Idle.gif"]]}},{"i":46,"id":"E-3","w":"Мир 5","region":"Smolderin' Plateau","map":"Cracker Jack Lake","need":10,"pts":3,"req":"Дойти до звезды","loc":"Слева на средней верхней платформе","en":"Reach this star on 10 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Left side of the middle top platform","w_en":"World 5","area":{"w":"w5","hi":[550.5,284],"mobs":[["Cheese Nub","Cheese_Nub_Idle.gif"]]}},{"i":47,"id":"E-4","w":"Мир 5","region":"Smolderin' Plateau","map":"Erruption River","need":3,"pts":4,"req":"Собрать dandielogs","loc":"Под деревом","en":"Successfully gather dandielogs on 3 players","k":"ev","req_en":"Gather dandielogs","loc_en":"Under the tree","w_en":"World 5","area":{"w":"w5","hi":[413.5,255],"mobs":[["Molti","Molti_Idle.gif"]]}},{"i":48,"id":"E-5","w":"Мир 5","region":"Smolderin' Plateau","map":"OJ Bay","need":7,"pts":5,"req":"Всех citringes до респауна","loc":"Слева на верхней платформе","en":"Defeat all citringes before any respawn on 7 players","k":"ev","req_en":"Defeat all citringes before any respawn","loc_en":"Left side of the upper platform","w_en":"World 5","area":{"w":"w5","hi":[340.5,230],"mobs":[["Citringe","Citringe_Idle.gif"]]}},{"i":49,"id":"E-6","w":"Мир 5","region":"Smolderin' Plateau","map":"Miner Mole Outskirts","need":10,"pts":5,"req":"Дойти до звезды","loc":"Нижняя левая платформа","en":"Reach this star on 10 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Bottom left platform","w_en":"World 5","area":{"w":"w5","hi":[161.5,252],"mobs":[["Biggole Mole","Biggole_Mole_Idle.gif"]]}},{"i":50,"id":"E-7","w":"Мир 5","region":"Smolderin' Plateau","map":"The Worm Nest","need":5,"pts":8,"req":"100 червей за 100 с с входа на карту","loc":"Середина нижней платформы","en":"Defeat 100 Wurms in under 100 sec from entering the map, on 5 players","k":"ev","req_en":"100 Wurms within 100 s of entering","loc_en":"Middle of the bottom platform","w_en":"World 5","area":{"w":"w5","hi":[369.5,364],"mobs":[["Tremor Wurm","Tremor_Wurm_Idle.gif"]]}},{"i":54,"id":"F-1","w":"Мир 6","region":"Spirited Valley","map":"Spirit Village","need":4,"pts":7,"req":"Ур. 420 (и никому не рассказывать)","loc":"Слева вверху в городе","en":"Reach Lv 420 on 4 players, and keep this Constellation a secret... just a lil' secret between you and me...","k":"lv","min":420,"req_en":"Reach Lv 420 (and keep it a secret)","loc_en":"Top left of the town","w_en":"World 6","area":{"w":"w6","hi":[612.5,354],"mobs":[]}},{"i":55,"id":"F-2","w":"Мир 6","region":"Spirited Valley","map":"Gooble Goop Creek","need":3,"pts":6,"req":"Не получить урона (нужно 28521 DEF)","loc":"Справа на средней платформе","en":"Take no damage on 3 players, you need 28521 DEF to be damageless","k":"ev","req_en":"Take no damage (needs 28521 DEF)","loc_en":"Right side of the middle platform","w_en":"World 6","area":{"w":"w6","hi":[574.5,341],"mobs":[["Sprout Spirit","Sprout_Spirit_Idle.gif"]]}},{"i":56,"id":"F-3","w":"Мир 6","region":"Spirited Valley","map":"Irrigation Station","need":10,"pts":6,"req":"Дойти до звезды","loc":"Под лестницей","en":"Reach this star on 10 players","k":"cls","lo":0,"hi":99,"req_en":"Reach this star","loc_en":"Under the ladder","w_en":"World 6","area":{"w":"w6","hi":[480.5,369],"mobs":[["River Spirit","River_Spirit_Idle.gif"]]}},{"i":57,"id":"F-4","w":"Мир 6","region":"Spirited Valley","map":"Edge of the Valley","need":3,"pts":6,"req":"Всех Woodlin без шлема и оружия","loc":"Под порталом","en":"Defeat all Woodlins without a helmet or weapon equipped on 3 players. You must enter the map without helmet or weapon.","k":"ev","req_en":"All Woodlins with no helmet or weapon","loc_en":"Under the portal","w_en":"World 6","area":{"w":"w6","hi":[341.5,370],"mobs":[["Woodlin Spirit","Woodlin_Spirit_Idle.gif"]]}},{"i":58,"id":"F-5","w":"Мир 6","region":"Spirited Valley","map":"Lightway Path","need":4,"pts":6,"req":"От левого портала к правому, не задев фонари","loc":"В водопаде","en":"Run from left portal to right portal without touching a lantern spirit, on 4 players. All mobs must be alive when you start.","k":"ev","req_en":"Left portal to right portal without touching a lantern","loc_en":"In the waterfall","w_en":"World 6","area":{"w":"w6","hi":[269.5,280],"mobs":[["Lantern Spirit","Lantern_Spirit_Idle.gif"]]}},{"i":59,"id":"F-6","w":"Мир 6","region":"Spirited Valley","map":"Above the Clouds","need":5,"pts":7,"req":"Убить Giant Leek Spirit","loc":"Справа внизу от портала","en":"Defeat a Giant Leek Spirit on 5 players","k":"ev","req_en":"Defeat a Giant Leek Spirit","loc_en":"Bottom right of the portal","w_en":"World 6","area":{"w":"w6","hi":[596.5,117],"mobs":[["Leek Spirit","Leek_Spirit_Idle.gif"]]}},{"i":60,"id":"F-7","w":"Мир 6","region":"Spirited Valley","map":"Dozey Dogpark","need":5,"pts":7,"req":"Собрать Effervescent Logs","loc":"Середина средней платформы","en":"Successfully gather Effervescent Logs on 5 players","k":"ev","req_en":"Gather Effervescent Logs","loc_en":"Middle of the middle platform","w_en":"World 6","area":{"w":"w6","hi":[263.5,166],"mobs":[["Skydoggie Spirit","Skydoggie_Spirit_Idle.gif"]]}},{"i":61,"id":"F-8","w":"Мир 6","region":"Spirited Valley","map":"Yolkrock Basin","need":7,"pts":8,"req":"Всех Royal Eggs до респауна","loc":"Верхняя левая платформа","en":"Defeat all Royal Eggs before any respawn on 7 players","k":"ev","req_en":"Defeat all Royal Eggs before any respawn","loc_en":"Top left platform","w_en":"World 6","area":{"w":"w6","hi":[158.5,176],"mobs":[["Royal Egg","Royal_Egg_Idle.gif"]]}},{"i":62,"id":"F-9","w":"Мир 6","region":"Spirited Valley","map":"Emperor's Castle Doorstep","need":8,"pts":9,"req":"100 Samurai Guardians за 100 с","loc":"Середина нижней левой платформы","en":"Defeat 100 Samurai Guardians within 100 seconds of entering the map, on 8 players","k":"ev","req_en":"100 Samurai Guardians within 100 s","loc_en":"Middle of the bottom left platform","w_en":"World 6","area":{"w":"w6","hi":[140.5,90],"mobs":[["Samurai Guardian","Samurai_Guardian_Idle.gif"]]}}];
-const SAMPLE = {"SSprog":"[[\"_abc\", 1], [\"_\", 1], [\"_abc\", 1], [\"_ab\", 1], [\"_a\", 0], [\"_\", 1], [\"b_\", 1], [\"_ca\", 1], [\"_fabcde\", 1], [\"\", 0], [\"\", 0], [\"\", 0], [\"_ab\", 1], [\"\", 0], [\"_bdaec\", 1], [\"_ab\", 0], [\"_ab\", 0], [\"\", 0], [\"_bdaecf\", 1], [\"_ab\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"_ab\", 0], [\"g_ab\", 1], [\"_h\", 0], [\"_ef\", 1], [\"\", 0], [\"ec\", 0], [\"_ab\", 0], [\"dfcabhi_\", 1], [\"\", 0], [\"\", 0], [\"\", 0], [\"_ab\", 0], [\"e_ghabcdfi\", 1], [\"e\", 0], [\"_ab\", 1], [\"_iab\", 1], [\"_\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"_\", 0], [\"_\", 0], [\"_\", 0], [\"\", 0], [\"g\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0], [\"\", 0]]","Lv0_0":[403,15,74,15,18,73,14,38,71,26,16,20,6,3,1,17],"CharacterClass_0":25,"Lv0_1":[380,68,60,6,1,58,4,20,60,1,1,20,7,3,1,17],"CharacterClass_1":12,"Lv0_2":[381,3,62,63,1,61,4,20,51,1,1,20,45,3,1,17],"CharacterClass_2":36,"Lv0_3":[378,3,62,67,2,55,10,20,51,16,1,20,5,3,1,17],"CharacterClass_3":34,"Lv0_4":[383,3,61,1,1,60,55,20,51,1,1,20,8,3,1,17],"CharacterClass_4":22,"Lv0_5":[381,3,65,1,54,55,2,20,57,1,35,20,14,3,1,17],"CharacterClass_5":10,"Lv0_6":[385,32,60,33,47,55,32,20,57,1,1,20,13,3,1,17],"CharacterClass_6":3,"Lv0_7":[425,1,62,1,1,52,4,24,50,1,1,20,18,3,1,17],"CharacterClass_7":22,"Lv0_8":[347,1,64,1,3,50,3,20,46,1,1,20,36,3,1,17],"CharacterClass_8":34,"Lv0_9":[387,1,58,1,2,49,4,20,52,1,1,20,21,3,9,17],"CharacterClass_9":12};
 const DOTS = {"w1":[[502.5,157],[543.5,177],[459.5,198],[333.5,141],[233.5,152],[472.5,129],[410.5,117],[285.5,167],[296.5,195],[194.5,210],[694.5,191],[577.5,207],[441.5,123],[647.5,223],[612.5,157],[705.5,156],[695.5,243],[610.5,256],[567.5,286],[485.5,320],[470.5,366],[733.5,214],[733.5,117],[258.5,218],[575.5,151],[587.5,232],[428.5,182],[458.5,169],[540.5,139],[602.5,122]],"w2":[[255.5,142],[328.5,175],[369.5,250],[445.5,264],[170.5,144],[137.5,172],[548.5,260],[492.5,220],[450.5,179],[430.5,112],[167.5,202],[506.5,117],[601.5,116],[680.5,168],[672.5,246],[742.5,208],[419.5,314],[315.5,261],[438.5,323],[382.5,195]],"w3":[[203.5,317],[223.5,262],[139.5,252],[234.5,214],[303.5,178],[366.5,211],[424.5,226],[507.5,246],[623.5,272],[624.5,232],[638.5,195],[601.5,154],[551.5,123],[610.5,108],[689.5,113],[293.5,122],[227.5,101],[234.5,335],[250.5,74]],"w4":[[700.5,299],[657.5,230],[591.5,279],[527.5,331],[454.5,259],[334.5,285],[227.5,308],[221.5,221],[156.5,145],[254.5,138],[386.5,136],[485.5,129],[522.5,57],[626.5,94],[588.5,160],[758.5,37]],"w5":[[677.5,99],[631.5,164],[571.5,197],[587.5,250],[550.5,284],[481.5,279],[413.5,255],[358.5,267],[340.5,230],[281.5,251],[230.5,236],[161.5,252],[261.5,344],[369.5,364],[99.5,259],[557.5,184],[759.5,275]],"w6":[[612.5,354],[574.5,341],[511.5,344],[480.5,369],[416.5,372],[341.5,370],[185.5,347],[269.5,280],[489.5,204],[596.5,117],[397.5,140],[263.5,166],[158.5,176],[105.5,111],[140.5,90],[178.5,88]]};
 const T = {
   en: {
     title:"IdleOn Star Chart", subtitle:"constellations per character",
     placeholder:"Paste your save JSON here (Raw data from IdleOn Efficiency, or any export with the SSprog and Lv0_0… keys)",
-    parse:"Read save", open:"Open file…", demo:"Show example",
+    parse:"Read save", open:"Open file…",
+    empty:"Sign in to the toolbox, enter a published username or load a save to see each character’s progress.",
     nick_ph:"IdleOn username", nick_btn:"Load by username",
     nick_hint:'Uses the profile you published on <a href="https://www.idleonefficiency.com" target="_blank" rel="noopener">idleonefficiency.com</a>; publish it again there to refresh the data.',
     or:"or paste the raw data", nick_loading:n=>`Loading profile "${n}"…`,
@@ -170,13 +178,14 @@ const T = {
     c_afk:h=>`Claim a single AFK session of ${h}+ h on this map`, c_ev:"Event: counts the moment you do it",
     char:n=>`Character ${n}`, imgsrc:"Images: idleon.wiki, CC BY-NC 3.0", location:"Location",
     e_nokey:"There is no SSprog key in this JSON. Paste the full raw save export.", e_nochar:"No characters found (keys Lv0_0, Lv0_1…).",
-    e_fail:"Couldn't read the save: ", ok_n:n=>`Read ${n} characters.`, ok_demo:"Example save with 10 characters.", ok_saved:"Loaded the last save you pasted.",
+    e_fail:"Couldn't read the save: ", ok_n:n=>`Read ${n} characters.`,
     foot:'A character is counted only when they click the star (level and "reach this star"), enter the map (Trapping and Cooking), claim AFK on that map, or do the event. The constellation itself also completes on a star click once enough characters are counted. Star names, locations and screenshots: <a href="https://idleon.wiki/wiki/Constellation_Locations" target="_blank" rel="noopener">IdleOn MMO Wiki</a> (CC BY-NC 3.0); requirements come from the game code. A pasted save never leaves the browser; loading by username only downloads the published profile from idleonefficiency.com. <a href="https://github.com/StimDesu/idleon-minitoolbox/tree/master/stars" target="_blank" rel="noopener">Source on GitHub</a>.'
   },
   ru: {
     title:"Звёздная карта IdleOn", subtitle:"созвездия по персонажам",
     placeholder:"Вставьте сюда JSON сохранения (Raw data из IdleOn Efficiency или любой экспорт с ключами SSprog, Lv0_0…)",
-    parse:"Разобрать", open:"Открыть файл…", demo:"Показать пример",
+    parse:"Разобрать", open:"Открыть файл…",
+    empty:"Войдите в miniToolBox, укажите ник опубликованного профиля или загрузите сохранение, чтобы увидеть прогресс персонажей.",
     nick_ph:"Ник в IdleOn", nick_btn:"Загрузить по нику",
     nick_hint:'Берётся профиль, опубликованный на <a href="https://www.idleonefficiency.com" target="_blank" rel="noopener">idleonefficiency.com</a>. Чтобы обновить данные, опубликуйте профиль там заново.',
     or:"или вставьте raw data", nick_loading:n=>`Загружаю профиль «${n}»…`,
@@ -198,7 +207,7 @@ const T = {
     c_afk:h=>`Собрать одну AFK-сессию от ${h} ч на этой карте`, c_ev:"Событие: засчитается, когда выполните",
     char:n=>`Персонаж ${n}`, imgsrc:"Картинки: idleon.wiki, CC BY-NC 3.0", location:"Локация",
     e_nokey:"В JSON нет ключа SSprog. Нужен полный сырой экспорт сохранения.", e_nochar:"Не нашёл персонажей (ключи Lv0_0, Lv0_1…).",
-    e_fail:"Не получилось разобрать: ", ok_n:n=>`Разобрано: ${n} персонажей.`, ok_demo:"Пример сохранения с 10 персонажами.", ok_saved:"Загружено последнее вставленное сохранение.",
+    e_fail:"Не получилось разобрать: ", ok_n:n=>`Разобрано: ${n} персонажей.`,
     foot:'Персонаж засчитывается, только когда кликнет по звезде (уровень и «дойти до звезды»), зайдёт на карту (трапперство и кулинария), соберёт AFK на этой карте или выполнит событие. Само созвездие закрывается тоже кликом по звезде, когда набралось нужное число персонажей. Названия, места и скриншоты звёзд: <a href="https://idleon.wiki/wiki/Constellation_Locations" target="_blank" rel="noopener">IdleOn MMO Wiki</a> (CC BY-NC 3.0), требования из кода игры. Вставленное сохранение никуда не отправляется, а загрузка по нику только скачивает опубликованный профиль с idleonefficiency.com. <a href="https://github.com/StimDesu/idleon-minitoolbox/tree/master/stars" target="_blank" rel="noopener">Исходники на GitHub</a>.'
   }
 };
@@ -212,7 +221,8 @@ const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return
 
 let lang = store.get("ss-lang") || ((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]).some(l => /^ru\b/i.test(l)) ? "ru" : "en");
 let L = T[lang];
-let current = null, lastMsg = null;
+let current = null, lastMsg = null, revision = 0;
+const embedded = window.parent !== window;
 
 function applyLang(){
   L = T[lang];
@@ -231,9 +241,10 @@ function parseSave(text){
   if (o && o.data && !o.SSprog) { const names = o.charNames || o.playerNames; o = Object.assign({}, o.data); if (names && !o.playerNames) o.playerNames = names; }
   if (!o || !o.SSprog) throw new Error("nokey");
   const ss = asArr(o.SSprog);
-  const chars = [];
+  const chars = [], names = asArr(o.playerNames || o.charNames || []);
   for (let n = 0; ("Lv0_" + n) in o; n++) {
-    chars.push({ name: (o.playerNames && o.playerNames[n]) || null, lv: asArr(o["Lv0_" + n]).map(Number), cls: Number(o["CharacterClass_" + n] ?? 0), letter: LETTERS[n] });
+    const levels = asArr(o["Lv0_" + n]);
+    chars.push({ name: names?.[n] || null, lv: Array.from({length:11}, (_,i)=>Number(levels?.[i])||0), cls: Number(o["CharacterClass_" + n] ?? 0), letter: LETTERS[n] });
   }
   if (!chars.length) throw new Error("nochar");
   return { ss, chars };
@@ -257,6 +268,7 @@ function cellState(st, str, done, c){
 }
 
 function render(data){
+  $("#empty").hidden = true;
   const { ss, chars } = data, ru = lang === "ru";
   const hide = $("#hideDone").checked;
   const nm = (c, n) => c.name || L.char(n + 1);
@@ -297,43 +309,55 @@ function render(data){
 }
 
 function showMsg(kind, key, arg){
+  $("#msg").hidden = embedded && kind === "ok" && key !== "nick_loading";
   lastMsg = [kind, key, arg];
   const v = L[key];
   $("#msg").className = kind === "err" || kind === "errf" ? "msg err" : "msg";
   $("#msg").textContent = kind === "err" ? L.e_fail + (L[arg] || arg) : (typeof v === "function" ? v(arg) : v);
 }
 window.refreshToolbox=text=>load(text);
+function resetChart(){
+  current = null;
+  $("#empty").hidden = false;
+  $("#tbl").replaceChildren();
+  $("#stats").replaceChildren();
+  $("#tip").hidden = true;
+}
 function load(text, key, arg){
+  revision++;
+  $("#nickBtn").disabled = false;
   try { current = parseSave(text); render(current); showMsg("ok", key || "ok_n", arg ? Object.assign({ n: current.chars.length }, arg) : current.chars.length); return true; }
-  catch (e) { showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message === "nochar" ? "e_nochar" : e.message); return false; }
+  catch (e) { resetChart(); showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message === "nochar" ? "e_nochar" : e.message); return false; }
 }
 const isNick = s => /^[A-Za-z0-9_\-]{2,30}$/.test(s.trim());
 async function loadNick(name){
   name = name.trim();
   if (!isNick(name)) return;
+  resetChart();
+  const request = ++revision;
   $("#nick").value = name;
   const btn = $("#nickBtn"); btn.disabled = true;
   showMsg("ok", "nick_loading", name);
   try {
     const r = await fetch(`https://cdn.idleonefficiency.com/profiles/${encodeURIComponent(name.toLowerCase())}.json`, { cache: "no-cache" });
+    if (request !== revision) return;
     if (!r.ok) { showMsg("errf", "e_nick", { name, status: r.status }); return; }
     const text = await r.text();
+    if (request !== revision) return;
     if (load(text, "ok_nick", { name })) {
-      store.set("ss-nick", name); store.set("ss-src", "nick");
       try { history.replaceState(null, "", "#" + encodeURIComponent(name)); } catch(e){}
     }
-  } catch (e) { showMsg("errf", "e_nickfail", { name, err: e.message }); }
-  finally { btn.disabled = false; }
+  } catch (e) { if (request === revision) showMsg("errf", "e_nickfail", { name, err: e.message }); }
+  finally { if (request === revision) btn.disabled = false; }
 }
 $("#nickForm").addEventListener("submit", e => { e.preventDefault(); loadNick($("#nick").value); });
 $("#go").addEventListener("click", () => {
   const t = $("#save").value;
   if (isNick(t)) { loadNick(t); return; }
-  if (load(t)) { store.set("ss-save", t); store.set("ss-src", "raw"); try { history.replaceState(null, "", location.pathname); } catch(e){} }
+  if (load(t)) { try { history.replaceState(null, "", location.pathname); } catch(e){} }
 });
 $("#save").addEventListener("paste", () => setTimeout(() => $("#go").click(), 0));
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#save").value = t; $("#go").click(); }); });
-$("#demo").addEventListener("click", () => { $("#save").value = ""; load(JSON.stringify(SAMPLE), "ok_demo"); });
 $("#hideDone").addEventListener("change", () => { if (current) render(current); store.set("ss-hide", $("#hideDone").checked ? "1" : ""); });
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("ss-lang", lang); applyLang(); }));
 
@@ -355,8 +379,8 @@ function starMedia(st){
 }
 function showTip(el, x, y){
   const [a, b, c, sid] = el.dataset.tip.split("|");
-  tip.innerHTML = `<b>${a}</b>` + (sid ? starMedia(BY_ID[sid]) : "")
-    + (b ? `<div>${b}</div>` : "") + (c ? `<div class="t">${c}</div>` : "")
+  tip.innerHTML = `<b>${esc(a)}</b>` + (sid ? starMedia(BY_ID[sid]) : "")
+    + (b ? `<div>${esc(b)}</div>` : "") + (c ? `<div class="t">${esc(c)}</div>` : "")
     + (sid ? `<div class="src">${L.imgsrc}</div>` : "");
   tip.hidden = false;
   const r = tip.getBoundingClientRect();
@@ -372,11 +396,7 @@ addEventListener("scroll", () => tip.hidden = true, true);
 $("#hideDone").checked = !!store.get("ss-hide");
 applyLang();
 const hashNick = decodeURIComponent(location.hash.slice(1));
-const saved = store.get("ss-save"), savedNick = store.get("ss-nick");
-if (isNick(hashNick)) { $("#demo").click(); loadNick(hashNick); }
-else if (store.get("ss-src") === "nick" && savedNick) { $("#demo").click(); loadNick(savedNick); }
-else if (!(saved && load(saved, "ok_saved"))) $("#demo").click();
-if (!$("#nick").value && savedNick) $("#nick").value = savedNick;
+if (isNick(hashNick)) loadNick(hashNick);
 addEventListener("hashchange", () => { const n = decodeURIComponent(location.hash.slice(1)); if (isNick(n) && n !== $("#nick").value) loadNick(n); });
 </script>
 </body>

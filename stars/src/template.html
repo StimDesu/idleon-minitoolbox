@@ -51,6 +51,10 @@ button,.file{font:500 13px var(--body);background:var(--ink);color:var(--bg);bor
 button:focus-visible,.file:focus-within,textarea:focus-visible,label.chk:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .msg{font-size:13px;color:var(--muted)} .msg.err{color:var(--map)}
 .stats{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+#empty{text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:32px 16px}
+#empty h2{margin:8px 0;font:700 21px var(--display)}
+#empty p{color:var(--muted);margin:0 auto;max-width:48ch}
+#empty:not([hidden]) ~ :is(.legend,.stats,.tablebox,.foot){display:none}
 .stat b{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums}
 .stat span{color:var(--muted);font-size:12.5px;margin-left:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);align-items:center}
@@ -118,11 +122,15 @@ tr.isdone td{background:var(--done-row)} tr.isdone td.rq{color:var(--muted)}
     <div class="row">
       <button id="go" type="button" data-i="parse"></button>
       <label class="file"><span data-i="open"></span><input id="file" type="file" accept=".json,.txt,application/json,text/plain"></label>
-      <button id="demo" type="button" class="ghost" data-i="demo"></button>
-      <span id="msg" class="msg" role="status"></span>
     </div>
   </div>
 
+  <span id="msg" class="msg" role="status" hidden></span>
+  <section id="empty">
+    <img src="../img/stars.svg" alt="" width="48" height="48">
+    <h2 data-i="title"></h2>
+    <p data-i="empty"></p>
+  </section>
   <div class="stats" id="stats"></div>
   <div class="legend">
     <span><i class="s-ok">✓</i><span data-i="lg_ok"></span></span>
@@ -142,13 +150,13 @@ tr.isdone td{background:var(--done-row)} tr.isdone td.rq{color:var(--muted)}
 
 <script>
 const STARS = __DATA__;
-const SAMPLE = __SAMPLE__;
 const DOTS = __DOTS__;
 const T = {
   en: {
     title:"IdleOn Star Chart", subtitle:"constellations per character",
     placeholder:"Paste your save JSON here (Raw data from IdleOn Efficiency, or any export with the SSprog and Lv0_0… keys)",
-    parse:"Read save", open:"Open file…", demo:"Show example",
+    parse:"Read save", open:"Open file…",
+    empty:"Sign in to the toolbox, enter a published username or load a save to see each character’s progress.",
     nick_ph:"IdleOn username", nick_btn:"Load by username",
     nick_hint:'Uses the profile you published on <a href="https://www.idleonefficiency.com" target="_blank" rel="noopener">idleonefficiency.com</a>; publish it again there to refresh the data.',
     or:"or paste the raw data", nick_loading:n=>`Loading profile "${n}"…`,
@@ -170,13 +178,14 @@ const T = {
     c_afk:h=>`Claim a single AFK session of ${h}+ h on this map`, c_ev:"Event: counts the moment you do it",
     char:n=>`Character ${n}`, imgsrc:"Images: idleon.wiki, CC BY-NC 3.0", location:"Location",
     e_nokey:"There is no SSprog key in this JSON. Paste the full raw save export.", e_nochar:"No characters found (keys Lv0_0, Lv0_1…).",
-    e_fail:"Couldn't read the save: ", ok_n:n=>`Read ${n} characters.`, ok_demo:"Example save with 10 characters.", ok_saved:"Loaded the last save you pasted.",
+    e_fail:"Couldn't read the save: ", ok_n:n=>`Read ${n} characters.`,
     foot:'A character is counted only when they click the star (level and "reach this star"), enter the map (Trapping and Cooking), claim AFK on that map, or do the event. The constellation itself also completes on a star click once enough characters are counted. Star names, locations and screenshots: <a href="https://idleon.wiki/wiki/Constellation_Locations" target="_blank" rel="noopener">IdleOn MMO Wiki</a> (CC BY-NC 3.0); requirements come from the game code. A pasted save never leaves the browser; loading by username only downloads the published profile from idleonefficiency.com. <a href="https://github.com/StimDesu/idleon-minitoolbox/tree/master/stars" target="_blank" rel="noopener">Source on GitHub</a>.'
   },
   ru: {
     title:"Звёздная карта IdleOn", subtitle:"созвездия по персонажам",
     placeholder:"Вставьте сюда JSON сохранения (Raw data из IdleOn Efficiency или любой экспорт с ключами SSprog, Lv0_0…)",
-    parse:"Разобрать", open:"Открыть файл…", demo:"Показать пример",
+    parse:"Разобрать", open:"Открыть файл…",
+    empty:"Войдите в miniToolBox, укажите ник опубликованного профиля или загрузите сохранение, чтобы увидеть прогресс персонажей.",
     nick_ph:"Ник в IdleOn", nick_btn:"Загрузить по нику",
     nick_hint:'Берётся профиль, опубликованный на <a href="https://www.idleonefficiency.com" target="_blank" rel="noopener">idleonefficiency.com</a>. Чтобы обновить данные, опубликуйте профиль там заново.',
     or:"или вставьте raw data", nick_loading:n=>`Загружаю профиль «${n}»…`,
@@ -198,7 +207,7 @@ const T = {
     c_afk:h=>`Собрать одну AFK-сессию от ${h} ч на этой карте`, c_ev:"Событие: засчитается, когда выполните",
     char:n=>`Персонаж ${n}`, imgsrc:"Картинки: idleon.wiki, CC BY-NC 3.0", location:"Локация",
     e_nokey:"В JSON нет ключа SSprog. Нужен полный сырой экспорт сохранения.", e_nochar:"Не нашёл персонажей (ключи Lv0_0, Lv0_1…).",
-    e_fail:"Не получилось разобрать: ", ok_n:n=>`Разобрано: ${n} персонажей.`, ok_demo:"Пример сохранения с 10 персонажами.", ok_saved:"Загружено последнее вставленное сохранение.",
+    e_fail:"Не получилось разобрать: ", ok_n:n=>`Разобрано: ${n} персонажей.`,
     foot:'Персонаж засчитывается, только когда кликнет по звезде (уровень и «дойти до звезды»), зайдёт на карту (трапперство и кулинария), соберёт AFK на этой карте или выполнит событие. Само созвездие закрывается тоже кликом по звезде, когда набралось нужное число персонажей. Названия, места и скриншоты звёзд: <a href="https://idleon.wiki/wiki/Constellation_Locations" target="_blank" rel="noopener">IdleOn MMO Wiki</a> (CC BY-NC 3.0), требования из кода игры. Вставленное сохранение никуда не отправляется, а загрузка по нику только скачивает опубликованный профиль с idleonefficiency.com. <a href="https://github.com/StimDesu/idleon-minitoolbox/tree/master/stars" target="_blank" rel="noopener">Исходники на GitHub</a>.'
   }
 };
@@ -212,7 +221,8 @@ const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return
 
 let lang = store.get("ss-lang") || ((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]).some(l => /^ru\b/i.test(l)) ? "ru" : "en");
 let L = T[lang];
-let current = null, lastMsg = null;
+let current = null, lastMsg = null, revision = 0;
+const embedded = window.parent !== window;
 
 function applyLang(){
   L = T[lang];
@@ -231,9 +241,10 @@ function parseSave(text){
   if (o && o.data && !o.SSprog) { const names = o.charNames || o.playerNames; o = Object.assign({}, o.data); if (names && !o.playerNames) o.playerNames = names; }
   if (!o || !o.SSprog) throw new Error("nokey");
   const ss = asArr(o.SSprog);
-  const chars = [];
+  const chars = [], names = asArr(o.playerNames || o.charNames || []);
   for (let n = 0; ("Lv0_" + n) in o; n++) {
-    chars.push({ name: (o.playerNames && o.playerNames[n]) || null, lv: asArr(o["Lv0_" + n]).map(Number), cls: Number(o["CharacterClass_" + n] ?? 0), letter: LETTERS[n] });
+    const levels = asArr(o["Lv0_" + n]);
+    chars.push({ name: names?.[n] || null, lv: Array.from({length:11}, (_,i)=>Number(levels?.[i])||0), cls: Number(o["CharacterClass_" + n] ?? 0), letter: LETTERS[n] });
   }
   if (!chars.length) throw new Error("nochar");
   return { ss, chars };
@@ -257,6 +268,7 @@ function cellState(st, str, done, c){
 }
 
 function render(data){
+  $("#empty").hidden = true;
   const { ss, chars } = data, ru = lang === "ru";
   const hide = $("#hideDone").checked;
   const nm = (c, n) => c.name || L.char(n + 1);
@@ -297,43 +309,55 @@ function render(data){
 }
 
 function showMsg(kind, key, arg){
+  $("#msg").hidden = embedded && kind === "ok" && key !== "nick_loading";
   lastMsg = [kind, key, arg];
   const v = L[key];
   $("#msg").className = kind === "err" || kind === "errf" ? "msg err" : "msg";
   $("#msg").textContent = kind === "err" ? L.e_fail + (L[arg] || arg) : (typeof v === "function" ? v(arg) : v);
 }
 window.refreshToolbox=text=>load(text);
+function resetChart(){
+  current = null;
+  $("#empty").hidden = false;
+  $("#tbl").replaceChildren();
+  $("#stats").replaceChildren();
+  $("#tip").hidden = true;
+}
 function load(text, key, arg){
+  revision++;
+  $("#nickBtn").disabled = false;
   try { current = parseSave(text); render(current); showMsg("ok", key || "ok_n", arg ? Object.assign({ n: current.chars.length }, arg) : current.chars.length); return true; }
-  catch (e) { showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message === "nochar" ? "e_nochar" : e.message); return false; }
+  catch (e) { resetChart(); showMsg("err", null, e.message === "nokey" ? "e_nokey" : e.message === "nochar" ? "e_nochar" : e.message); return false; }
 }
 const isNick = s => /^[A-Za-z0-9_\-]{2,30}$/.test(s.trim());
 async function loadNick(name){
   name = name.trim();
   if (!isNick(name)) return;
+  resetChart();
+  const request = ++revision;
   $("#nick").value = name;
   const btn = $("#nickBtn"); btn.disabled = true;
   showMsg("ok", "nick_loading", name);
   try {
     const r = await fetch(`https://cdn.idleonefficiency.com/profiles/${encodeURIComponent(name.toLowerCase())}.json`, { cache: "no-cache" });
+    if (request !== revision) return;
     if (!r.ok) { showMsg("errf", "e_nick", { name, status: r.status }); return; }
     const text = await r.text();
+    if (request !== revision) return;
     if (load(text, "ok_nick", { name })) {
-      store.set("ss-nick", name); store.set("ss-src", "nick");
       try { history.replaceState(null, "", "#" + encodeURIComponent(name)); } catch(e){}
     }
-  } catch (e) { showMsg("errf", "e_nickfail", { name, err: e.message }); }
-  finally { btn.disabled = false; }
+  } catch (e) { if (request === revision) showMsg("errf", "e_nickfail", { name, err: e.message }); }
+  finally { if (request === revision) btn.disabled = false; }
 }
 $("#nickForm").addEventListener("submit", e => { e.preventDefault(); loadNick($("#nick").value); });
 $("#go").addEventListener("click", () => {
   const t = $("#save").value;
   if (isNick(t)) { loadNick(t); return; }
-  if (load(t)) { store.set("ss-save", t); store.set("ss-src", "raw"); try { history.replaceState(null, "", location.pathname); } catch(e){} }
+  if (load(t)) { try { history.replaceState(null, "", location.pathname); } catch(e){} }
 });
 $("#save").addEventListener("paste", () => setTimeout(() => $("#go").click(), 0));
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#save").value = t; $("#go").click(); }); });
-$("#demo").addEventListener("click", () => { $("#save").value = ""; load(JSON.stringify(SAMPLE), "ok_demo"); });
 $("#hideDone").addEventListener("change", () => { if (current) render(current); store.set("ss-hide", $("#hideDone").checked ? "1" : ""); });
 document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("ss-lang", lang); applyLang(); }));
 
@@ -355,8 +379,8 @@ function starMedia(st){
 }
 function showTip(el, x, y){
   const [a, b, c, sid] = el.dataset.tip.split("|");
-  tip.innerHTML = `<b>${a}</b>` + (sid ? starMedia(BY_ID[sid]) : "")
-    + (b ? `<div>${b}</div>` : "") + (c ? `<div class="t">${c}</div>` : "")
+  tip.innerHTML = `<b>${esc(a)}</b>` + (sid ? starMedia(BY_ID[sid]) : "")
+    + (b ? `<div>${esc(b)}</div>` : "") + (c ? `<div class="t">${esc(c)}</div>` : "")
     + (sid ? `<div class="src">${L.imgsrc}</div>` : "");
   tip.hidden = false;
   const r = tip.getBoundingClientRect();
@@ -372,11 +396,7 @@ addEventListener("scroll", () => tip.hidden = true, true);
 $("#hideDone").checked = !!store.get("ss-hide");
 applyLang();
 const hashNick = decodeURIComponent(location.hash.slice(1));
-const saved = store.get("ss-save"), savedNick = store.get("ss-nick");
-if (isNick(hashNick)) { $("#demo").click(); loadNick(hashNick); }
-else if (store.get("ss-src") === "nick" && savedNick) { $("#demo").click(); loadNick(savedNick); }
-else if (!(saved && load(saved, "ok_saved"))) $("#demo").click();
-if (!$("#nick").value && savedNick) $("#nick").value = savedNick;
+if (isNick(hashNick)) loadNick(hashNick);
 addEventListener("hashchange", () => { const n = decodeURIComponent(location.hash.slice(1)); if (isNick(n) && n !== $("#nick").value) loadNick(n); });
 </script>
 </body>
