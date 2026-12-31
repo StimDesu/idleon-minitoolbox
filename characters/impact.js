@@ -177,10 +177,10 @@
       };
     });
     const base={stats,secondary,model:M,talents:levels,...eq,cards,sets:deck.sets};
-    const pendant=M.chip("pend");
+    const doubled={3:M.chip("pend"),9:M.chip("key1"),10:M.chip("troph")};
     function change(g,slot,values,sign){
       for(const [k,v] of Object.entries(values))
-        add(g,k,v*sign*(slot===3 && pendant && /^[_%]/.test(k)?2:1));
+        add(g,k,v*sign*(doubled[slot] && /^[_%]/.test(k)?2:1));
     }
     function loadout(rows=[],stones=true){
       if(!rows.length)return eq;

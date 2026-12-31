@@ -225,8 +225,8 @@ const TOOLS = [
   { id:"characters", icon:"characters.svg", url:"characters/", hashNick:true,
     langKey:"ch-lang", hide:".wrap > header, #import",
     nick:{ input:"#nick", form:"#nickForm" }, raw:{ input:"#save", btn:"#go" },
-    en:{ name:"Characters", desc:"Estimate damage and skill efficiency with new gear, stones and decks. Send selected recipes to Craft Planner." },
-    ru:{ name:"Персонажи", desc:"Прогноз урона и эффективности навыков при смене вещей, камней и карт. Перенос рецептов в план крафта." },
+    en:{ name:"Characters", desc:"Optimize fishing by species. Estimate damage and skill efficiency with new gear, stones and decks. Send selected recipes to Craft Planner." },
+    ru:{ name:"Персонажи", desc:"Подбор места и снастей для рыбалки. Прогноз урона и эффективности навыков при смене вещей, камней и карт. Перенос рецептов в план крафта." },
     tags:["nick","raw","enru"] },
   { id:"account", icon:"account.png", url:"account/", hashNick:true,
     langKey:"aa-lang", srcKey:"aa-src", hide:".wrap > header, .wrap > div.card:has(#nickForm)",
@@ -541,7 +541,7 @@ function focusAdvice(id,args){
     const retry=()=>setTimeout(apply,100);
     if(!doc)return retry();
     let target;
-    if(id==="characters"&&["gear","cards"].includes(args[0])){
+    if(id==="characters"&&["gear","cards","fishing"].includes(args[0])){
       const show=frames[id].contentWindow.showCharacterTab;
       if(!show)return retry();
       show(args[0]);

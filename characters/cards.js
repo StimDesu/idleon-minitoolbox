@@ -160,7 +160,7 @@
   // between doubled and regular slots. Start with the worn deck and keep it on ties.
   function optimizeDeck(state, player, metric, gearRows) {
     const {deck}=player, {pool, multiplier}=state, equipped=deck.equipped;
-    const relevant={
+    const relevant=metric.relevant || {
       damage:[1,2,3,4,5,6,7,8,9,18,19,29,42,48,82,96],skill:[5,7,9,24,27,30,32,57,82,84,98],
       drop:[2,10,82,101],accuracy:[2,5,6,7,9,17,23,82],defence:[15,26],afkrate:[43],divinity:[47],
       money:[5,7,9,11,82],classxp:[2,44,82,100],skillxp:[50]
@@ -395,5 +395,5 @@
     };
     planner.querySelector("input").onchange = e => planner.classList.toggle("cards-filtered",e.target.checked);
   }
-  return {activities, detectActivity, read, plan, calculate, render};
+  return {optimizeDeck,activities, detectActivity, read, plan, calculate, render};
 });

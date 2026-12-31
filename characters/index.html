@@ -19,7 +19,7 @@
   </header>
   <div class="row heading">
     <h1 data-i="title"></h1>
-    <div class="tabs row"><button data-tab="gear" data-i="gear"></button><button data-tab="cards" data-i="cards"></button></div>
+    <div class="tabs row"><button data-tab="gear" data-i="gear"></button><button data-tab="cards" data-i="cards"></button><button data-tab="fishing" data-i="fishing"></button></div>
   </div>
   <section id="import" class="box">
     <form class="row" id="nickForm"><input type="text" id="nick" required pattern="[A-Za-z0-9_\-]{2,30}"><button data-i="load"></button></form>
@@ -39,6 +39,7 @@
   </section>
   <div id="empty" class="box" data-i="empty" hidden></div>
   <section id="impact" class="box" hidden></section>
+  <section id="fishing" hidden></section>
   <section id="gear" hidden></section>
   <section id="cards" hidden></section>
 </main>
@@ -59,6 +60,8 @@
 <script src="gear-data.js"></script>
 <script src="transfer.js"></script>
 <script src="gear.js"></script>
+<script src="fishing-data.js"></script>
+<script src="fishing.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

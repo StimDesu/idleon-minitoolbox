@@ -6,7 +6,7 @@
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}};
   const set=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
   const text={
-    title:["Персонажи","Characters"],gear:["Снаряжение и камни","Gear & stones"],cards:["Карты","Cards"],
+    fishing:["Рыбалка","Fishing"],title:["Персонажи","Characters"],gear:["Снаряжение и камни","Gear & stones"],cards:["Карты","Cards"],
     all:["Выбрать всех","Select all"],none:["Снять выбор","Deselect all"],group:["Для выбранных","For selected"],
     autoInfo:["Авто берёт занятие из последней АФК-цели. Для неизвестной цели выбран активный бой. Можно изменить занятие у каждого героя.","Auto uses the last AFK target. Unknown targets default to active combat. You can override each activity."],
     empty:["Выберите хотя бы одного персонажа.","Select at least one character."],
@@ -18,7 +18,7 @@
   };
   const names="0 Beginner Journeyman Maestro Voidwalker Infinilyte - Warrior Barbarian Squire Blood_Berserker - Divine_Knight - Death_Bringer - Royal_Guardian - - Archer Bowman Hunter Siege_Breaker - - Beast_Master - - - Wind_Walker - Mage Wizard Shaman Elemental_Sorcerer Spiritual_Monk Bubonic_Conjuror - - - Arcane_Cultist".split(" ");
   let lang=get("ch-lang") || (/^ru/i.test(navigator.language)?"ru":"en");
-  let tab=get("ch-tab")==="cards"?"cards":"gear", save, players=[], overrides={}, selected=new Set();
+  let tab=["cards","fishing"].includes(get("ch-tab"))?get("ch-tab"):"gear", save, players=[], overrides={}, selected=new Set();
   let profile, status="welcome", request=null;
   const activities=CardsOptimizer.activities;
   const isGoal=id=>activities.some(a=>a.id===id);
@@ -164,20 +164,22 @@
     portraits();
   }
   function plan(){
-    const active=!!save && !!selected.size;
+    const active=!!save && (!!selected.size || tab==="fishing");
+    $("#team").hidden=!save || tab==="fishing";
     $("#counter").textContent=t("Выбрано","Selected")+" · "+selected.size+" / "+players.length;
     $("#groupGoal").disabled=!active;
     $("#empty").hidden=!save || active;
-    for(const id of ["gear","cards"]){
+    for(const id of ["gear","cards","fishing"]){
       $("[data-tab="+id+"]").setAttribute("aria-pressed",tab===id);
       $("#"+id).hidden=!active || id!==tab;
     }
-    $("#impact").hidden=!active;
+    $("#impact").hidden=!active || tab==="fishing";
     if(!active)return;
     const context={save,players,lang,observed,selected:[...selected],activities:Object.fromEntries(players.map(p=>[p.index,goal(p)])),
       activityNames:Object.fromEntries(activities.map(a=>[a.id,a[lang]]))};
     context.cardState=CardsOptimizer.read(save,players);
     context.engine=Impact.create(context);
+    if(tab==="fishing")return Fishing.render($("#fishing"),context);
     context.onGear=result=>{
       context.gearRows=result.rows;
       context.cardPlan=CardsOptimizer.calculate(context);
@@ -207,7 +209,7 @@
     save=null;players=[];profile=null;selected.clear();overrides={};
     observed.clear();
     $("#impact").replaceChildren();
-    for (const id of ["gear","cards"]){
+    for (const id of ["gear","cards","fishing"]){
       const section=$("#"+id);
       section.replaceWith(section.cloneNode(false));
     }
@@ -249,7 +251,7 @@
   }
   window.refreshToolbox=raw=>load(raw);
   window.showCharacterTab=id=>{
-    if(id!=="gear" && id!=="cards")return;
+    if(id!=="gear" && id!=="cards" && id!=="fishing")return;
     tab=id;set("ch-tab",tab);plan();
   };
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>window.showCharacterTab(b.dataset.tab));

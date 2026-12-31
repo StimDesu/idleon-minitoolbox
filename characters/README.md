@@ -47,3 +47,18 @@ python craft/build.py
 python account/build.py
 node --test characters/*.test.js craft/tests/*.test.js account/tests/*.test.js
 ```
+
+## Fishing
+
+Open `#characters/fishing` in the hub. Regenerate the catalogue using
+`python characters/fishing_extract.py --game "<game folder>"`.
+The Steam client defines depth bonuses in FishingToolkit (maps 54, 55 and 61,
+ordered by MapMonstersList), fish in FishPools and tackle in FishToolkitInfo.
+FamValFishingToolkitOwned stores unlocked IDs, PVFishingToolkit_N the active pair.
+Fishpaste972 increments for each active Fish2 event and resets on other species.
+
+Each trial enumerates available tackle and locations. Equipment uses up to three
+passes of single-slot improvements, alternating with deck optimization. This is
+a local search. No crafting, stones or account changes are assumed. The hourly
+estimate assumes survival and sustained food, using the character model and
+optional current efficiency and AFK observations. It does not check map access.

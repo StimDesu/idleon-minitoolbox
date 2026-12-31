@@ -25,8 +25,8 @@
     return id<7 ? ['BEGINNER','LUK','LUK'] : id<19 ? ['WARRIOR','STR','WIS'] :
       id<31 ? ['ARCHER','AGI','STR'] : ['MAGE','WIS','AGI'];
   }
-  function piece(id,mods={},source=null) {
-    const def=gear.get(id), values=Object.create(null);
+  function piece(id,mods={},source=null,def=gear.get(id)) {
+    const values=Object.create(null);
     mods=read(mods) || {};
     if (!def) return {id,values,source,slots:0};
     for (const k of stats) {
@@ -453,5 +453,5 @@
     };
     draw();
   }
-  return {render,optimize,expectedHits,chanceBonus,piece,inventory,recipe,settings:el=>states.get(el)};
+  return {career,kinds,arr,read,render,optimize,expectedHits,chanceBonus,piece,inventory,recipe,settings:el=>states.get(el)};
 });

@@ -178,12 +178,12 @@
         break;
       }
       case "fishing": {
-        const flat = q + stamp("BaseFishEff");
+        const flat = stamp("BaseFishEff");
         const roo = bonus("roo",0);
         const scale = pct(tal(142) + rift + bonus("set","PLATINUM_SET") + 15*bonus("bribe",29) + stamp("FishEffPerLv")*lv);
         const cards = vial("FishEff") + roo, food = goldenFood("FishingEff");
-        const mult = level * pct(box("FishEffPct") + maestro) * pct(power) * pct(tal(85)) * pct(sign("FishEff"));
-        calculate = (s,a,w,b,all,g,c) => (flat + b + s**.6*str) * (1 + (s/100)**.35*scale)
+        const mult = level * pct(box("FishEffPct") + maestro) * pct(tal(85)) * pct(sign("FishEff"));
+        calculate = (s,a,w,b,all,g,c,rodPower=power) => (flat + Math.max(0,rodPower)**1.3 + b + s**.6*str) * (1 + (s/100)**.35*scale) * pct(rodPower)
           * mult * all * food(g) * pct(cards + c(30) + g("%_FISHIN_EFFICINCY"));
         break;
       }
@@ -249,7 +249,7 @@
       // Goharut's flat blessing varies with total efficiency and the mean of STR, AGI and WIS.
       const rating = Math.max(1,all + blessingRate + Math.sqrt((s+a+w)/3)/7);
       const flat = allFlat + blessing * Math.min(1.8,Math.max(.1,4*((rating+1e4)/(1000*(rating+1)))**2));
-      return calculate(s,a,w,flat,all,g,c);
+      return calculate(s,a,w,flat,all,g,c,state.fishingPower);
     }
     return {evaluate, offset, power, explain:state=>({all:allEfficiency(state),power,mining})};
   }
