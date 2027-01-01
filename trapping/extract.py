@@ -34,9 +34,10 @@ for i,row in enumerate(table('RefineryInfo')):
             refs.append([i,key,int(row[j+6]),row[12]])
             name(row[12])
 for k in tools: name(k)
-for k in ['FoodTrapping1','SnowA1','Refinery2']: name(k)
+for k in ['FoodTrapping1','FoodG5','FoodG9','SnowA1','Refinery2']: name(k)
 types=next(row for row in table('RANDOlist') if 'Cardboard_Boxes' in row)
-out=dict(types=types,rows=table('TrapBoxInfo'),tools=tools,refs=refs,critters=critters,names=names,quests=quests,
+out=dict(prayers=[[row[0],int(row[3]),int(row[4])] for row in table("PrayerInfo")],
+         prayerLevels=list(map(int,table("RANDOlist")[9][:8])),types=types,rows=table('TrapBoxInfo'),tools=tools,refs=refs,critters=critters,names=names,quests=quests,
          snitch=int(table('PrayerInfo')[3][3]),mg=list(map(float,table('RANDOlist')[59])),bubbles=guide['bubbles'],vials=guide['vials'],
          costs=table('AlchemyVialQTYreq'),cols=guide['cols'],menagerie=float(table('Research')[58][13]),
          legend=float(table('LegendTalents')[19][2]),

@@ -1,8 +1,8 @@
 // Client rules: TrappingStuffs, TalentCalc(57), ActorEvents_481 ("s"), Refinery.
 (function(root,factory){
-  if(typeof module!=="undefined")module.exports=factory(require("./data"),require("../shared/profile"),require("../characters/impact"),require("../characters/cards"),require("../characters/skillxp"),require("../characters/harvest"));
-  else root.TrapPlan=factory(TRAPS,ToolboxProfile,Impact,CardsOptimizer,SkillXP,Harvest);
-})(globalThis,(D,P,Impact,Cards,XP,H)=>{
+  if(typeof module!=="undefined")module.exports=factory(require("./data"),require("./kits"),require("../shared/profile"),require("../characters/impact"),require("../characters/cards"),require("../characters/skillxp"),require("../characters/harvest"));
+  else root.TrapPlan=factory(TRAPS,TrapKits,ToolboxProfile,Impact,CardsOptimizer,SkillXP,Harvest);
+})(globalThis,(D,Kits,P,Impact,Cards,XP,H)=>{
   "use strict";
   const n=x=>Number.isFinite(+x)?+x:0, pct=x=>1+x/100;
   const keys=Object.keys(D.critters);
@@ -25,7 +25,7 @@
   }
   function load(raw,lang="en"){
     const save=P.parse(raw),players=P.players(save,lang);
-    const engine=Impact.create({save,players,cardState:Cards.read(save,players)});
+    const cardState=Cards.read(save,players),engine=Impact.create({save,players,cardState});
     const heroes=[],stock={};
     const beginner=Math.max(0,...players.filter(p=>p.classId<6).map(p=>{
       const lv=P.decode(save["Lv0_"+p.index]);return n(lv[7])+n(lv[9])-100;
@@ -63,7 +63,7 @@
       const eagleXP=M.tal(2,310)||Math.max(...players.map(x=>M.tal(2,310,x.index)));
       const extra=M.vial("TrapOvision")+compass+M.set("DEMENTIA_SET")+w.palette(12);
       const rate=Math.max(50,eagle+extra),currentRate=Math.max(50,eagle+extra+v("Atoms",11)*v("OptLacc",363));
-      heroes.push({...p,tool,tier,slots,lv,quests,eff:metric.before,qty,bonus,xp,shiny,open,pack,rate,currentRate,
+      heroes.push({...p,metric,tool,tier,slots,lv,quests,eff:metric.before,qty,bonus,xp,shiny,open,pack,rate,currentRate,
         expRate:Math.max(40,Math.min(99,eagleXP)),placed:get("PldTraps_"+i)||[],accessible:XP.available(save,i,"trapping"),M});
     }
     if(!heroes.length)throw Error("profile");
@@ -73,8 +73,10 @@
       if(/^Critter\d+A?$/.test(order[i]))stock[order[i]]=(stock[order[i]]||0)+v("ChestQuantity",i);
     }
     const unlocked=keys.slice(0,Math.max(0,v("OptLacc",47)));
-    return {heroes,stock,unlocked,refs:refinery(M),v,get,drone:v("Tower",6),auto:v("Rift",0)>=5,
+    const account={save,cardState,heroes,stock,unlocked,refs:refinery(M),v,get,drone:v("Tower",6),auto:v("Rift",0)>=5,
       days:v("OptLacc",363),atom:v("Atoms",11)};
+    Kits.prepare(account);
+    return account;
   }
   function award(q,x,r,c,days){
     const chance=Math.min(1,r*c.open/100);
@@ -108,29 +110,40 @@
     const setter=hero(o.setter);
     const owners=a.heroes.filter(h=>!hero(o.owner)||hero(o.owner)===h);
     const setters=setter?[setter]:a.heroes;
+    const preferred=o.xpOwner==null?a.heroes.find(h=>h.classId===4)||a.heroes.find(h=>[3,5].includes(h.classId)):hero(o.xpOwner);
+    const focus=["mix","X"].includes(goal)&&owners.includes(preferred)?preferred:null;
+    const prepare=(h,g,owner)=>{
+      if(!o.kits)return h;
+      const role=g==="X"?"X":"Q",kit=Kits.build(a,h,role);
+      // A drone cannot borrow the owner's equipped trap and still use all their slots.
+      return kit.donor!=null&&kit.donor===owner?.index?Kits.build(a,h,role,kit.donor):kit;
+    };
     // Choose a single reset character. Evaluate capped shiny rewards for the requested species.
     const species=a.unlocked.includes(o.key)&&goal==="S"?[o.key]:a.unlocked;
-    const pool=a.drone?setters:owners;
+    const pool=(a.drone?setters:owners).map(h=>prepare(h,"Q"));
     const rare=pool.flatMap(h=>modes.filter(m=>m.type<h.tier).map(m=>[h.shiny*m.r,m.days]));
-    const scores=a.heroes.map(h=>{
+    const collectors=hero(o.collector)?[hero(o.collector)]:a.heroes;
+    const scores=collectors.flatMap(h=>o.kits?Kits.build(a,h,"open"):[h]).map(h=>{
       const yields=species.map(key=>Math.max(0,...rare.map(([power,days])=>
         Math.min(1,D.critters[key].chance*power*h.open/100)*h.pack/days)));
       return {h,Q:h.rate,X:h.expRate,S:goal==="S"?Math.max(0,...yields):sum(yields,x=>x)};
     });
     const relative=(x,k)=>x[k]/(Math.max(...scores.map(s=>s[k]))||1);
     const utility=x=>goal==="mix"?2*relative(x,"Q")+2*relative(x,"X")+relative(x,"S"):x[goal==="ref"?"Q":goal];
-    const who=hero(o.collector)||scores.sort((x,y)=>utility(y)-utility(x)||y.Q-x.Q||y.X-x.X)[0].h;
+    const who=scores.sort((x,y)=>utility(y)-utility(x)||y.Q-x.Q||y.X-x.X||y.S-x.S)[0].h;
     const c={...who,rate:n(o.rate)||who.rate,expRate:n(o.expRate)||who.expRate};
     if(n(o.rate))c.currentRate=c.rate+a.atom*a.days;
     const slots=[];
     for(const owner of owners)for(let slot=1;slot<=owner.slots;slot++)slots.push({owner,slot});
-    slots.sort((a,b)=>a.slot-b.slot||a.owner.lv-b.owner.lv);
-    const current=placed(a,c).filter(r=>owners.includes(r.owner));
+    slots.sort((a,b)=>Number(a.owner===focus)-Number(b.owner===focus)||a.slot-b.slot||a.owner.lv-b.owner.lv);
+    const current=placed(a,{...c,open:hero(c.index).open,pack:hero(c.index).pack}).filter(r=>owners.includes(r.owner));
     const cache=new Map();
     function options(key,g,owner){
-      const id=[key,g,a.drone?0:owner.index].join("/");
+      const candidates=a.drone?setters:owner.accessible.includes(key)?[owner]:[];
+      const conflict=o.kits&&candidates.some(h=>prepare(h,g).donor===owner.index);
+      const id=[key,g,a.drone&&!conflict?"all":owner.index].join("/");
       if(!cache.has(id)){
-        const pool=a.drone?setters:owner.accessible.includes(key)?[owner]:[];
+        const pool=candidates.map(h=>prepare(h,g,owner));
         const rows=modes.map(mode=>pool.filter(h=>h.tier>mode.type)
           .map(h=>score(key,mode,h,c)).sort(compare(g))[0]).filter(Boolean).sort(compare(g));
         cache.set(id,rows);
@@ -159,7 +172,7 @@
         let left=r.target;
         while(slots.length&&left>0){
           const best=slots.map(s=>({s,list:options(r.key,"Q",s.owner)})).filter(x=>x.list[0]?.Q>0)
-            .sort((x,y)=>y.list[0].Q-x.list[0].Q)[0];
+            .sort((x,y)=>Number(x.s.owner===focus)-Number(y.s.owner===focus)||y.list[0].Q-x.list[0].Q)[0];
           if(!best)break;
           const min=Math.ceil(left/best.list[0].Q);
           const fast=best.list.filter(x=>x.Q>0&&Math.ceil(left/x.Q)===min)
@@ -181,7 +194,7 @@
     let cursor=0;
     if(goal!=="ref"&&open.length){
       for(const s of [...slots]){
-        const g=goal==="mix"?["X","Q","S","X","Q"][cursor++%5]:goal;
+        const g=s.owner===focus?"X":goal==="mix"?["X","Q","S","X","Q"][cursor++%5]:goal;
         const species=open.includes(o.key)&&goal!=="mix"?[o.key]:open;
         const ranked=species.map(key=>options(key,g,s.owner)[0]).filter(Boolean);
         if(goal==="mix"&&g!=="X")ranked.sort((x,y)=>priority(y.key,g)-priority(x.key,g)||compare(g)(x,y));
@@ -204,7 +217,7 @@
     }
     rows.sort((a,b)=>a.owner.index-b.owner.index||a.slot-b.slot);
     const totals=list=>Object.fromEntries(["Q","S","X"].map(k=>[k,sum(list,t=>t[k])]));
-    return {rows,refs,free:slots.length,c,current,now:totals(current),total:totals(rows),options,owners};
+    return {rows,refs,focus,free:slots.length,c,current,now:totals(current),total:totals(rows),options,owners};
   }
   return {load,plan,modes,score,compare,award,keys};
 });

@@ -210,9 +210,9 @@
       }
       return {gear:g,weaponPower:wp,toolDelta,toolSpeed,toolId};
     }
-    function project(eq,c=cards,sets=deck.sets){
+    function project(eq,c=cards,sets=deck.sets,foodAll=0){
       const g=eq.gear, all=n(g["%_ALL_STATS"])-n(gear["%_ALL_STATS"])+
-        (Math.floor(10*(n(c[82])+goldSlope*(n(g["%_GOLD_FOOD_EFFECT"])-n(gear["%_GOLD_FOOD_EFFECT"])))+1e-8)-Math.floor(10*n(cards[82])+1e-8))/10;
+        (Math.floor(10*(n(c[82])+foodAll+goldSlope*(n(g["%_GOLD_FOOD_EFFECT"])-n(gear["%_GOLD_FOOD_EFFECT"])))+1e-8)-Math.floor(10*n(cards[82])+1e-8))/10;
       const stats={};
       for(let j=0;j<4;j++)stats[names[j]]=scales[j](g,c,all);
       return {gear:g,weaponPower:eq.weaponPower,toolDelta:eq.toolDelta,toolSpeed:eq.toolSpeed,toolId:eq.toolId,stats,cards:c,sets,model:M,talents:levels};

@@ -32,10 +32,12 @@
       ${select("owner",t("Чьи слоты","Slot owner"),[["",t("Все персонажи","All characters")],...heroes])}
       ${a.drone?select("setter",t("Кто ставит через дрон","Drone setter"),[["",t("Авто по слоту","Best per slot")],...heroes]):""}
       ${select("collector",t("Кто активен при сбросе","Active at reset"),[["",t("Авто","Auto")+" · "+esc(r.c.name)],...heroes],o.collector||"")}
+      ${select("kits",t("Комплекты","Loadouts"),[["on",t("Автоподбор","Optimize")],["off",t("Из сохранения","Equipped")]],o.kits?"on":"off")}
+      ${["mix","X"].includes(o.goal)?select("xpOwner",t("Приоритет опыта","EXP priority"),[["",t("Без приоритета","No priority")],...heroes.filter(([i])=>r.owners.some(x=>x.index===i))],r.focus?.index??""):""}
     </div>`;
     const desc=one?t("Все выбранные слоты идут на одну цель. Расход очистки виден на её вкладке.","Uses all selected slots for this goal. Check refinery coverage on its tab."):
       o.goal==="ref"?t("Резервируем минимум слотов под расход включённых солей. Свободные слоты в прогноз не входят.","Reserve slots for active salts. Unassigned slots are excluded from output."):
-      t("Сначала очистка. Каждые пять оставшихся слотов делим между опытом, добычей и сияющими в пропорции 2 / 2 / 1. Приоритет у закрытых виал, квестов, пузырей и пустого склада.","Refinery first. Each five remaining slots split 2 / 2 / 1 for EXP, quantity and shinies. Locked vials, quests, bubbles and empty stock get priority.");
+      t("Сначала очистка и приоритет опыта. Каждые пять оставшихся слотов делим между опытом, добычей и сияющими в пропорции 2 / 2 / 1. Приоритет у закрытых виал, квестов, пузырей и пустого склада.","Refinery and priority EXP first. Each five remaining slots split 2 / 2 / 1 for EXP, quantity and shinies. Locked vials, quests, bubbles and empty stock get priority.");
     return `<section class="box stack">${cfg}<div class="hint">${desc}</div></section>`;
   }
   function summary(r){
@@ -49,7 +51,7 @@
   function assignments(r){
     const grouped=new Map();
     for(const x of r.rows){
-      const id=[x.h.index,x.key,x.mode.type,x.mode.index,x.purpose].join("-");
+      const id=[x.h.index,x.h.kit?.role,x.h.tool,x.key,x.mode.type,x.mode.index,x.purpose].join("-");
       if(!grouped.has(id))grouped.set(id,{...x,slots:[]});
       grouped.get(id).slots.push(esc(x.owner.name)+" #"+x.slot);
     }
@@ -58,7 +60,7 @@
     return section(t("Порядок установки","Placement order"),
       `<p class="hint">${t("Открой строку, чтобы увидеть владельцев и номера слотов. Цифры за сутки усреднены по полным циклам.","Expand a row for owners and slot numbers. Daily rates average complete cycles.")}</p>`+
       (groups.length?groups.map((x,i)=>`<details data-open="g${i}" class="entry"><summary>${item(x.key)} · ${mode(x.mode)} · ${x.slots.length} × <span class="pill">${objectives()[x.purpose]}</span>
-      <small>${esc(x.h.name)} → ${clean(D.critters[x.key].place)} · ${mult(x.mode)} · ${t("сбор раз в","collect every")} ${x.mode.days} ${t("дн.","d")}</small></summary>
+      <small>${esc(x.h.name)} ${o.kits?"· "+kitTag(x.h):""} → ${clean(D.critters[x.key].place)} · ${mult(x.mode)} · ${t("сбор раз в","collect every")} ${x.mode.days} ${t("дн.","d")}</small></summary>
       <p>${x.slots.join(" · ")}</p><p class="hint">${t("Шанс за один сбор","Chance per collection")} · ${f(x.chance*100)}% · ×${r.c.pack}</p>${table(daily(),[values(x,x.slots.length)])}</details>`).join(""):t("Нет назначений. Проверь доступ к зверькам, инструмент и включённые соли.","No assignments. Check unlocks, equipment and active salts.")))+
       section(t("По владельцам","By owner"),table([t("Владелец","Owner"),...header.slice(0,3),t("Цель","Goal"),...daily()],r.rows.map(x=>[
         esc(x.owner.name)+" #"+x.slot,esc(x.h.name),item(x.key),mode(x.mode)+"<small>"+mult(x.mode)+"</small>",objectives()[x.purpose],...values(x)])));
@@ -123,6 +125,63 @@
       return section((a.unlocked.includes(k)?"":"🔒 ")+clean(d.place),`<div class="hint">${t("Порог","Threshold")} ${f(d.threshold)} · EXP ×${d.xp} · ${f(d.chance)}%</div>`+usage(k,k)+usage(k,k+"A"));
     }).join("")+"</div>";
   }
+  function xpStatus(r){
+    const h=r.focus;
+    if(!h)return "";
+    const others=a.heroes.filter(x=>x.index!==h.index),lower=others.filter(x=>x.lv<h.lv);
+    const target=Math.max(0,...others.map(x=>x.lv))+1;
+    const xp=list=>list.filter(x=>x.owner.index===h.index).reduce((s,x)=>s+x.X,0);
+    const maestro=h.classId>=3&&h.classId<=5;
+    return `<div class="box note"><b>${esc(h.name)} · LV ${h.lv} · ${t("Опыт за сутки","Daily EXP")} ${f(xp(r.current))} → ${f(xp(r.rows))}</b>
+      <p>${t("В оптимальном режиме после очистки все свободные слоты этого героя идут на опыт. В режиме «Опыт» качаются все выбранные владельцы. Опыт других владельцев ему не передаётся.","Balanced mode assigns all remaining slots of this hero to EXP after fuel. EXP mode trains every selected owner. Other owners keep their EXP.")}</p>
+      ${maestro?`<p>${t("Таланты Maestro работают на установщика, если его Trapping строго ниже.","Maestro talents apply to a setter with strictly lower Trapping.")} ${lower.length} / ${others.length} ·
+      ${target>h.lv?t("Для лидерства нужен уровень ","Lead at level ")+target:t("Уже впереди всех","Already ahead")}
+      · ${t("Таланты","Talents")} +${f(h.M.tal(1,42,h.index))}% EXP / +${f(h.M.tal(1,43,h.index))}% Eff.</p>`:""}</div>`;
+  }
+  function kitTag(h){
+    const role=h.kit?.role;
+    return role==="open"?t("Сбор","Collection"):role==="X"?t("Установка · опыт","Place · EXP"):t("Установка · улов","Place · catch");
+  }
+  function kits(r){
+    if(!o.kits)return section(t("Комплекты","Loadouts"),t("Выбери автоподбор комплектов сверху.","Choose automatic loadouts above."));
+    const labels=t(["Шлем","Оружие","Нагрудник","Кулон","Штаны","Кольцо 1","Обувь","Кольцо 2","Премиум-шлем","Брелок 1","Трофей","Брелок 2","Плащ","Кольцо чата","Табличка","Мантия","","","","","Ловушка"],
+      ["Helmet","Weapon","Shirt","Pendant","Pants","Ring 1","Shoes","Ring 2","Premium hat","Keychain 1","Trophy","Keychain 2","Cape","Chat ring","Nametag","Gown","","","","","Trap"]);
+    const title=id=>{const def=TrapKits.item(id);return clean((ru&&def?.ru)||def?.en||id)};
+    function source(s){
+      if(!s)return "";
+      const who=s.owner<0?t("Склад","Storage"):esc(a.heroes.find(x=>x.index===s.owner)?.name);
+      return who+" · "+(s.worn?(s.food?t("Еда","Food")+" #"+(s.index+1):labels[s.index]):"#"+(s.index+1));
+    }
+    const sets=[r.c,...new Set(r.rows.map(x=>x.h))];
+    const blocks=sets.map(h=>{
+      const k=h.kit,deck=k.deck,reset=k.role==="open";
+      const old=a.heroes.find(x=>x.index===h.index);
+      const uses=r.rows.filter(x=>x.h===h);
+      const slotList=uses.map(x=>esc(x.owner.name)+" #"+x.slot).join(" · ");
+      const prayerName=i=>clean(D.prayers[i]?.[0]);
+      const remove=h.M.ch.prayers.filter(i=>i>=0&&!k.prayers.includes(i));
+      const needed=deck?.slots.filter(x=>x.card&&deck.auto.every(y=>y.id!==x.target)&&
+        (x.changed|| (reset?[48,53]:k.role==="X"?[50,58]:[5,7,9,24,27,30,57,82,84,98]).includes(x.card.stat)))||[];
+      const set=deck?.targetSet||deck?.currentSet;
+      const no=t("Оставить как есть","Keep current");
+      const summary=reset?`${t("Шанс при открытии","Open chance")} ×${f(old.open)} → ×${f(h.open)} · ${t("Пачка","Bundle")} ${old.pack} → ${h.pack}`:
+        `Eff. ${f(old.eff)} → ${f(h.eff)} · EXP ×${f(old.xp)} → ×${f(h.xp)}`;
+      return section(kitTag(h)+" · "+esc(h.name),`<p class="good">${summary}</p>
+        ${reset?`<p class="hint">${t("Надеть перед ежедневным сбросом. Снаряжение и карты здесь усиливают шанс сияющих через еду и карты. Доли опыта и добычи задаёт Eagle Eye с бонусами.","Equip before reset. Gear and cards affect shiny rolls through food and cards. Eagle Eye and its bonuses determine EXP and catch shares.")}</p>`:
+          `<details data-open="uses${sets.indexOf(h)}"><summary>${t("Слоты для установки","Slots to place")} · ${uses.length}</summary>${slotList}</details>`}
+        <div class="entry"><b>${t("Экипировка","Equipment")}</b>
+        ${k.rows.length?table([t("Слот","Slot"),t("Надеть","Equip"),t("Откуда","From")],k.rows.map(x=>[labels[x.slot],title(x.item.id),source(x.item.source)])):" · "+no}</div>
+        <div class="entry"><b>${t("Карты","Cards")}</b>${needed.length?needed.map(x=>`<p>#${x.index+1} ${x.dbl?"×2":""} · ${clean(ru&&x.card.nameRu||x.card.name)} · ${clean((ru?x.card.ru:x.card.en)?.replace("{",f(x.card.bonus)))} ${x.changed?"":"✓"}</p>`).join(""):" · "+no}
+        ${deck?.auto.length?`<p class="hint">${t("Пассивно","Passive")} · ${deck.auto.filter(x=>deck.plannedCards[x.stat]&&(reset?[48,53]:k.role==="X"?[50,58]:[5,7,9,24,27,30,57,82,84,98]).includes(x.stat)).map(x=>clean(ru&&x.nameRu||x.name)).join(", ")||"—"}</p>`:""}
+        ${set?`<p>${t("Набор","Set")} #${set.id+1} · ${clean((ru?set.ru:set.en)?.replace("{",f(set.value)))}</p>`:""}</div>
+        <div class="entry"><b>${t("Еда","Food")}</b>
+        ${k.food.map(x=>`<p>${item(x.id)} ×${x.qty.toLocaleString(ru?"ru":"en")} · ${source({...x.source,food:true})}</p>`).join("")||" · "+t("Нет подходящей еды","No matching food")}</div>
+        <div class="entry"><b>${t("Молитвы","Prayers")}</b> · ${k.prayers.map(prayerName).join(", ")||t("Пустые слоты","Empty slots")}
+        ${remove.length?`<p>${t("Временно снять","Temporarily remove")} · ${remove.map(prayerName).join(", ")}</p>`:""}
+        ${k.prayers.includes(2)?`<p class="flag">${t("Сними Unending Energy после установки. Она ограничивает АФК десятью часами.","Remove Unending Energy after placement. It caps AFK time at ten hours.")}</p>`:""}</div>`);
+    });
+    return `<p class="flag">${t("Комплекты используются по очереди. Меняй только указанные вещи и карты, возвращай заимствованное перед следующим этапом. Для золотой еды берём одну доступную стопку с оценкой вместимости. На сбор достаточно одной порции.","Use each loadout in sequence. Change listed gear and cards only, returning borrowed pieces before the next stage. Golden food uses one available stack up to estimated capacity. One portion suffices for collection.")}</p><div class="catalog">${blocks.join("")}</div>`;
+  }
   function guide(r){
     const c=r.c,v=a.v;
     const tips=[
@@ -146,7 +205,7 @@
     document.documentElement.lang=ru?"ru":"en";
     document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===document.documentElement.lang));
     $("#load").textContent=t("Загрузить","Load");$("#go").textContent=t("Прочитать JSON","Read JSON");$("#nick").placeholder=t("Имя героя","Nickname");
-    const views={plan:t("План","Plan"),fuel:t("Очистка","Refinery"),current:t("Установлено","Current"),compare:t("32 режима","32 modes"),catalog:t("Зверьки","Critters"),guide:t("Улучшения","Upgrades")};
+    const views={plan:t("План","Plan"),kits:t("Комплекты","Loadouts"),fuel:t("Очистка","Refinery"),current:t("Установлено","Current"),compare:t("32 режима","32 modes"),catalog:t("Зверьки","Critters"),guide:t("Улучшения","Upgrades")};
     const title=`<div class="heading row"><h1><img class="px" width="36" src="../img/trapping.png" alt="">${t("Ловушки","Trapping")}</h1>`;
     if(!a){$("#view").innerHTML=title+"</div>"+section(t("Ежедневный автосбор","Daily collection"),t("Загрузи сохранение, чтобы подобрать ловушки для всех персонажей.","Load a save to plan traps across characters."));return}
     const r=T.plan(a,o);
@@ -161,10 +220,10 @@
     const cfg=`<details class="box" data-open="cfg"><summary>${t("Автосбор","Auto-collection")} · ${esc(r.c.name)} · ${f(r.c.rate)}% Qty · ${f(r.c.expRate)}% EXP · ×${r.c.pack} Shiny</summary>
       <p>${t("Выбери героя, активного в момент сброса. Для уточнения введи проценты из окна дрона. В текущем сборе учитываем Magnesium, в новом плане считаем его с нуля.","Choose the hero active at reset. Enter the drone percentages for calibration. Current rates include Magnesium. New placements start at zero stacks.")}</p>
       <div class="fields">${num("rate",t("Добыча без Magnesium, %","Qty before Magnesium, %"),r.c.rate)}${num("expRate",t("Опыт, %","EXP, %"),r.c.expRate)}</div></details>`;
-    const body={plan:assignments,fuel:refinery,current,compare:comparison,catalog,guide}[tab](r);
+    const body={plan:assignments,kits,fuel:refinery,current,compare:comparison,catalog,guide}[tab](r);
     $("#view").innerHTML=title+'<div class="tabs row">'+tabs+'</div></div>'+controls(r)+
-      (messages.length?'<div class="flag">'+messages.join(" ")+"</div>":"")+summary(r)+fuel(r)+cfg+body+
-      '<p class="hint">'+t("Прогноз по сохранённым комплектам. Временные усиления, голосование, часть поздних бонусов и лимит места на складе могут изменить результат. Автосбор ограничен 2 млрд обычных зверьков за слот. Инструмент не изменяет игру.","Estimates use saved builds. Temporary buffs, voting, late bonuses and storage space may affect results. Auto-collection caps regular catches at 2B per slot. This tool does not modify the game.")+"</p>";
+      (messages.length?'<div class="flag">'+messages.join(" ")+"</div>":"")+summary(r)+fuel(r)+(tab==="plan"?xpStatus(r):"")+cfg+body+
+      '<p class="hint">'+t("Прогноз по выбранным комплектам. Количество слотов берём по инструментам владельцев в сохранении. Временные усиления, голосование, часть поздних бонусов и лимит места на складе могут изменить результат. Автосбор ограничен 2 млрд обычных зверьков за слот. Инструмент не изменяет игру.","Estimates use selected builds and slot counts from saved owner tools. Temporary buffs, voting, late bonuses and storage space may affect results. Auto-collection caps regular catches at 2B per slot. This tool does not modify the game.")+"</p>";
     document.querySelectorAll("details").forEach(d=>d.open=opened.has(d.dataset.open));
   }
   function load(value,nick){
@@ -173,7 +232,7 @@
       const data=ToolboxProfile.parse(value),key=ToolboxProfile.key(data,nick);
       const next=T.load(data,ru?"ru":"en");
       if(!a||key!==profile||!key&&value!==raw){
-        o={goal:"mix",buffer:15,...(key?ToolboxProfile.decode(get("tr-settings:"+key)):null)};
+        o={goal:"mix",kits:true,buffer:15,...(key?ToolboxProfile.decode(get("tr-settings:"+key)):null)};
         profile=key;
       }
       raw=value;a=next;
@@ -190,7 +249,11 @@
   function update(){if(profile)put("tr-settings:"+profile,JSON.stringify(o));render()}
   $("#view").onchange=e=>{
     const k=e.target.dataset.k;if(!k)return;
-    o[k]=e.target.type==="number"?(e.target.value===""?undefined:Math.max(0,+e.target.value)):e.target.value;
+    o[k]=k==="kits"?e.target.value==="on":e.target.type==="number"?(e.target.value===""?undefined:Math.max(0,+e.target.value)):e.target.value;
+    if(k==="owner"){
+      if(o.owner!=="")o.xpOwner=o.owner;
+      else delete o.xpOwner;
+    }
     if(k==="collector"||(!o.collector&&["setter","owner","goal","key"].includes(k))){delete o.rate;delete o.expRate}
     if(["rate","expRate"].includes(k)&&o[k]&&!o.collector)o.collector=String(T.plan(a,o).c.index);
     if(k==="key"){o.inspect=o.key;delete o.order}

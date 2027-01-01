@@ -79,3 +79,44 @@ test("no drone requires a confirmed accessible map",()=>{
   assert.equal(T.plan(a,{goal:"Q"}).rows.length,0);
   assert.equal(T.plan(sample({Tower:[0],OptLacc:{47:1},CurrentMap_0:16}),{goal:"Q"}).rows.length,7);
 });
+test("XP priority defaults to Voidwalker, protects their slots and can move to another owner",()=>{
+  const a=sample({CharacterClass_1:4,Lv0_1:[100,0,0,0,0,0,0,51],SL_1:{42:20,43:21},
+    CharacterClass_2:34,Lv0_2:[100,0,0,0,0,0,0,51],EquipOrder_1:[[],{4:"TrapBoxSet3"}]});
+  const r=T.plan(a,{goal:"mix"});
+  assert.equal(r.focus.index,1);
+  assert.equal(r.rows.filter(x=>x.owner.index===1&&x.purpose==="X").length,3);
+  assert.equal(r.rows.find(x=>x.purpose==="ref").owner.index,0);
+  assert.ok(a.heroes[0].M.maestro(42,6)>0&&a.heroes[0].M.maestro(43,6)>0);
+  assert.equal(a.heroes[2].M.maestro(42,6),0);
+  assert.equal(a.heroes[2].M.maestro(43,6),0);
+  assert.equal(T.plan(a,{goal:"mix",xpOwner:"0"}).focus.index,0);
+  assert.equal(T.plan(a,{goal:"mix",xpOwner:""}).focus,null);
+});
+test("sequential kits plan distinct setter and collector gear, cards, capped food and prayers",()=>{
+  const empty=()=>Array(16).fill("Blank"),donor=empty();
+  donor[0]="EquipmentHats2";donor[10]="Trophy1";
+  const a=sample({CharacterClass_1:34,Lv0_1:[110,0,0,0,0,0,0,40],EquipOrder_0:[empty(),{4:"TrapBoxSet7"},empty()],
+    EquipOrder_1:[donor,{4:"TrapBoxSet4"},empty()],PrayOwned:{1:1,2:1,3:1,17:1},
+    ChestOrder:["FoodG5","FoodTrapping1","FoodG9"],ChestQuantity:[1000000,30,230],
+    MaxCarryCap_0:{Foods:100},FoodSlO_0:3,CardEquip_0:[],Cards0:{Boss2B:100,Gold:1},CSetEq_0:{}});
+  const r=T.plan(a,{goal:"X",setter:0,collector:0,kits:true});
+  const x=r.rows[0].h;
+  assert.ok(x.xp>a.heroes[0].xp);
+  assert.ok(x.kit.rows.some(y=>y.item.id==="EquipmentHats2"&&y.item.source.owner===1));
+  assert.ok(x.kit.food[0].qty<1000000);
+  assert.deepEqual(x.kit.prayers,[2,17]);
+  assert.ok(x.kit.deck);
+  assert.equal(r.c.kit.food[0].id,"FoodTrapping1");
+  assert.ok(r.c.kit.rows.some(y=>y.item.id==="Trophy1"&&y.item.source.owner===1));
+  assert.equal(r.c.kit.prayers[0],3);
+  assert.equal(r.c.pack,21);
+  assert.equal(a.heroes[0].pack,1);
+});
+test("drone owner keeps their trap even when the setter could borrow it",()=>{
+  const empty=Array(16).fill("Blank");
+  const a=sample({CharacterClass_1:4,Lv0_1:[100,0,0,0,0,0,0,60],EquipOrder_0:[empty,{4:"TrapBoxSet1"}],
+    EquipOrder_1:[empty,{4:"TrapBoxSet7"}]});
+  const r=T.plan(a,{goal:"X",setter:"0",kits:true});
+  assert.equal(r.rows.find(x=>x.owner.index===0).h.tool,"TrapBoxSet7");
+  assert.ok(r.rows.filter(x=>x.owner.index===1).every(x=>x.h.tool==="TrapBoxSet1"));
+});
