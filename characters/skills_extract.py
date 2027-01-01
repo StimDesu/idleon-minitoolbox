@@ -85,7 +85,7 @@ def extract(src):
              if r[0] == "0" for j,x in enumerate(r[5:8]) if ",0," in x and "(Daily)" not in x]
     return dict(dungeonRanks=list(map(float,rand[29])), plush=plush, fountain=float(table("HoleFountUPG")[1][16][6]), lab=lab, tome=tome, death=death, defence=defence,
                 farmStat=float(ninja[36][19]), merits=list(map(float,ninja[41][1::3])),
-                rogue=list(map(float,res[47])), grid={i:float(table("ResGridSquares")[i][2]) for i in [47,127]},
+                rogue=list(map(float,res[47])), grid={i:float(table("ResGridSquares")[i][2]) for i in [47,48,49,127]},
                 gridBoost=list(map(float,res[5])),
                 royal=[float(res[41][0]),float(res[42][0]),float(table("ArmoryUpg")[45][5])],
                 ore=[float(r[0][3]) for r in table("OreMunch")],

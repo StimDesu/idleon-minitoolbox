@@ -14,6 +14,7 @@ username or import a save JSON once. The dashboard and tools use that profile an
 
 | Folder | Tool | Page |
 |---|---|---|
+| [trapping/](trapping/) | Daily drone plans, refinery reserves, critter uses and upgrades | [Trapping](https://stimdesu.github.io/idleon-minitoolbox/#trapping) |
 | [dashboard/](dashboard/) | Daily and weekly tasks, reset timers, collections and local reminders | [Home](https://stimdesu.github.io/idleon-minitoolbox/#home) |
 | [characters/](characters/) | Damage and skill efficiency forecasts, equipment, stones, decks and craft transfers | [Characters](https://stimdesu.github.io/idleon-minitoolbox/#characters) |
 | [account/](account/) | Account Advisor, cross-world priorities, talent transfers and save comparison | [/account/](https://stimdesu.github.io/idleon-minitoolbox/account/) |
