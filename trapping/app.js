@@ -32,13 +32,14 @@
       ${select("owner",t("Чьи слоты","Slot owner"),[["",t("Все персонажи","All characters")],...heroes])}
       ${a.drone?select("setter",t("Кто ставит через дрон","Drone setter"),[["",t("Авто по слоту","Best per slot")],...heroes]):""}
       ${select("collector",t("Кто активен при сбросе","Active at reset"),[["",t("Авто","Auto")+" · "+esc(r.c.name)],...heroes],o.collector||"")}
+      ${select("talents",t("Таланты","Talents"),[["free",t("Свободные очки","Free points")],["move",t("Перенос у охотника","Hunter respec")],["off",t("Из сохранения","Equipped")]])}
       ${select("kits",t("Комплекты","Loadouts"),[["on",t("Автоподбор","Optimize")],["off",t("Из сохранения","Equipped")]],o.kits?"on":"off")}
       ${["mix","X"].includes(o.goal)?select("xpOwner",t("Приоритет опыта","EXP priority"),[["",t("Без приоритета","No priority")],...heroes.filter(([i])=>r.owners.some(x=>x.index===i))],r.focus?.index??""):""}
     </div>`;
     const desc=one?t("Все выбранные слоты идут на одну цель. Расход очистки виден на её вкладке.","Uses all selected slots for this goal. Check refinery coverage on its tab."):
       o.goal==="ref"?t("Резервируем минимум слотов под расход включённых солей. Свободные слоты в прогноз не входят.","Reserve slots for active salts. Unassigned slots are excluded from output."):
       t("Сначала очистка и приоритет опыта. Каждые пять оставшихся слотов делим между опытом, добычей и сияющими в пропорции 2 / 2 / 1. Приоритет у закрытых виал, квестов, пузырей и пустого склада.","Refinery and priority EXP first. Each five remaining slots split 2 / 2 / 1 for EXP, quantity and shinies. Locked vials, quests, bubbles and empty stock get priority.");
-    return `<section class="box stack">${cfg}<div class="hint">${desc}</div></section>`;
+    return `<section class="box stack controls">${cfg}<details data-open="explainGoal"><summary>${t("Как распределяются слоты","How slots are assigned")}</summary><div class="hint">${desc}</div></details></section>`;
   }
   function summary(r){
     return `<div class="tiles">${tile(t("Слоты в плане","Planned slots"),r.rows.length+" / "+(r.rows.length+r.free),t("Установлено сейчас","Currently placed")+" · "+r.current.length)}
@@ -48,6 +49,81 @@
     const active=r.refs.filter(x=>x.on);
     return `<div class="row"><b>${t("Очистка","Refinery")}</b>${active.map(x=>`<span class="pill ${x.output>=x.target&&!x.bridge?"good":"warn"}">${name(x.key)} · ${x.output<x.target?t("не хватает","shortfall"):x.bridge?t("нужен стартовый запас","needs initial stock"):"✓"}</span>`).join("")||t("Нет включённых солей со зверьками","No active critter salts")}</div>`;
   }
+  let activeSlot="",viewPlan;
+  function slotInfo(x,current){
+    if(!x)return "";
+    const m=x.mode;
+    const earned=[x.Q,x.S,x.X].map(v=>f(v*m.days)).join(" / ");
+    return `<div class="slotDetail"><div>${item(x.key)} · ${esc(x.owner.name)} #${x.slot}
+        <p>${clean(D.critters[x.key].place)} · ${t("Шанс сияющего","Shiny chance")} ${f(x.chance*100)}%</p></div>
+      <div>${item("TrapBoxSet"+(m.type+1))} · ${time(m.sec)}
+      <p>${current?(x.left?t("До готовности ","Ready in ")+time(x.left):t("Готово","Ready")):mult(m)} · ${t("каждые","every")} ${m.days} ${t("дн.","d")}</p></div>
+      <div><b>${current?t("Установлено","Placed"):t("Ставит ","Placed by ")+esc(x.h.name)+" · "+kitTag(x.h)}</b>
+      <p>${t("За сбор · улов / сияющие / опыт","Per collection · quantity / shiny / EXP")}<br>${earned}</p></div></div>`;
+  }
+  function board(r,current=false){
+    const rows=current?r.current:r.rows;
+    const byId=new Map(rows.map(x=>[x.owner.index+"-"+x.slot,x]));
+    if(!byId.has(activeSlot))activeSlot=byId.keys().next().value||"";
+    const cell=(h,slot)=>{
+      const key=h.index+"-"+slot,x=byId.get(key);
+      if(!x)return `<span class="trapVoid">${slot>h.slots?"·":"+"}</span>`;
+      const m=x.mode,id="TrapBoxSet"+(m.type+1);
+      const short=current?(x.left?time(x.left):"✓"):time(m.sec);
+      const detail=current?time(m.sec):m.r>1?"×"+m.r+" Shiny":"×"+m.x+" EXP";
+      const tip=name(x.key)+" · "+mode(m)+(current?"":" · "+mult(m)+" · "+esc(x.h.name));
+      return `<button type="button" class="trapCell ${x.purpose||""}" data-slot="${key}" title="${tip}" aria-label="${esc(h.name)} #${slot} · ${tip}" aria-pressed="${activeSlot===key}">
+        <span class="pair">${icon(x.key)}${icon(id)}</span><b>${short}</b>
+        <span>${current?f(x.Q*m.days)+" Qty":"×"+m.q+" Qty"} · ${detail}</span></button>`;
+    };
+    return `<section class="box board">
+      <div class="row heading"><h2>${current?t("Установленные ловушки","Placed traps"):t("План по слотам","Slot plan")}</h2>
+      <div class="row">${current?t("Осталось · улов и длительность","Time left · catch and duration"):["ref","Q","S","X"].map(k=>`<span class="legend ${k}">${objectives()[k]}</span>`).join("")}</div></div>
+      <p class="hint">${t("Нажми на ячейку, чтобы увидеть подробности. Плюс — свободный слот, точка — закрытый.","Select a slot for details. Plus marks a free slot, dot a locked one.")}</p>
+      <div id="slotDetail" aria-live="polite">${slotInfo(byId.get(activeSlot),current)}</div>
+      <div class="boardScroll"><div class="boardGrid">
+        <div class="slotName">${t("Владелец","Owner")}</div>${Array.from({length:8},(_,j)=>`<div class="slotNo">#${j+1}</div>`).join("")}
+        ${r.owners.map(h=>`<div class="ownerCell"><span data-face="${h.index}"></span><div>${esc(h.name)}<small>LV ${h.lv} · ${rows.filter(x=>x.owner.index===h.index).length}/${h.slots}</small></div></div>${Array.from({length:8},(_,i)=>cell(h,i+1)).join("")}`).join("")}
+      </div></div></section>`;
+  }
+  function faces(){
+    const snapshot=a;
+    Portraits.ready.then(()=>{
+      if(snapshot!==a)return;
+      document.querySelectorAll("[data-face]").forEach(el=>{
+        const h=a.heroes.find(x=>x.index===+el.dataset.face);
+        const url=Portraits.render(h);
+        if(url){const img=new Image();img.alt="";img.src=url;el.replaceChildren(img)}
+        else el.innerHTML=Portraits.fallbackCharacterMarkup(h,{slot:h.index});
+      });
+    });
+  }
+  function talentPanel(r){
+    const selected=[r.c,...new Set(r.rows.map(x=>x.h))],seen=new Set();
+    if(o.talents==="off")return section(t("Таланты","Talents"),t("Используется текущая раскладка.","Using saved talents."));
+    const cards=selected.map(h=>{
+      const plan=h.talentPlan;
+      const key=h.index+"-"+plan?.role;
+      if(seen.has(key))return "";
+      seen.add(key);
+      const heading=esc(h.name)+" · "+kitTag(h);
+      if(!plan)return section(heading,t("В сохранении нет уровней или лимитов талантов.","Missing talent levels or caps."));
+      if(!plan.sections.length)return section(heading,t("Нет доступных талантов для этой роли.","No eligible talents for this role."));
+      const sections=plan.sections.map(s=>{
+        const id=h.index+"-"+s.t;
+        const page=s.t===5?t("Звёздные","Star talents"):"T"+(s.t+1);
+        const free=`<label>${t("Свободно","Free")} <input type="number" min="0" step="1" data-free="${id}" placeholder="${s.free}" value="${esc(o.free?.[id]??"")}"></label>`;
+        return `<div class="entry"><div class="row heading"><b>${page} · ${t("Остаток","Left")} ${s.left}</b>${free}</div>
+          ${table([t("Талант","Talent"),t("Было","Now"),t("Цель","Goal"),t("Лимит","Cap"),"±"],s.rows.map(x=>[
+            label(D.talents.labels[x.id])+"<small>"+(s.t===5?"★"+x.page:page)+" · #"+x.slot+"</small>",x.before,
+            "<b>"+x.target+"</b>",x.cap,`<span class="${x.target>x.before?"good":"warn"}">${x.target===x.before?"—":(x.target>x.before?"+":"")+(x.target-x.before)}</span>`]))}</div>`;
+      }).join("");
+      return section(heading,`<p>${t("Активный пресет","Active preset")} ${plan.active+1}</p>`+sections);
+    }).join("");
+    return `<div class="hint">${t("Для каждой роли показан отдельный вариант от текущего пресета. Не складывай расходы между вариантами. Пределы взяты из сохранения, бонусные уровни не требуют очков. Свободные очки рассчитаны по аккаунту и двум пресетам. Уточни число по игре, если оно отличается. Пустое поле возвращает авторасчёт.","Each role starts from the active preset. Do not add the budgets together. Saved caps exclude bonus levels. Free points are estimated from account bonuses and both presets. Override with the in-game count or clear for automatic values.")}</div>
+      ${o.talents==="move"?`<p class="flag">${t("Перенос между Eagle Eye, Invasive Species, Shroom Bait и Reflective Eyesight требует сброса или отдельного пресета. Остальные вложения сохраняются.","Moving points between the four Hunter trapping talents requires a reset or separate preset. Other investments are preserved.")}</p>`:""}
+      <div class="catalog talents">${cards}</div>`;
+  }
   function assignments(r){
     const grouped=new Map();
     for(const x of r.rows){
@@ -55,15 +131,12 @@
       if(!grouped.has(id))grouped.set(id,{...x,slots:[]});
       grouped.get(id).slots.push(esc(x.owner.name)+" #"+x.slot);
     }
-    const header=[t("Установщик","Setter"),t("Зверёк","Critter"),t("Режим","Mode"),t("Слоты","Slots"),...daily()];
     const groups=[...grouped.values()];
     return section(t("Порядок установки","Placement order"),
       `<p class="hint">${t("Открой строку, чтобы увидеть владельцев и номера слотов. Цифры за сутки усреднены по полным циклам.","Expand a row for owners and slot numbers. Daily rates average complete cycles.")}</p>`+
       (groups.length?groups.map((x,i)=>`<details data-open="g${i}" class="entry"><summary>${item(x.key)} · ${mode(x.mode)} · ${x.slots.length} × <span class="pill">${objectives()[x.purpose]}</span>
       <small>${esc(x.h.name)} ${o.kits?"· "+kitTag(x.h):""} → ${clean(D.critters[x.key].place)} · ${mult(x.mode)} · ${t("сбор раз в","collect every")} ${x.mode.days} ${t("дн.","d")}</small></summary>
-      <p>${x.slots.join(" · ")}</p><p class="hint">${t("Шанс за один сбор","Chance per collection")} · ${f(x.chance*100)}% · ×${r.c.pack}</p>${table(daily(),[values(x,x.slots.length)])}</details>`).join(""):t("Нет назначений. Проверь доступ к зверькам, инструмент и включённые соли.","No assignments. Check unlocks, equipment and active salts.")))+
-      section(t("По владельцам","By owner"),table([t("Владелец","Owner"),...header.slice(0,3),t("Цель","Goal"),...daily()],r.rows.map(x=>[
-        esc(x.owner.name)+" #"+x.slot,esc(x.h.name),item(x.key),mode(x.mode)+"<small>"+mult(x.mode)+"</small>",objectives()[x.purpose],...values(x)])));
+      <p>${x.slots.join(" · ")}</p><p class="hint">${t("Шанс за один сбор","Chance per collection")} · ${f(x.chance*100)}% · ×${r.c.pack}</p>${table(daily(),[values(x,x.slots.length)])}</details>`).join(""):t("Нет назначений. Проверь доступ к зверькам, инструмент и включённые соли.","No assignments. Check unlocks, equipment and active salts.")));
   }
   function refinery(r){
     const sec=tab=>a.refs.find(x=>x.tab===tab).seconds;
@@ -80,11 +153,6 @@
       ${!a.unlocked.includes(x.key)?t("Вид пока закрыт.","Critter locked."):""}
       ${x.bridge?`<p class="warn">${t("До первых поставок дополнительно нужно","Additional stock for first deliveries")} ${f(x.bridge)}</p>`:""}`:""}`)).join("")+"</div>"+
       section(t("Как читать расчёт","How to read this"),t("Сырьё за цикл равно базовой цене × целая часть ранга в степени 1,5. Для резерва берём средний расход за сутки с запасом. Отдельно проверяем остаток перед каждой выплатой первого цикла. Если запаса мало, сначала обеспечь склад короткими ловушками. Остальные ингредиенты и печать не входят в баланс.","Each cycle costs base price × floor(rank^1.5). The reserve covers average daily use with a buffer. Starting stock is checked before each first-cycle delivery. Use short timers to build stock if necessary. Other ingredients and prints are excluded."));
-  }
-  function current(r){
-    return section(t("Установлено в сохранении","Saved traps"),table([t("Владелец","Owner"),t("Зверёк","Critter"),t("Ловушка","Trap"),t("До готовности","Time left"),t("Шанс","Chance"),...daily()],r.current.map(x=>[
-      esc(x.owner.name)+" #"+x.slot,item(x.key),mode(x.mode),x.left?time(x.left):"✓",f(x.chance*100)+"%",...values(x)]))+
-      `<p class="hint">${t("Учитываем записанные при постановке награды, текущий Magnesium и выбранного сборщика. Игра не записывает имя установщика. Готовая ловушка ждёт сброса.","Uses saved rewards, current Magnesium and the selected collector. The setter is not recorded. Ready traps wait for reset.")}</p>`);
   }
   function comparison(r){
     const key=a.unlocked.includes(o.inspect)?o.inspect:a.unlocked.includes(o.key)?o.key:a.unlocked.at(-1);
@@ -139,7 +207,8 @@
       · ${t("Таланты","Talents")} +${f(h.M.tal(1,42,h.index))}% EXP / +${f(h.M.tal(1,43,h.index))}% Eff.</p>`:""}</div>`;
   }
   function kitTag(h){
-    const role=h.kit?.role;
+    const role=h.talentPlan?.role||h.kit?.role;
+    if(role==="S")return t("Установка · сияющие","Place · shiny");
     return role==="open"?t("Сбор","Collection"):role==="X"?t("Установка · опыт","Place · EXP"):t("Установка · улов","Place · catch");
   }
   function kits(r){
@@ -205,10 +274,10 @@
     document.documentElement.lang=ru?"ru":"en";
     document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===document.documentElement.lang));
     $("#load").textContent=t("Загрузить","Load");$("#go").textContent=t("Прочитать JSON","Read JSON");$("#nick").placeholder=t("Имя героя","Nickname");
-    const views={plan:t("План","Plan"),kits:t("Комплекты","Loadouts"),fuel:t("Очистка","Refinery"),current:t("Установлено","Current"),compare:t("32 режима","32 modes"),catalog:t("Зверьки","Critters"),guide:t("Улучшения","Upgrades")};
+    const views={plan:t("План","Plan"),kits:t("Комплекты","Loadouts"),talents:t("Таланты","Talents"),fuel:t("Очистка","Refinery"),current:t("Установлено","Current"),compare:t("32 режима","32 modes"),catalog:t("Зверьки","Critters"),guide:t("Улучшения","Upgrades")};
     const title=`<div class="heading row"><h1><img class="px" width="36" src="../img/trapping.png" alt="">${t("Ловушки","Trapping")}</h1>`;
     if(!a){$("#view").innerHTML=title+"</div>"+section(t("Ежедневный автосбор","Daily collection"),t("Загрузи сохранение, чтобы подобрать ловушки для всех персонажей.","Load a save to plan traps across characters."));return}
-    const r=T.plan(a,o);
+    const r=T.plan(a,o);viewPlan=r;
     const tabs=Object.entries(views).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${v}</button>`).join("");
     const messages=[];
     if(!a.auto)messages.push(t("Rift 5 не подтверждён. Прогноз предполагает сбор раз в 24 часа.","Rift 5 unconfirmed. Assumes one collection per 24 hours."));
@@ -220,10 +289,12 @@
     const cfg=`<details class="box" data-open="cfg"><summary>${t("Автосбор","Auto-collection")} · ${esc(r.c.name)} · ${f(r.c.rate)}% Qty · ${f(r.c.expRate)}% EXP · ×${r.c.pack} Shiny</summary>
       <p>${t("Выбери героя, активного в момент сброса. Для уточнения введи проценты из окна дрона. В текущем сборе учитываем Magnesium, в новом плане считаем его с нуля.","Choose the hero active at reset. Enter the drone percentages for calibration. Current rates include Magnesium. New placements start at zero stacks.")}</p>
       <div class="fields">${num("rate",t("Добыча без Magnesium, %","Qty before Magnesium, %"),r.c.rate)}${num("expRate",t("Опыт, %","EXP, %"),r.c.expRate)}</div></details>`;
-    const body={plan:assignments,kits,fuel:refinery,current,compare:comparison,catalog,guide}[tab](r);
+    const layout=tab==="plan"||tab==="current"?board(r,tab==="current"):tab==="talents"?talentPanel(r):"";
+    const body={plan:assignments,kits,fuel:refinery,compare:comparison,catalog,guide}[tab]?.(r)||"";
     $("#view").innerHTML=title+'<div class="tabs row">'+tabs+'</div></div>'+controls(r)+
-      (messages.length?'<div class="flag">'+messages.join(" ")+"</div>":"")+summary(r)+fuel(r)+(tab==="plan"?xpStatus(r):"")+cfg+body+
+      (messages.length?'<div class="flag">'+messages.join(" ")+"</div>":"")+layout+summary(r)+fuel(r)+(tab==="plan"?xpStatus(r):"")+cfg+body+
       '<p class="hint">'+t("Прогноз по выбранным комплектам. Количество слотов берём по инструментам владельцев в сохранении. Временные усиления, голосование, часть поздних бонусов и лимит места на складе могут изменить результат. Автосбор ограничен 2 млрд обычных зверьков за слот. Инструмент не изменяет игру.","Estimates use selected builds and slot counts from saved owner tools. Temporary buffs, voting, late bonuses and storage space may affect results. Auto-collection caps regular catches at 2B per slot. This tool does not modify the game.")+"</p>";
+    faces();
     document.querySelectorAll("details").forEach(d=>d.open=opened.has(d.dataset.open));
   }
   function load(value,nick){
@@ -232,7 +303,7 @@
       const data=ToolboxProfile.parse(value),key=ToolboxProfile.key(data,nick);
       const next=T.load(data,ru?"ru":"en");
       if(!a||key!==profile||!key&&value!==raw){
-        o={goal:"mix",kits:true,buffer:15,...(key?ToolboxProfile.decode(get("tr-settings:"+key)):null)};
+        o={goal:"mix",kits:true,talents:"free",buffer:15,...(key?ToolboxProfile.decode(get("tr-settings:"+key)):null)};
         profile=key;
       }
       raw=value;a=next;
@@ -248,6 +319,12 @@
   }
   function update(){if(profile)put("tr-settings:"+profile,JSON.stringify(o));render()}
   $("#view").onchange=e=>{
+    if(e.target.dataset.free){
+      const id=e.target.dataset.free;
+      o.free??={};
+      if(e.target.value==="")delete o.free[id];else o.free[id]=Math.max(0,Math.floor(+e.target.value));
+      a.talentCache.clear();a.kitCache.clear();update();return;
+    }
     const k=e.target.dataset.k;if(!k)return;
     o[k]=k==="kits"?e.target.value==="on":e.target.type==="number"?(e.target.value===""?undefined:Math.max(0,+e.target.value)):e.target.value;
     if(k==="owner"){
@@ -262,6 +339,14 @@
   };
   $("#view").onclick=e=>{
     const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.slot){
+      activeSlot=b.dataset.slot;
+      document.querySelectorAll("[data-slot]").forEach(el=>el.setAttribute("aria-pressed",el===b));
+      const current=tab==="current";
+      const x=(current?viewPlan.current:viewPlan.rows).find(x=>x.owner.index+"-"+x.slot===activeSlot);
+      $("#slotDetail").innerHTML=slotInfo(x,current);
+      return;
+    }
     if(b.dataset.tab)tab=b.dataset.tab;
     if(b.dataset.target){
       o.goal=b.dataset.target.endsWith("A")?"S":"Q";o.inspect=o.key=b.dataset.target.replace(/A$/,"");

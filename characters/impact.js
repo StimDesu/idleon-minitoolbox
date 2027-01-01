@@ -141,7 +141,7 @@
     return 15*M.comp(0)*Math.floor(at("Holes",6,0))+10*at("Sailing",3,28)+M.win(18);
   }
 
-  function snapshot(source,book,player,state){
+  function snapshot(source,book,player,state,baseline){
     const i=player.index, {model:M,statFormula,secondary}=data.forPlayer(source,i);
     const companion=M.comp;
     M.comp=id=>id===0 && M.skill(14)<2?0:companion(id);
@@ -159,11 +159,14 @@
     // TotalStats: equipment multiplier, flat effects, percent group, post-percent additions.
     // Keep the save's total when available. Resolve its unexplained flat remainder at
     // the current multiplier so an unchanged loadout reproduces PVStatList exactly.
+    const rawStats={};
     const scales=names.map((key,j)=>{
       const {groups}=statFormula(key);
       const [flat,percent,after]=groups.map(sum);
       const mult=Math.max(.01,1+(percent+Math.floor(10*extraPercent)/10)/100);
-      const current=n(saved?.[j])>0 ? n(saved[j]) : Math.max(0,Math.floor(flat*mult+after));
+      rawStats[key]=flat*mult+after;
+      const change=baseline?Math.floor(rawStats[key])-Math.floor(baseline[key]):0;
+      const current=n(saved?.[j])>0 ? Math.max(0,n(saved[j])+change) : Math.max(0,Math.floor(rawStats[key]));
       stats[key]=current;
       const direct=1+(M.tal(1,[96,276,456,21][j])+M.stamp("Pct"+key))/100;
       const base=n(saved?.[j])>0 ? (current-after)/mult : flat;
@@ -217,7 +220,7 @@
       for(let j=0;j<4;j++)stats[names[j]]=scales[j](g,c,all);
       return {gear:g,weaponPower:eq.weaponPower,toolDelta:eq.toolDelta,toolSpeed:eq.toolSpeed,toolId:eq.toolId,stats,cards:c,sets,model:M,talents:levels};
     }
-    return {base,project,loadout,secondary,fromDeck:deck.fromDeck,saved:!!n(saved?.[0])};
+    return {base,rawStats,project,loadout,secondary,fromDeck:deck.fromDeck,saved:!!n(saved?.[0])};
   }
 
   function create(context){
@@ -237,7 +240,7 @@
       const i=player.index,key=i+"-"+activity;
       if(metrics.has(key))return metrics.get(key);
       if(!source.chars[i])return null;
-      if(!cache.has(i))cache.set(i,snapshot(source,book,player,state));
+      if(!cache.has(i))cache.set(i,snapshot(source,book,player,state,context.statBaselines?.[i]));
       const snap=cache.get(i),{base,loadout,project,fromDeck}=snap;
       if(activity==="dungeon")return null;
       const other=activity==="crystal"?"drop":Object.hasOwn(secondaryKinds,activity)?activity:null;

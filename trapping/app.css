@@ -35,3 +35,47 @@ h2,h3{font:700 19px var(--display);margin:0 0 8px}h3{font-size:16px}
 #view .tabs button{padding:7px;font-size:13px}#view .box{padding:10px}
 #view td,#view th{padding:7px 6px}.tile{padding:9px}.tile strong{font-size:18px}
 }
+
+.board{--slot:123px;--owner:160px}
+.board h2{margin:0}
+.boardScroll{overflow:auto;max-height:68vh;scrollbar-width:thin}
+.boardGrid{display:grid;grid-template-columns:var(--owner) repeat(8,minmax(var(--slot),1fr));gap:5px;align-items:stretch}
+.ownerCell,.slotName,.slotNo{position:sticky;background:var(--panel2);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.ownerCell,.slotName{left:0;z-index:2;box-shadow:4px 0 var(--panel)}
+.slotName,.slotNo{top:0;padding:5px;color:var(--muted);font:600 12px var(--mono);z-index:1}
+.slotName{z-index:3}
+.ownerCell{font-weight:600;justify-content:flex-start;overflow-wrap:anywhere;line-height:1.15;padding-right:4px}
+.ownerCell small{display:block;color:var(--muted);font-weight:400;margin-top:6px}
+.ownerCell [data-face]{display:grid;place-items:center;flex:none;width:62px;height:68px}
+.ownerCell img{image-rendering:pixelated;width:65px;height:65px}
+.Q{--accent:var(--ok)}.X{--accent:#9983e9}.S{--accent:var(--gold)}.ref{--accent:#409cdc}
+.legend{font-size:12px;padding-left:6px;border-left:4px solid var(--accent)}
+#view button.trapCell,.trapVoid{display:grid;place-items:center;align-content:center;min-height:84px;gap:2px;border-radius:9px}
+#view button.trapCell{padding:3px 1px 5px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-bottom:3px solid var(--accent,var(--line))}
+#view button.trapCell:hover,#view button.trapCell[aria-pressed=true]{background:var(--gold-bg);box-shadow:inset 0 0 0 2px var(--gold)}
+.trapCell .pair{display:flex;gap:6px}
+.pair .icon{margin:0}
+.trapCell b{font:700 14px var(--display)}
+.trapCell span:last-child{font-size:11px;white-space:nowrap;letter-spacing:-.25px}
+.trapVoid{color:var(--muted);font-size:20px;border:1px dashed var(--line)}
+.slotDetail{display:grid;grid-template-columns:1fr 1fr 1.15fr;align-items:center;gap:10px;padding:8px 12px;margin:10px 0;background:var(--panel2);border-radius:9px}
+#view .slotDetail p{color:var(--muted);margin:2px 0;font-size:13px}
+#view .talents{grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr))}
+#view .talents label{display:flex;align-items:center}
+#view .talents input{width:85px;height:30px}
+#view .talents td:first-child{white-space:normal}
+@media(max-width:780px){
+.board{--owner:98px}
+.ownerCell{flex-direction:column;text-align:center;padding:2px;font-size:12px;justify-content:center}
+.ownerCell [data-face]{height:46px;align-items:end;overflow:hidden}
+.ownerCell small{margin-top:3px}
+.slotDetail{grid-template-columns:1fr 1fr;padding:6px;font-size:12px;gap:4px}
+.slotDetail>div:last-child{grid-column:span 2}
+#view .slotDetail p{font-size:11px}
+}
+#view .controls{gap:6px}
+#view .controls summary{color:var(--muted);padding:3px 0;font-weight:500;font-size:13px}
+#view .slotDetail .item{vertical-align:middle}
+#view .board .trapCell{scroll-margin-left:calc(var(--owner) + 10px)}
+@media(min-width:950px){#view .controls .fields{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:780px){.ownerCell{overflow:hidden}.ownerCell [data-face]{height:60px}.ownerCell,.slotName{border-radius:0 6px 6px 0}}

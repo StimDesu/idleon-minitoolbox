@@ -36,7 +36,13 @@ for i,row in enumerate(table('RefineryInfo')):
 for k in tools: name(k)
 for k in ['FoodTrapping1','FoodG5','FoodG9','SnowA1','Refinery2']: name(k)
 types=next(row for row in table('RANDOlist') if 'Cardboard_Boxes' in row)
-out=dict(prayers=[[row[0],int(row[3]),int(row[4])] for row in table("PrayerInfo")],
+def source(path):
+    return json.loads((here.parent/path).read_text(encoding="utf8"))
+account=source("account/src/data.json")
+talents=dict(order=account["order"],shiny=account["shiny"],
+             master=dict(royal=dict(jelly=source("masterclass/src/data.json")["royal"]["jelly"])),
+             labels={k:[v[0],v[3]] for k,v in account["talents"].items() if v})
+out=dict(talents=talents,prayers=[[row[0],int(row[3]),int(row[4])] for row in table("PrayerInfo")],
          prayerLevels=list(map(int,table("RANDOlist")[9][:8])),types=types,rows=table('TrapBoxInfo'),tools=tools,refs=refs,critters=critters,names=names,quests=quests,
          snitch=int(table('PrayerInfo')[3][3]),mg=list(map(float,table('RANDOlist')[59])),bubbles=guide['bubbles'],vials=guide['vials'],
          costs=table('AlchemyVialQTYreq'),cols=guide['cols'],menagerie=float(table('Research')[58][13]),

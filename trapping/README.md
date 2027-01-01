@@ -33,7 +33,16 @@ Run node --test trapping/core.test.js for timer, ownership and fuel tests.
   Golden food uses one available stack capped by estimated food capacity.
   Opening consumes the effect of FoodTrapping1 once per roll. The owner
   keeps their equipped trap during drone placement. Slot counts use saved
-  tools. The search is greedy and leaves talents at their saved levels.
+  tools. The loadout search is greedy.
+- Talent suggestions use shared/talent-budget.js and Library for the active
+  preset, including points linked from other pages. The other preset provides
+  a lower bound for each pool. Saved SM values cap investments. The free-point
+  estimate can be overridden per character and tab. A separate reset option
+  moves points only among Hunter talents 310–313. Priorities differ by setter
+  goal and reset role. Each proposal starts from the original save and is
+  projected into the character model independently. Rebuild account/build.py
+  when shared formulas change. The trap grid uses the shared portraits and
+  the existing item atlas, with one column for each possible slot.
 - Character bonuses are estimates. Voting, unusual temporary effects, some
   late bonuses, storage limits and exact daily timing can change actual gains.
   In the absence of a drone, only confirmed accessible maps are considered.

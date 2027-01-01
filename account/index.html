@@ -1704,18 +1704,11 @@ const Advisor=(()=>{
  return {read,skills,effect,flurboPrice};
 })();
 
-// Model TotalTalentPoints separately from the editorial allocation priorities.
-const Builds=(()=>{
+// Shared account and personal talent point pools from TotalTalentPoints.
+function talentBudget(D,Master,r,chars,n,get){
  const sum=a=>a.reduce((s,n)=>s+(+n||0),0);
  const integer=n=>Number.isFinite(+n)?Math.max(0,Math.floor(+n)):0;
- const symbols=[149,374,539];
- const sources=[119,299,494,44];
- const statLinks=[[81,143],[293,368],[488,533]];
  const firstSkills=[1,2,3,4,5,6,7,8,9];
- const stars=D.order.slice(615,660).filter(i=>D.talents[i]);
- const starPage=id=>Math.floor((D.order.indexOf(id,615)-615)/15)+1;
- const eff=(id,n)=>n?Advisor.effect(D.talents[id][2],n)||0:0;
- function inputs(r,chars,n,get){
    const pet=id=>integer((get("companions")||[]).find?.(p=>+p.id===id)?.level);
    const companion=pet(20)>1?40:pet(20)?30:0;
    const val=(key,i)=>n(key,i),opt=i=>val("OptLacc",i);
@@ -1768,6 +1761,19 @@ const Builds=(()=>{
    }
    return {pools,eternal,portals:opt(158),bubbles:[0,1,2,3].map(i=>n("CauldronInfo",i,i===3?0:1))};
  }
+if(typeof module!=="undefined")module.exports=talentBudget;
+
+// Model TotalTalentPoints separately from the editorial allocation priorities.
+const Builds=(()=>{
+ const sum=a=>a.reduce((s,n)=>s+(+n||0),0);
+ const integer=n=>Number.isFinite(+n)?Math.max(0,Math.floor(+n)):0;
+ const symbols=[149,374,539];
+ const sources=[119,299,494,44];
+ const statLinks=[[81,143],[293,368],[488,533]];
+ const stars=D.order.slice(615,660).filter(i=>D.talents[i]);
+ const starPage=id=>Math.floor((D.order.indexOf(id,615)-615)/15)+1;
+ const eff=(id,n)=>n?Advisor.effect(D.talents[id][2],n)||0:0;
+ const inputs=(...args)=>talentBudget(D,Master,...args);
  // Explicit lists are ordered within a tab. One-point unlocks precede long investments.
  const combat=[5,6,87,267,447,76,77,13,9,86,266,446,0,1,93,97,95,94,98,90,91,92,99,274,284,277,278,273,270,271,272,279,457,455,454,452,450,451,459,453,20,18,26,29,28,21,19,22,25,15,16,31,33,41,35,30,
   110,108,109,105,106,107,124,125,120,121,123,122,290,289,285,286,288,287,302,304,305,300,301,303,483,490,481,482,480,485,487,491,499,469,467,466,465,470,468,

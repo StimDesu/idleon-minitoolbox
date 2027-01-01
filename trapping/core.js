@@ -1,8 +1,8 @@
 // Client rules: TrappingStuffs, TalentCalc(57), ActorEvents_481 ("s"), Refinery.
 (function(root,factory){
-  if(typeof module!=="undefined")module.exports=factory(require("./data"),require("./kits"),require("../shared/profile"),require("../characters/impact"),require("../characters/cards"),require("../characters/skillxp"),require("../characters/harvest"));
-  else root.TrapPlan=factory(TRAPS,TrapKits,ToolboxProfile,Impact,CardsOptimizer,SkillXP,Harvest);
-})(globalThis,(D,Kits,P,Impact,Cards,XP,H)=>{
+  if(typeof module!=="undefined")module.exports=factory(require("./data"),require("./kits"),require("./talents"),require("../shared/profile"),require("../characters/impact"),require("../characters/cards"),require("../characters/skillxp"),require("../characters/harvest"));
+  else root.TrapPlan=factory(TRAPS,TrapKits,TrapTalents,ToolboxProfile,Impact,CardsOptimizer,SkillXP,Harvest);
+})(globalThis,(D,Kits,Talents,P,Impact,Cards,XP,H)=>{
   "use strict";
   const n=x=>Number.isFinite(+x)?+x:0, pct=x=>1+x/100;
   const keys=Object.keys(D.critters);
@@ -63,7 +63,7 @@
       const eagleXP=M.tal(2,310)||Math.max(...players.map(x=>M.tal(2,310,x.index)));
       const extra=M.vial("TrapOvision")+compass+M.set("DEMENTIA_SET")+w.palette(12);
       const rate=Math.max(50,eagle+extra),currentRate=Math.max(50,eagle+extra+v("Atoms",11)*v("OptLacc",363));
-      heroes.push({...p,metric,tool,tier,slots,lv,quests,eff:metric.before,qty,bonus,xp,shiny,open,pack,rate,currentRate,
+      heroes.push({...p,metric,extra,food,tool,tier,slots,lv,quests,eff:metric.before,qty,bonus,xp,shiny,open,pack,rate,currentRate,
         expRate:Math.max(40,Math.min(99,eagleXP)),placed:get("PldTraps_"+i)||[],accessible:XP.available(save,i,"trapping"),M});
     }
     if(!heroes.length)throw Error("profile");
@@ -76,6 +76,7 @@
     const account={save,cardState,heroes,stock,unlocked,refs:refinery(M),v,get,drone:v("Tower",6),auto:v("Rift",0)>=5,
       days:v("OptLacc",363),atom:v("Atoms",11)};
     Kits.prepare(account);
+    Talents.prepare(account);
     return account;
   }
   function award(q,x,r,c,days){
@@ -113,6 +114,7 @@
     const preferred=o.xpOwner==null?a.heroes.find(h=>h.classId===4)||a.heroes.find(h=>[3,5].includes(h.classId)):hero(o.xpOwner);
     const focus=["mix","X"].includes(goal)&&owners.includes(preferred)?preferred:null;
     const prepare=(h,g,owner)=>{
+      h=Talents.project(a,h,g,o);
       if(!o.kits)return h;
       const role=g==="X"?"X":"Q",kit=Kits.build(a,h,role);
       // A drone cannot borrow the owner's equipped trap and still use all their slots.
@@ -120,10 +122,10 @@
     };
     // Choose a single reset character. Evaluate capped shiny rewards for the requested species.
     const species=a.unlocked.includes(o.key)&&goal==="S"?[o.key]:a.unlocked;
-    const pool=(a.drone?setters:owners).map(h=>prepare(h,"Q"));
+    const pool=(a.drone?setters:owners).map(h=>prepare(h,goal==="S"?"S":"Q"));
     const rare=pool.flatMap(h=>modes.filter(m=>m.type<h.tier).map(m=>[h.shiny*m.r,m.days]));
     const collectors=hero(o.collector)?[hero(o.collector)]:a.heroes;
-    const scores=collectors.flatMap(h=>o.kits?Kits.build(a,h,"open"):[h]).map(h=>{
+    const scores=collectors.map(h=>Talents.project(a,h,"open",o)).flatMap(h=>o.kits?Kits.build(a,h,"open"):[h]).map(h=>{
       const yields=species.map(key=>Math.max(0,...rare.map(([power,days])=>
         Math.min(1,D.critters[key].chance*power*h.open/100)*h.pack/days)));
       return {h,Q:h.rate,X:h.expRate,S:goal==="S"?Math.max(0,...yields):sum(yields,x=>x)};
@@ -136,7 +138,7 @@
     const slots=[];
     for(const owner of owners)for(let slot=1;slot<=owner.slots;slot++)slots.push({owner,slot});
     slots.sort((a,b)=>Number(a.owner===focus)-Number(b.owner===focus)||a.slot-b.slot||a.owner.lv-b.owner.lv);
-    const current=placed(a,{...c,open:hero(c.index).open,pack:hero(c.index).pack}).filter(r=>owners.includes(r.owner));
+    const current=placed(a,{...c,open:hero(c.index).open,pack:hero(c.index).pack,expRate:n(o.expRate)||hero(c.index).expRate}).filter(r=>owners.includes(r.owner));
     const cache=new Map();
     function options(key,g,owner){
       const candidates=a.drone?setters:owner.accessible.includes(key)?[owner]:[];

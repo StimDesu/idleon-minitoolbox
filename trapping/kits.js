@@ -98,7 +98,7 @@
     return {food,variants,pick,metric};
   }
   function build(a,h,role,ban){
-    const cache=a.kitCache,key=[h.index,role,ban].join("/");
+    const cache=a.kitCache,key=[h.index,h.talentKey,role,ban].join("/");
     if(cache.has(key))return cache.get(key);
     const {food,variants,pick,metric}=model(a,h,role);
     const hold=new Set();

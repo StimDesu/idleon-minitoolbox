@@ -120,3 +120,50 @@ test("drone owner keeps their trap even when the setter could borrow it",()=>{
   assert.equal(r.rows.find(x=>x.owner.index===0).h.tool,"TrapBoxSet7");
   assert.ok(r.rows.filter(x=>x.owner.index===1).every(x=>x.h.tool==="TrapBoxSet1"));
 });
+function hunter(extra={}){
+  return sample({CharacterClass_0:21,SL_0:{310:1,311:4},SLpre_0:{310:4,311:8},
+    SM_0:{310:10,311:15,312:20,313:25,631:5,636:20,646:10},...extra});
+}
+test("trapping talent priorities use independent active-presets, real caps and the other preset as a floor",()=>{
+  const a=hunter(),before=T.plan(a,{goal:"X",talents:"off"});
+  for(const [goal,id] of [["Q",311],["S",313],["X",312]]){
+    const r=T.plan(a,{goal,talents:"free"});
+    const p=r.rows[0].h.talentPlan;
+    assert.equal(p.points[id],(a.save.SL_0[id]||0)+7);
+    assert.equal(r.c.talentPlan.points[310],8);
+    assert.equal(r.c.talentPlan.points[311],4);
+    assert.ok(r.c.rate>before.c.rate);
+    if(goal==="X")assert.ok(r.total.X>before.total.X);
+    for(const section of p.sections){
+      assert.ok(section.rows.every(x=>x.target>=x.before&&x.target<=x.cap));
+      assert.equal(section.rows.reduce((s,x)=>s+x.target-x.before,0)+section.left,section.free);
+    }
+  }
+  assert.deepEqual(a.save.SL_0,{310:1,311:4});
+});
+test("manual point counts and star pool are separate, respec preserves unrelated investments",()=>{
+  const a=hunter({SL_0:{310:2,311:10,302:10},SM_0:{310:9,311:17,312:12,302:10,631:3,636:20,646:10}});
+  const free={"0-2":0,"0-5":6};
+  const normal=T.plan(a,{goal:"X",talents:"free",free});
+  assert.equal(normal.c.talentPlan.points[310],2);
+  assert.equal(normal.c.talentPlan.points[631],3);
+  assert.equal(normal.c.talentPlan.sections.find(s=>s.t===5).left,3);
+  const plan=T.plan(a,{goal:"X",talents:"move",free});
+  const p=plan.rows[0].h.talentPlan.points;
+  assert.equal(p[312],12);
+  assert.equal(p[302],10);
+  assert.equal(p[310],0);
+  assert.equal(plan.c.talentPlan.points[310],9);
+  assert.equal(plan.c.talentPlan.points[302],10);
+  const missing=T.plan(sample(),{talents:"free"});
+  assert.equal(missing.c.talentPlan,null);
+});
+test("point projections feed the kit evaluator without touching saved totals",()=>{
+  const a=hunter({PVStatList_0:[100,100,100,100],SM_0:{11:10,310:30,311:4,312:30,313:30,631:7}});
+  const config={goal:"Q",kits:true,talents:"free",free:{"0-0":10,"0-2":0}};
+  const r=T.plan(a,config);
+  assert.ok(r.rows[0].h.metric.base.stats.AGI>100);
+  assert.equal(a.heroes[0].metric.base.stats.AGI,100);
+  const other=T.plan(a,{...config,free:{"0-0":0,"0-2":0}});
+  assert.equal(other.rows[0].h.metric.base.stats.AGI,100);
+});
