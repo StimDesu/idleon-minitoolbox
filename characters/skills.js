@@ -60,7 +60,7 @@
         +bonus("arcade",37)+bonus("set","MAGMA_SET")+bonus("vault",72);
       const double=bubble("DubEXP")+bonus("bribe",7)+bonus("guild",15)+box("14a")+15*bonus("superBit",10);
       return {offset:0,evaluate:s=>fixed*pct(normal+num(s.gear["%_DIVINITY_EXP"]))*pct(num(s.sets[10]))
-        *pct(Math.min(90,double+Math.min(20,num(s.cards[47]))))};
+        *(1+Math.ceil(Math.min(90,double+Math.min(20,num(s.cards[47]))))/101)};
     }
     const rift = hasMastery && totalLv[id] >= 200 ? 10 : 0;
     const masteryEff = 7 + (hasMastery ? 5 * totalLv.filter((v, i) =>
@@ -131,7 +131,7 @@
       const slope = multi ? food / multi * pct(bonus("set","SECRET_SET") + 50*bonus("comp",174)) / 100 : 0;
       return g => pct(food + slope * (g("%_GOLD_FOOD_EFFECT") - worn));
     }
-    let calculate, offset = 0, mining;
+    let calculate, offset = 0, mining, chowBonus=0;
     switch (activity) {
       case "mining": {
         offset = 12;
@@ -214,7 +214,8 @@
       case "cooking": {
         const chow = Object.entries(data.maps).filter(([map,kills]) =>
           read("KLA_" + index,map,0)!=null && kills - n("KLA_" + index,map,0) >= 1e6).length;
-        const skill = tal(146) * Math.min(chow,tal(146,2)) + tal(85);
+        chowBonus = tal(146) * Math.min(chow,tal(146,2));
+        const skill = chowBonus + tal(85);
         const flat = 250 + stamp("CookingEff") + rift + box("19a");
         calculate = (s,a,w,b,all,g) => (flat + b + s**.6*str + g("_COOKING_EFFICNCY"))
           * pct(skill + g("%_COOKING_EFFICNCY")) * all;
@@ -251,7 +252,7 @@
       const flat = allFlat + blessing * Math.min(1.8,Math.max(.1,4*((rating+1e4)/(1000*(rating+1)))**2));
       return calculate(s,a,w,flat,all,g,c,state.fishingPower);
     }
-    return {evaluate, offset, power, explain:state=>({all:allEfficiency(state),power,mining})};
+    return {evaluate, offset, power, chow:chowBonus, explain:state=>({all:allEfficiency(state),power,mining})};
   }
   return {prepare};
 });

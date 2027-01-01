@@ -62,3 +62,20 @@ passes of single-slot improvements, alternating with deck optimization. This is
 a local search. No crafting, stones or account changes are assumed. The hourly
 estimate assumes survival and sustained food, using the character model and
 optional current efficiency and AFK observations. It does not check map access.
+
+## Profession goals
+
+The Characters page stores each profile's EXP/efficiency selection per hero
+and skill in ch-training. Rebuild both skills_extract.py and fishing_extract.py
+after client data changes. skillxp.js models the skill-specific EXP multipliers,
+ChanceToHarvest, HourlyKillRate and the expected double-EXP roll at claim.
+harvest.js shares tackle, depth, timing and AFK rules with the fishing optimizer.
+
+Resource selection uses the saved AFK target when available, otherwise the first
+location. The regular forecast holds the selected location and equipped tools
+fixed. Fishing also offers a dedicated pool-wide XP search. Rates assume full
+survival and sustained food, before rounding small claims. Some account effects
+(e.g. votes, event boosts, late-game progression, lab connections) are incomplete.
+Trapping and worship compare the multiplier per action. Divinity compares the
+base rates of unlocked styles for personal points or EXP. EXP gear forecasts use
+the saved style. Style changes are recommendations only.

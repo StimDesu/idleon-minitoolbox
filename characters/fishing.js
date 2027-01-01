@@ -1,60 +1,14 @@
 // N.js FishPools, FishingToolkit, SkillStats, HourlyKillRate and Fishpaste972.
 (function(root,factory){
   if(typeof module!=="undefined" && module.exports)
-    module.exports=factory(require("./fishing-data"),require("./gear"),require("./gear-data"),require("./cards"),require("./impact"));
-  else root.Fishing=factory(FISHING_DATA,GearOptimizer,GEAR_DATA,CardsOptimizer,Impact);
-})(globalThis,(data,G,db,C,Impact)=>{
+    module.exports=factory(require("./fishing-data"),require("./gear"),require("./gear-data"),require("./cards"),require("./impact"),require("./harvest"),require("./skillxp"));
+  else root.Fishing=factory(FISHING_DATA,GearOptimizer,GEAR_DATA,CardsOptimizer,Impact,Harvest,SkillXP);
+})(globalThis,(data,G,db,C,Impact,harvest,XP)=>{
   "use strict";
   const {pools,kits,rods}=data, {arr,read}=G;
   const n=x=>Number.isFinite(+x)?+x:0;
   const at=(obj,...path)=>path.reduce((v,k)=>read(v?.[k]),obj);
-  const spots=[
-    [["Salty Shores",0,25,5,0],["Salty Shores",30,5,0,0],["Faraway Piers",0,0,0,40],
-      ["Faraway Piers",0,0,15,30],["Faraway Piers",0,0,35,0]],
-    [["Deepwater Docks",0,0,0,70],["Deepwater Docks",0,0,0,54],["Deepwater Docks",0,0,45,0]],
-    [["Seasalt Island",0,0,0,0]],[["Equinox Valley",0,0,0,0]],[["The Hole · Trench",0,0,0,0]]
-  ];
-  function odds(e,req,spot,kit,g){
-    const green=spot[1]+kit[1];
-    const y=Math.max(0,spot[2]+kit[2]+n(g._YELLOW_DEPTH)-green/3);
-    const r=Math.max(0,spot[3]+kit[3]+n(g._RED_DEPTH)-green/3);
-    const p=Math.max(0,spot[4]+kit[4]+n(g._PURPLE_DEPTH)-green/3);
-    const f=x=>Math.floor(100*x)/100;
-    const purple=e>=req[2]?f(3*e/(e+800)*(4*p/(p+100)+1)):0;
-    const red=e>=req[1]?f(2*e/(e+200)*6*(2*r/(r+100)+1)-purple/5):0;
-    const yellow=e>=req[0]?f(1.5*e/(e+10)*20*(2*y/(y+100)+1)-(red/3+purple/5)):0;
-    return [f(100-(yellow+(red+purple))),yellow,red,purple];
-  }
-  function tackle(a,b){
-    const row=kits[0][a].map((x,i)=>i?x+kits[1][b][i]:0);
-    return Object.assign(row,{a,b});
-  }
-  function speed(e,lv,rod,bonus){
-    const base=5.7-Math.min(e/(e+300)*1.7,.8)-Math.min(e/(e+1000)*2,1.7);
-    const level=.9*Math.sqrt(lv)/(Math.sqrt(lv)+250)+.6*lv/(lv+40);
-    return .4+Math.max(.57,base-level+(rod<3?(4-rod)**2.2:-.2*rod**1.3))*15/(1+bonus/100);
-  }
-  function modifiers(M,save,i,level){
-    const v=(key,...args)=>n(M[key]?.(...args)),tal=id=>v("tal",1,id);
-    const bubble=v("bubble","FishingACTIVE"),prow=v("box","FishProw")/100;
-    const collection=new Set(arr(save.Cards1));
-    let food=0;
-    for(let k=0;k<Math.min(16,n(save["FoodSlO_"+i])||6);k++){
-      if(at(save,"EquipQTY_"+i,2,k)>0)food+=n(data.food[at(save,"EquipOrder_"+i,2,k)]);
-    }
-    const foodEffect=v("box","PowerFoodEffect")+v("statue",3)+v("stamp","BFood")+v("sign","FoodEffect")+tal(631);
-    const afk=52+(at(save,"TaskZZ2",1,2)>i?2:0)+v("fam",50)+v("guild",7)+v("sigil",16)+v("chipVal","safk")
-      +v("prayer",4,0)-v("prayer",12,1)+v("arcade",6)+v("set","VOID_SET")+v("comp",6)+v("comp",25)
-      +v("shrine",8)+tal(650)*data.collection.filter(id=>collection.has(id)).length+v("win",11)+v("gfood","AllAFK")+1.5*v("cardLv","w6d3")
-      +v("roo",5)+v("vault",23)+(at(save,"BundlesReceived","bun_u")?30:0)
-      +tal(89)+tal(118)+tal(621)+v("box","FishAFK")+v("sign","SkillAFK")+v("bribe",24)+v("bubble","MinFshAFK");
-    return {afk,level,food,foodEffect,tool:1+v("bubble","ToolW")/100,
-      speed:tal(637)+Math.round(n(M.world?.lab.gems[12])/20),
-      multi:v("stamp","DoubleFish")+15*level/(level+40)+bubble+v("sign","MultiFish"),
-      cap:(bubble<20?100:300)+100*n(at(save,"Holes",6,2)),
-      exponent:.25+prow*.1/(prow+10)+Math.max(0,Math.min(.1,(v("bubble","ProwessMulti")-1)/10
-        +.001*v("sign","SkillProw")+.0005*v("meal","Sprow")))};
-  }
+  const {spots,odds,tackle,speed,modifiers}=harvest;
   function rodPiece(id,mod={},source){
     const def=rods[id],values={};
     if(!def)return {id,values,power:0,speed:0};
@@ -67,7 +21,7 @@
     return {id,values,source,power:def.power+n(mod?.Weapon_Power),speed:def.speed};
   }
   // Slot 8 in the search is the rod. Slots 9–16 map to the second equipment page.
-  const extras=["aHelmetMTX","aKeychain","aTrophy","aKeychain","aCape","aChatRingMTX","aNametag","aGown"];
+  const extras=G.secondPage;
   function options(save,players,i,level,borrow){
     const worn=at(save,"EquipOrder_"+i,0),mods=at(save,"EMm0_"+i);
     const current=G.kinds.map((_,j)=>G.piece(worn?.[j],mods?.[j]));
@@ -109,7 +63,7 @@
       if(current[j].special||current[j].premium)return list;
       for(const [id,pieces] of bag.spares){
         const def=db.gear[id];
-        if(def.kind===kind && def.lv<=hero.level && (def.cls==="ALL"||def.cls===family))list.push(...pieces);
+        if(def?.kind===kind && def.lv<=hero.level && (def.cls==="ALL"||def.cls===family))list.push(...pieces);
       }
       if([3,5,7].includes(j)&&Object.keys(current[j].values).some(k=>k.endsWith("_DEPTH")))list.push(G.piece("Blank"));
       return list;
@@ -138,6 +92,7 @@
       .filter(id=>Number.isInteger(id)&&kits[k][id]));
     const combinations=owned[0].flatMap(a=>owned[1].map(b=>tackle(a,b)));
     const base=metric.base,mod=modifiers(base.model,save,index,lvl);
+    const training=mode==="xp"?XP.prepare(save,index,"fishing",base,metric,group+"-0"):null;
     const power=metric.explain(base).power-combinations[0][7]-current[8].power*mod.tool;
     const factor=observed>0?observed/metric.before:1;
     const afkValue=s=>(mod.afk+n(s.cards[39])+n(s.cards[46])+n(s.sets[5])+n(s.gear["%_SKILL_AFK_GAIN"])
@@ -157,9 +112,16 @@
         survival*=Math.max(0,Math.min(100,Math.ceil(multi-100*j)-1))/100;
         catches+=survival;
       }
-      const total=3600/seconds*stack*(mode==="afk"?afk*(1+multi/100):catches);
+      const actions=Math.round(3600/seconds*mod.worm);
+      const total=stack*(mode==="afk"||training?actions*afk*(1+multi/100):3600/seconds*catches);
       const chances=spots[group].map(spot=>group>=3?[100]:odds(eff,req,spot,kit,g));
       const pct=Math.max(...chances.map(r=>r[col])),rate=total*pct/100;
+      if(training){
+        const bySpot=chances.map((row,j)=>training.explain(state,kit,j,rod.speed,
+          {eff,actions,shares:group>=3?odds(eff,req,spots[group][j],kit,g):row,away:afkRate>0?afk:null}).value);
+        const score=Math.max(...bySpot);
+        return {bySpot,rate:score,score,pct,eff,stack,afk,multi,seconds,chances,kit,rod};
+      }
       // Preserve a gradient towards a locked depth, even when every candidate yields zero.
       const score=!pct?eff/(req[col-1]||1)-1:mode==="quest"?pct:rate;
       return {rate,total,score,pct,eff,stack,afk,multi,seconds,chances,kit,rod};
@@ -192,7 +154,7 @@
         }
       }
       if(char?.deck.known){
-        const objective={...metric,relevant:[5,7,9,30,39,45,46,48,82,84],
+        const objective={...metric,relevant:training?.relevant||[5,7,9,30,39,45,46,48,82,84],
           evaluate:s=>evaluate(s,items[8],best.kit).score};
         const proposal=C.optimizeDeck(context.cardState,char,objective,rows(items));
         const ids=proposal.picks.map(x=>x?.id||"");
@@ -225,7 +187,7 @@
     el.innerHTML=`<div class="box fish-form"><div class="fish-grid">
       ${select("index",t("Персонаж","Character"),ctx.players.map(p=>[p.index,p.name+" · 🎣 "+n(at(save,"Lv0_"+p.index,4))]))}
       ${select("fish",t("Цель","Target"),fishList)}
-      ${select("mode",t("Что максимизировать","Optimize for"),[["afk",t("АФК · рыбы в час","AFK · fish per hour")],["active",t("Активно · рыбы в час","Active · fish per hour")],["quest",t("Квест · 3 банки подряд","Quest · 3 cans in a row")]])}
+      ${select("mode",t("Что максимизировать","Optimize for"),[["afk",t("АФК · рыбы в час","AFK · fish per hour")],["xp",t("АФК · опыт в час","AFK · EXP per hour")],["active",t("Активно · рыбы в час","Active · fish per hour")],["quest",t("Квест · 3 банки подряд","Quest · 3 cans in a row")]])}
       </div><div class="row">${check("change",t("Подбирать экипировку, удочку и карты","Optimize equipment, rod and cards"))}
       ${check("borrow",t("Брать вещи с других героев","Borrow worn gear from other characters"))}</div>
       <details><summary>${t("Уточнить по показателям из игры","Calibrate with in-game stats")}</summary>
@@ -244,11 +206,12 @@
       const {best:b,before,group,col,items,deck,current,owned,req}=result;
       const pos=t(["слева","центр","справа"],["left","middle","right"]);
       const location=j=>spots[group][j][0]+(group>2?"":" · "+(group===2?t("любая точка","any spot"):pos[group===0?[0,2,0,1,2][j]:j]));
-      const winner=b.chances.findIndex(r=>r[col]===b.pct);
+      const xp=st.mode==="xp";
+      const winner=xp?b.bySpot.indexOf(b.rate):b.chances.findIndex(r=>r[col]===b.pct);
       const p=b.pct/100,quest=st.mode==="quest";
       const names=pools[group].names,target=names[col];
       const kitName=k=>kits[0][k.a][0]+" + "+kits[1][k.b][0];
-      const value=q=>quest?fmt(q.pct)+"%":fmt(Math.floor(q.rate),0)+t(" шт/ч"," /h");
+      const value=q=>xp?Impact.format(q.rate,ru)+t(" опыта/ч"," EXP/h"):quest?fmt(q.pct)+"%":fmt(Math.floor(q.rate),0)+t(" шт/ч"," /h");
       const source=item=>{
         if(item.id==="Blank")return t("Снять","Remove");
         const src=item.source;
@@ -260,20 +223,20 @@
         ["Helmet","Weapon","Shirt","Pendant","Pants","Ring 1","Shoes","Ring 2","Rod","Premium hat","Keychain 1","Trophy","Keychain 2","Cape","Chat ring","Nametag","Gown"]);
       const itemName=item=>item.id==="Blank"?"—":esc(rods[item.id]?.name||data.extras[item.id]?.en||db.gear[item.id]?.[ctx.lang]||db.gear[item.id]?.en||item.id);
       const cardRows=deck?.picks.map((card,j)=>`<li>${j+1}. ${card?esc(ru&&card.nameRu||card.name)+(card.dbl?" ×2":""): "—"}</li>`).join("");
-      const questInfo=st.fish===1?`<aside class="box"><b>Can you do the can can can</b>
+      const questInfo=xp?'<small>'+t("Выбранная рыба определяет водоём. Опыт суммируется по всем видам в улове.","The selected fish determines the pool. EXP includes all species caught.")+'</small>':st.fish===1?`<aside class="box"><b>Can you do the can can can</b>
         <p>${t("Ловите активно до трёх Hermit Can подряд. Каждая банка добавляет 1 к серии независимо от размера стопки. Другая рыба сбрасывает счётчик. Остановитесь на 3/3 и сдайте квест, оставив 3 свободные ячейки.","Fish actively for three consecutive Hermit Cans. Each catch counts once regardless of stack size. Another species resets the counter. Stop at 3/3 and turn in with 3 empty slots.")}</p>
         ${p?t("Шанс на три следующие банки подряд","Chance of three cans in the next three catches")+" <b>"+fmt(100*p**3)+"%</b> · "+t("В среднем до серии с нуля","Mean catches from zero")+" <b>"+fmt((1+p+p*p)/p**3,1)+"</b>":""}
         ${quest?"":'<button type="button" class="primary">'+t("Подобрать для квеста","Optimize for quest")+'</button>'}</aside>`:"";
       output.innerHTML=`<div class="box fish-top"><div><small>${target} · ${quest?t("шанс на банку","chance per catch"):t("прогноз","estimate")}</small>
         <h2>${value(b)}</h2>${before?'<small>'+t("Сейчас на лучшей точке","Current gear at its best spot")+' · '+value(before)+'</small>':""}</div>
-        <div><b>${p?location(winner):t("Пока недоступно","Locked")}</b>
-        <p>${p?kitName(b.kit):t("Нужна эффективность от ","Requires efficiency of ")+fmt(req[col-1])}</p>
+        <div><b>${p||xp?location(winner):t("Пока недоступно","Locked")}</b>
+        <p>${p||xp?kitName(b.kit):t("Нужна эффективность от ","Requires efficiency of ")+fmt(req[col-1])}</p>
         <small>${t("Удочка","Rod")} · ${itemName(b.rod)} · ${source(b.rod)}</small></div></div>
         ${questInfo}
         <div class="box"><b>${t("Сравнение точек с выбранным комплектом","Spots with the recommended loadout")}</b>
-        <div class="gear-table"><table><thead><tr><th>${t("Точка","Spot")}</th>${names.map((x,k)=>`<th>${x}<small>${k?"≥ "+fmt(req[k-1]):""}</small></th>`).join("")}<th>${target} / ${t("ч","h")}</th></tr></thead>
-        <tbody>${b.chances.map((row,j)=>`<tr><td>${location(j)}</td>${row.map((v,k)=>`<td class="${v&&v===Math.max(...b.chances.map(z=>z[k]))?"fish-best":""}">${v?fmt(v)+"%":"—"}</td>`).join("")}<td>${fmt(Math.floor(b.total*row[col]/100))}</td></tr>`).join("")}</tbody></table></div>
-        <p>${t("Эффективность","Efficiency")} ≈ ${Impact.format(b.eff,ru)} · ${fmt(b.seconds)} ${t("с/заброс","s/cast")} · Multi-Fish ${fmt(b.multi)}% · ×${fmt(b.stack)} ${t("за улов","per catch")} ${st.mode==="afk"?"· AFK "+fmt(b.afk*100)+"%":""}</p>
+        <div class="gear-table"><table><thead><tr><th>${t("Точка","Spot")}</th>${names.map((x,k)=>`<th>${x}<small>${k?"≥ "+fmt(req[k-1]):""}</small></th>`).join("")}<th>${xp?t("Опыт","EXP"):target} / ${t("ч","h")}</th></tr></thead>
+        <tbody>${b.chances.map((row,j)=>`<tr><td>${location(j)}</td>${row.map((v,k)=>`<td class="${v&&v===Math.max(...b.chances.map(z=>z[k]))?"fish-best":""}">${v?fmt(v)+"%":"—"}</td>`).join("")}<td class="${xp&&j===winner?"fish-best":""}">${xp?Impact.format(b.bySpot[j],ru):fmt(Math.floor(b.total*row[col]/100))}</td></tr>`).join("")}</tbody></table></div>
+        <p>${t("Эффективность","Efficiency")} ≈ ${Impact.format(b.eff,ru)} · ${fmt(b.seconds)} ${t("с/заброс","s/cast")} · Multi-Fish ${fmt(b.multi)}% · ×${fmt(b.stack)} ${t("за улов","per catch")} ${st.mode==="afk"||xp?"· AFK "+fmt(b.afk*100)+"%":""}</p>
         <small>${t("Открытые снасти","Unlocked tackle")} · ${owned[0].length} × ${owned[1].length} ${before?" · "+t("Сейчас","Current")+": "+kitName(before.kit):""}</small></div>
         <div class="box"><b>${t("Экипировка и карты","Gear and cards")}</b><div class="fish-grid">
         <ul>${items.map((item,j)=>`<li class="${item!==current[j]?"fish-best":""}">${labels[j]} · ${itemName(item)} ${item!==current[j]?"← "+source(item):""}</li>`).join("")}</ul>

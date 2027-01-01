@@ -11,7 +11,7 @@ pools = []
 for key in ["FishSmall", "FishMed", "FishBig", "FishEquinox", "MotherlodeFISH"]:
     rows = json.JSONDecoder().raw_decode(src.split(".FishPools=function()", 1)[1].split("e.h."+key+"=", 1)[1])[0]
     pools.append(dict(names=[catalog[x]["displayName"].replace("_"," ").replace("|"," ") for x in dict.fromkeys(rows[0])],
-                      req=list(map(int, rows[3]))))
+                      xp=list(map(int,rows[1])),req=list(map(int, rows[3]))))
 rods = {k:dict(name=v["displayName"].replace("_"," ").replace("|"," "),level=v["lvReqToEquip"],speed=v["Speed"],
                power=v["Weapon_Power"],stats={a:v[a] for a in ["STR","AGI","WIS","LUK"]},
                unique=[[v[q+"txt"],v[q+"val"]] for q in ["UQ1","UQ2"]])

@@ -111,3 +111,9 @@ small.muted{font-size:13px}
 #fishing ul{list-style:none;padding:0}
 #fishing li{padding:4px 6px;overflow-wrap:anywhere}
 #fishing aside button{margin:6px}
+.member{align-content:start;gap:4px}
+.focus{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:3px}
+.focus button{font-size:clamp(10px,1vw,13px);padding:6px 1px;overflow-wrap:anywhere}
+.focus button[aria-pressed=true]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.member [data-resource]{border-color:var(--ok)}
+@media(max-width:440px){.focus{grid-template-columns:1fr}}

@@ -18,13 +18,20 @@ def extract(src):
     types = table("EquiptypeGens")[1][:6]
     tools = {key: item["Weapon_Power"] for key, item in items.parse(src).items()
              if item.get("typeGen") in types and item.get("Weapon_Power")}
+    speeds = {k:v["Speed"] for k,v in items.parse(src).items() if v.get("typeGen") in types}
+    nodes = {}
+    for key, name, kind, xp, defense in re.findall(
+            r'addNewMonster\("([^"]+)",\{Name:"([^"]+)",AFKtype:"(MINING|CHOPPIN|CATCHING|SPELUNKING)".{0,240}?ExpGiven:([^,]+),ExpType:\d+,Defence:([^,]+)', src):
+        if not key.startswith("Motherlode"):
+            nodes[key] = [kind, name.replace("_"," "), float(xp), float(defense)]
+    assert len(nodes) > 50
     monsters = set(re.findall(r'addNewMonster\("([^"]+)",\{[^}]*?AFKtype:"FIGHTING"', src))
     targets = table("MapAFKtarget")
     maps = {i: int(row[0][0]) for i, row in enumerate(table("MapDetails"))
             if i < len(targets) and targets[i] in monsters}
     assert len(maps) > 80 and len(tools) > 25
     food = {key: [item["Effect"], item["Amount"]] for key, item in items.parse(src).items()
-            if item.get("Effect") in ("MoveSpdBoosts", "HpBaseBoosts", "BaseDmgBoosts", "WeaponPowerBoosts")}
+            if item.get("Effect") in ("MoveSpdBoosts", "HpBaseBoosts", "BaseDmgBoosts", "WeaponPowerBoosts","MiningSpeedBoosts","ChoppinSpeedBoosts","CatchingSpeedBoosts")}
     layout = json.loads((HERE.parent / "lab/data/lab-layout.json").read_text(encoding="utf-8"))
     xy = lambda p: [p["x"], p["y"]]
     lab = {k: [xy(p) for p in layout[k]] for k in ("bonuses", "jewels")}
@@ -49,7 +56,7 @@ def extract(src):
                 exotic=[[float(r[3]),int(r[4])] for r in table("MarketExoticInfo")],
                 shiny=[[int(rand[90][int(p[5])]) for p in row] for row in table("PetStats")[:4]],
                 shinyValue=list(map(float,rand[92])),
-                tools=tools, maps=maps, boosts=food,
+                tools=tools, speeds=speeds, nodes=nodes, maps=maps, boosts=food,
                 minehead=list(map(float,table("Research")[20])),
                 damageFund=[[int(row[3]), float(row[4])] for row in table("ResourceFund")[4]],
                 fish=[[float(row[7]) for row in group] for group in table("FishToolkitInfo")],

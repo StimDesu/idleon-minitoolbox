@@ -1,12 +1,13 @@
 // Slots, item modifiers and recipes follow the Steam client. Rank replacements by their modeled change to the selected character.
 (function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./gear-data.js'),require('./impact'),require('./cards'));
-  else root.GearOptimizer = factory(GEAR_DATA,Impact,CardsOptimizer);
-})(typeof window !== 'undefined' ? window : null, function (db,Impact,Cards) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./gear-data.js'),require('./impact'),require('./cards'),require('./fishing-data').extras);
+  else root.GearOptimizer = factory(GEAR_DATA,Impact,CardsOptimizer,FISHING_DATA.extras);
+})(typeof window !== 'undefined' ? window : null, function (db,Impact,Cards,extras) {
   'use strict';
   const kinds = ['aHelmet','aWeapon','aShirt','aPendant','aPants','aRing','aShoes','aRing'];
   const groups = {all:[1,0,2,4,6,3,5,7], weapon:[1], armor:[0,2,4,6], jewelry:[3,5,7]};
-  const gear = new Map(Object.entries(db.gear));
+  const gear = new Map(Object.entries({...db.gear,...extras}));
+  const secondPage=["aHelmetMTX","aKeychain","aTrophy","aKeychain","aCape","aChatRingMTX","aNametag","aGown"];
   const stats = ['Weapon_Power','STR','AGI','WIS','LUK','Defence','Speed','Reach'];
   const add = (o,k,v) => { o[k]=(o[k] || 0)+v };
   const n = x => Number.isFinite(+x) ? +x : 0;
@@ -217,7 +218,15 @@
       const activity=options.goal==='auto' ? context.activities?.[i] || 'fight' : options.goal;
       const metric=engine?.forPlayer(player,activity);
       if(!metric){ skipped.push(player); continue }
-      for (const slot of groups[options.scope]) {
+      const slots=groups[options.scope].slice();
+      if(options.scope==="all" && (metric.training||metric.kind==="skill"||metric.kind==="divinity")){
+        for(let slot=8;slot<16;slot++){
+          const gate=({8:50,12:100,10:250,14:250})[slot];
+          if(gate && +read(read(save["KLA_"+i])?.[gate])?.[0]<=0)continue;
+          if(equipped[slot]!=null)slots.push(slot);
+        }
+      }
+      for (const slot of slots) {
         const current=piece(equipped[slot],mods[slot]), key=i+'-'+slot, choices=[];
         const unknown=!current.id || (current.id!=='Blank' && !gear.has(current.id));
         const locked=unknown || current.premium || (current.special && !options.replaceSpecial);
@@ -229,9 +238,9 @@
           if (benefit>1e-8 && (current.id==='Blank' || benefit+1e-8>=options.minGain)) choices.push({item,benefit});
         }
         for (const [id,def] of gear) {
-          if (def.kind!==kinds[slot] || def.lv>player.level || (def.cls!=='ALL' && def.cls!==family)) continue;
+          if (def.kind!==(kinds[slot]||secondPage[slot-8]) || def.lv>player.level || (def.cls && def.cls!=='ALL' && def.cls!==family)) continue;
           for (const it of bag.spares.get(id) || []) offer(it);
-          if (db.recipes[id] && id!==current.id) offer(piece(id));
+          if (slot<8 && db.recipes[id] && id!==current.id) offer(piece(id));
         }
         choices.sort((a,b)=>b.benefit-a.benefit || Number(!!b.item.source)-Number(!!a.item.source));
       }
@@ -257,7 +266,7 @@
       delete row.choices;
       row.interim=!!(row.next?.plan.usesWorn && row.item.slots && options.reserve!=='off' &&
         (options.reserve==='all' || row.next.ready>=0.8));
-      if (row.locked || options.noStone?.has(row.key) || row.interim) continue;
+      if (row.slot>=8 || row.locked || options.noStone?.has(row.key) || row.interim) continue;
       row.stone=enchant(row,bag.stock,bonus,options.stones);
       if (row.stone) add(stones,row.stone.id,row.stone.attempts);
     }
@@ -276,8 +285,8 @@
     const state=states.get(container) || {scope:'all',goal:'auto',stones:'main',minGain:.1,useWorn:true,reserve:'near',
       hold:new Set(),noStone:new Set()};
     states.set(container,state);
-    const labels=t(['Шлем','Оружие','Нагрудник','Кулон','Штаны','Кольцо 1','Обувь','Кольцо 2'],
-      ['Helmet','Weapon','Shirt','Pendant','Pants','Ring 1','Shoes','Ring 2']);
+    const labels=t(['Шлем','Оружие','Нагрудник','Кулон','Штаны','Кольцо 1','Обувь','Кольцо 2','Премиум-шлем','Брелок 1','Трофей','Брелок 2','Плащ','Кольцо чата','Табличка','Мантия'],
+      ['Helmet','Weapon','Shirt','Pendant','Pants','Ring 1','Shoes','Ring 2','Premium hat','Keychain 1','Trophy','Keychain 2','Cape','Chat ring','Nametag','Gown']);
     const dictionary=t({
       Weapon_Power:'Сила оружия', Defence:'Защита', Speed:'Скорость', Reach:'Дальность',
       '%_DEFENCE':'% защиты', '%_MOVEMENT_SPEED':'% скорости', '%_TOTAL_DAMAGE':'% урона',
@@ -295,7 +304,7 @@
     const stat=k=>escape(Object.hasOwn(dictionary,k) ? dictionary[k] : k.replaceAll('_',' ').trim());
     const itemData=id=>gear.get(id) || (Object.hasOwn(db.stones,id)?db.stones[id]:null) ||
       (Object.hasOwn(db.materials,id)?db.materials[id]:null);
-    const name=id=>escape(id==='Blank'?t('Пусто','Empty'):itemData(id)?.[ru?'ru':'en'] || id || '—');
+    const name=id=>escape(id==='Blank'?t('Пусто','Empty'):itemData(id)?.[ru?'ru':'en'] || itemData(id)?.en || id || '—');
     const icon=id=>{
       const i=itemData(id)?.i;
       return i==null ? '' : `<i class="gear-icon" aria-hidden="true" style="background-size:${db.cols*36}px auto;background-position:-${i%db.cols*36}px -${Math.floor(i/db.cols)*36}px"></i>`;
@@ -381,7 +390,7 @@
         const count=mine.filter(r=>r.benefit>0 || r.stone).length;
         const shown=state.onlyChanges?mine.filter(r=>r.benefit>0 || r.stone || r.interim || state.hold.has(r.key) || state.noStone.has(r.key)):mine;
         if(!shown.length)return '';
-        const goal=context.activityNames?.[mine[0].activity] || t('Защита','Defence');
+        const goal=(context.activityNames?.[mine[0].activity] || t('Защита','Defence'))+(mine[0].metric.training?t(" · Опыт"," · EXP"):"");
         return `<details data-id="${id}" class="gear-player" ${expanded(id)}>
           <summary><strong>${escape(player.name)}</strong><span>${escape(goal)} · ${count} / ${mine.length} ${t('слотов','slots')}</span><span class="gear-count">
             ${mine.filter(r=>r.plan).length} ${t('крафт','craft')} · ${mine.filter(r=>r.item.source).length} ${t('надеть','equip')} · ${mine.filter(r=>r.stone).length} ${t('улучшить','upgrade')}
@@ -390,7 +399,7 @@
       container.innerHTML=`<div class="gear-wrap">
         <div class="box gear-config">
           <div class="row">
-            ${select('scope',t('Слоты','Slots'),{all:t('Все 8 слотов','All 8 slots'),weapon:t('Оружие','Weapon'),armor:t('Броня','Armor'),jewelry:t('Кольца и кулон','Rings & pendant')})}
+            ${select('scope',t('Слоты','Slots'),{all:t('Все слоты','All slots'),weapon:t('Оружие','Weapon'),armor:t('Броня','Armor'),jewelry:t('Кольца и кулон','Rings & pendant')})}
             ${select('goal',t('Приоритет вещей','Gear objective'),{auto:t('По занятию','By activity'),fight:t('Урон','Damage'),afkrate:t('Процент АФК-боя','Fight AFK rate'),defence:t('Защита','Defence'),drop:t('Добыча','Drops'),accuracy:t('Меткость','Accuracy')})}
             ${select('stones',t('Камни улучшения','Upgrade stones'),{main:t('С основным статом','Main stat only'),safe:t('Все без потери гнезда','All safe stones'),off:t('Не тратить','Save all')})}
             ${select('reserve',t('Беречь камни до замены','Save stones until upgrade'),{near:t('Если собрано ≥80%','When ≥80% ready'),all:t('Всегда в цепочке','Always in chains'),off:t('Не откладывать','Use now')})}
@@ -402,8 +411,8 @@
             ${checkbox('replaceSpecial',t('Разрешить замену Tempest и Arcane','Allow replacing Tempest & Arcane'),state.replaceSpecial)}
           </div>
           <details data-id="explain" ${expanded('explain')}><summary>${t('Расчёт и ограничения','Calculation & limits')}</summary>
-          <p>${t('Для боя считаем максимальный урон обычного удара, для сбора и производства — эффективность выбранного навыка. Каждая строка сравнивает одну замену с текущим снаряжением. В итогах пересчитывается весь комплект. Случайные бонусы кузнеца, время между атаками и DPS не учитываются.',
-            'Combat uses maximum normal hit damage, gathering and production use skill efficiency. Each slot compares one change against current gear. The full loadout is recalculated together. Random smith bonuses, attack timing and DPS are excluded.')}</p>
+          <p>${t('Для боя считаем максимальный урон обычного удара, для профессий — эффективность или опыт. На второй странице экипировки подбираются доступные вещи из сундука и сумок. Каждая строка сравнивает одну замену с текущим снаряжением. В итогах пересчитывается весь комплект. Случайные бонусы кузнеца, время между атаками и DPS не учитываются.',
+            'Combat uses maximum normal hit damage, professions use efficiency or EXP. Second-page equipment comes from storage and bags. Each slot compares one change against current gear. The full loadout is recalculated together. Random smith bonuses, attack timing and DPS are excluded.')}</p>
           <p>${t('Сначала выбираются слоты с наибольшим доступным приростом. Запасы склада и сумок общие. Улучшенные вещи в запасе можно надеть, но они не идут в рецепты. План с дефицитом ограничен открытыми рецептами и уровнем кузнеца. Пустые слоты игнорируют порог. Глобальный максимум не гарантирован.',
             'The largest available upgrades get priority. Storage and bags are shared. Modified spare items can be worn but are excluded as ingredients. Deficit mode still requires unlocked recipes and sufficient Smithing. Empty slots ignore the threshold. This greedy plan can miss a better combination.')}</p>
           <p>${t('Камни стоит приберечь, если следующий рецепт расходует вещь и для него собрано ≥80% каждого материала. Камни распределяются по уровню конечной вещи, по одному виду на слот, отдельно от оценки замены. Расход ограничен запасом и округлённым вверх средним числом попыток до заполнения. Остановитесь, когда гнёзда закончатся. Камни с риском потери гнезда, Mystery, Tempest и премиум исключены. При неудаче тратится камень, гнездо сохраняется. Применяйте камень персонажем, который носит вещь, для получения его основного стата. Для Gambit проверен порог базовых очков без множителей.',
@@ -453,5 +462,5 @@
     };
     draw();
   }
-  return {career,kinds,arr,read,render,optimize,expectedHits,chanceBonus,piece,inventory,recipe,settings:el=>states.get(el)};
+  return {career,kinds,secondPage,arr,read,render,optimize,expectedHits,chanceBonus,piece,inventory,recipe,settings:el=>states.get(el)};
 });

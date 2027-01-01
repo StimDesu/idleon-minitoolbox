@@ -94,8 +94,8 @@ test("all modeled efficiencies are finite, only relevant stat and card effects e
   }
   const div=setup({Divinity:[6]},"divinity").m;
   near(div.compare([],{46:100,84:100}).percent,0);
-  near(div.compare([],{47:50}).percent,20);
-  near(div.compare([replace(0,{"%_DIVINITY_EXP":10})],{47:50},{10:20}).percent,58.4);
+  near(div.compare([],{47:50}).percent,100*20/101);
+  near(div.compare([replace(0,{"%_DIVINITY_EXP":10})],{47:50},{10:20}).percent,100*(1.1*1.2*(1+20/101)-1));
   assert.equal(setup({},"dungeon").m,null);
 });
 test("stone and card forecasts simulate the whole loadout without mutating the save",()=>{

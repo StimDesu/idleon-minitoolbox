@@ -1,9 +1,9 @@
 // Build a snapshot once. Candidate equipment, card decks and sets never mutate it.
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports)
-    module.exports = factory(require("./base"),require("../library/src/core"),require("./combat"),require("./skills"),require("./bonuses"));
-  else root.Impact = factory(CharacterBase, Library, Combat, Skills, CharacterBonuses);
-})(globalThis, (data, library, combat, skills, bonuses) => {
+    module.exports = factory(require("./base"),require("../library/src/core"),require("./combat"),require("./skills"),require("./bonuses"),require("./skillxp"));
+  else root.Impact = factory(CharacterBase, Library, Combat, Skills, CharacterBonuses, SkillXP);
+})(globalThis, (data, library, combat, skills, bonuses, training) => {
   "use strict";
   const {GM,f5}=data;
   const n=x=>Number.isFinite(+x)?+x:0;
@@ -17,7 +17,7 @@
     classxp:["Опыт класса ×","Class EXP ×"],money:["Монеты ×","Coins ×"],afkrate:["АФК-бой ×","Fight AFK ×"],
     skillxp:["Опыт навыков ×","Skill EXP ×"]
   };
-  const labels={...secondaryKinds,damage:["Макс. удар","Max hit"],skill:["Эффективность","Efficiency"],divinity:["Опыт/ч при сборе","EXP/h on claim"]};
+  const labels={...secondaryKinds,xpHour:["Опыт/ч АФК","AFK EXP/h"],xpAction:["Опыт за действие ×","EXP per action ×"],damage:["Макс. удар","Max hit"],skill:["Эффективность","Efficiency"],divinity:["Опыт/ч при сборе","EXP/h on claim"]};
   const label=(m,ru)=>labels[m.kind][ru?0:1];
   function format(x,ru){
     const digits=Math.floor(Math.log10(Math.abs(x))/3);
@@ -231,12 +231,22 @@
       if(activity==="dungeon")return null;
       const other=activity==="crystal"?"drop":Object.hasOwn(secondaryKinds,activity)?activity:null;
       const skill=skills.prepare(save,player,activity,base);
-      const formula=other?{evaluate:s=>snap.secondary(other,s)}:skill || combat.prepare(save,player,"fight",base);
+      const setting=context.training?.[i];
+      const train=skill && Object.hasOwn(training.ids,activity) && setting?.skill===activity && setting.xp;
+      let xp=null;
+      if(train){
+        const measured=n(context.observed?.get(i+"-"+activity));
+        const rawEff=skill.evaluate(base);
+        const scale=measured>skill.offset&&rawEff>skill.offset?(measured-skill.offset)/(rawEff-skill.offset):1;
+        const model=scale===1?skill:{...skill,evaluate:s=>skill.offset+(skill.evaluate(s)-skill.offset)*scale};
+        xp=training.prepare(save,i,activity,base,model,setting.target);
+      }
+      const formula=xp || (other?{evaluate:s=>snap.secondary(other,s)}:skill || combat.prepare(save,player,"fight",base));
       if(!formula)return null;
       const raw=formula.evaluate(base),offset=n(formula.offset);
       if(!(raw>0) || !Number.isFinite(raw))return null;
-      const kind=other || (activity==="divinity"?"divinity":skill?"skill":"damage");
-      const anchor=i+"-"+(other || (skill?activity:"fight")), observed=n(context.observed?.get(anchor));
+      const kind=xp?.kind || other || (activity==="divinity"?"divinity":skill?"skill":"damage");
+      const anchor=i+"-"+(xp?activity+"-xp-"+xp.target:other || (skill?activity:"fight")), observed=n(context.observed?.get(anchor));
       const factor=observed>offset && raw>offset ? (observed-offset)/(raw-offset) : 1;
       const before=offset+(raw-offset)*factor;
       const evaluate=s=>offset+(formula.evaluate(s)-offset)*factor;
@@ -245,7 +255,7 @@
         return {before,after,delta:after-before,percent:100*(after-before)/before};
       }
       const m={...snap,raw,anchor,observed,before,offset,kind,activity,compare,evaluate,
-        primary:primary.has(activity)||!!skill||Object.hasOwn(secondaryKinds,activity),explain:formula.explain};
+        training:!!xp,relevant:xp?.relevant,target:xp?.target,primary:primary.has(activity)||!!skill||Object.hasOwn(secondaryKinds,activity),explain:formula.explain};
       metrics.set(key,m);
       return m;
     }

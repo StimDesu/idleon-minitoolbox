@@ -196,8 +196,8 @@
     }
     // Fill an unused or passive slot with an activity bonus only on an exact tie.
     // It may be useful for AFK gains even when it cannot increase efficiency.
-    const [extras]=priorities(metric.activity,player);
-    const fillers=[...pool.values()].filter(c=>extras[c.stat] && !ids.includes(c.id))
+    const [extras]=priorities(metric.training?"skillxp":metric.activity,player);
+    const fillers=metric.training?[]:[...pool.values()].filter(c=>extras[c.stat] && !ids.includes(c.id))
       .sort((a,b)=>extras[b.stat]*b.value-extras[a.stat]*a.value);
     for(let i=0;i<ids.length && fillers.length;i++){
       if(pool.has(ids[i]))continue;
@@ -216,7 +216,7 @@
   function plan(state, player, activity, metric, gearRows=[]) {
     const {pool, passive, multiplier, sets} = state;
     const {deck} = player;
-    const [weights, setWeights] = priorities(activity, player);
+    const [weights, setWeights] = priorities(metric?.training?"skillxp":activity, player);
     const optimized = metric?.primary && optimizeDeck(state,player,metric,gearRows);
     const recommended = optimized ? optimized.picks : assign(pool, deck, weights, multiplier);
     const picked = new Set(recommended.filter(Boolean).map(x => x.id));
@@ -351,7 +351,7 @@
         : t("Карты на месте", "Cards in place");
       const best = p.impact ? Impact.label(p.metric,ru)+" ≈ "+Impact.summary(p.impact,ru) : compare && deltas[0].after > deltas[0].before ? delta(deltas[0]) : "";
       return `<details class="cards-person box" data-player="${player.index}" ${open ? "open" : ""}>
-        <summary><span class="cards-who"><b>${escape(player.name)}</b><span class="muted">${goal(p.activity)}</span></span>
+        <summary><span class="cards-who"><b>${escape(player.name)}</b><span class="muted">${goal(p.activity)}${p.metric?.training?t(" · Опыт"," · EXP"):""}</span></span>
           <span class="cards-preview">${best}</span>
           <span class="cards-count">${summary}${p.setChange ? t(" + набор"," + set") : ""}</span>
         </summary>
