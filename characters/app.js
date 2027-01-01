@@ -6,6 +6,8 @@
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}};
   const set=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
   const text={
+    owned:["Существующая экипировка","Existing equipment"],
+    ownedHelp:["Учитываются вещи и инструменты со склада, из сумок и с других героев без крафта и камней. В группе надетые вещи доступны для обмена без потери показателя владельца. Чтобы взять вещи с героя без ограничений, снимите с него выбор.","Uses gear and tools from storage, bags and other heroes without crafting or stones. Within the group, swaps preserve the owner's score. Deselect a donor to borrow freely."],
     fishing:["Рыбалка","Fishing"],title:["Персонажи","Characters"],gear:["Снаряжение и камни","Gear & stones"],cards:["Карты","Cards"],
     all:["Выбрать всех","Select all"],none:["Снять выбор","Deselect all"],group:["Для выбранных","For selected"],
     autoInfo:["Авто берёт занятие из последней АФК-цели. Для неизвестной цели выбран активный бой. Можно изменить занятие у каждого героя.","Auto uses the last AFK target. Unknown targets default to active combat. You can override each activity."],
@@ -28,7 +30,7 @@
   const profession=p=>goal(p)==="divinity"||Object.hasOwn(SkillXP.ids,goal(p));
   function focus(p){
     const skill=goal(p),pref=training[p.index+":"+skill];
-    return {skill,xp:pref?.xp??(skill==="divinity"),target:SkillXP.selected(save,p.index,skill,pref?.target)};
+    return {skill,xp:pref?.xp??(skill==="divinity"),target:pref?.target&&pref.target!=="auto"?SkillXP.selected(save,p.index,skill,pref.target):"auto"};
   }
   function toggle(p){
     const xp=p?focus(p).xp:null;
@@ -42,9 +44,10 @@
     }
     if(!profession(p))return "";
     const {skill,xp,target}=focus(p),list=SkillXP.targets(skill,lang==="ru");
+    const open=xp&&list.length?new Set(SkillXP.available(save,p.index,skill)):null;
     return `<div class="focus">${toggle(p)}</div>`+(xp&&list.length?
-      `<select data-resource data-index="${p.index}" aria-label="${esc(p.name)} · ${t("Ресурс","Resource")}">${list.map(([key,label])=>
-        `<option value="${key}" ${key===target?"selected":""}>${esc(label)}</option>`).join("")}</select>`:"");
+      `<select data-resource data-index="${p.index}" aria-label="${esc(p.name)} · ${t("Ресурс","Resource")}"><option value="auto" ${target==="auto"?"selected":""}>${t("Авто · максимум опыта/ч","Auto · best EXP/h")}</option>${list.map(([key,label])=>
+        `<option value="${key}" ${key===target?"selected":""}>${open.has(key)?"":"🔒 "}${esc(label)}</option>`).join("")}</select><small class="route-best" id="route${p.index}"></small>`:"");
   }
   function setFocus(p,xp,target){
     if(!profession(p))return;
@@ -58,7 +61,8 @@
     const title=t("Прогноз по занятию","Activity forecast");
     const headers=t(["Персонаж","Показатель","Сейчас","Вещи¹","Карты²","Вместе","Прирост"],
       ["Character","Metric","Now","Gear¹","Cards²","Combined","Change"]);
-    const rows=[],edit=[],formulas=[];
+    const rows=[],edit=[],formulas=[],routes=[];
+    const expandedRoutes=new Set([...box.querySelectorAll("details[data-route][open]")].map(x=>x.dataset.route));
     let world;
     const multi=x=>"×"+fmt(x);
     for(const p of players){
@@ -83,17 +87,34 @@
       const detail=v=>v.toLocaleString(ru?"ru":"en",{maximumFractionDigits:4});
       const cell=r=>r?'<td title="'+detail(r.after)+'">'+note(r.percent)+'</td>':'<td>—</td>';
       const label=Impact.label(m,ru);
-      rows.push('<tr data-hero="'+p.index+'">'+first+'<td>'+label+(m.observed?' *':'')+'</td>'+
+      let destination="";
+      if(m.ranking){
+        const location=new Map(SkillXP.targets(id,ru));
+        const place=key=>esc(location.get(key))+(id==="fishing"?"":" · "+esc(SKILLS_DATA.locations[SKILLS_DATA.places[key]]));
+        const now=m.ranking(m.base);
+        const plan=m.ranking(m.project(m.loadout(gear),withCards?deck.plannedCards:undefined,withCards?deck.plannedSet:undefined));
+        const factor=m.before/m.raw;
+        const show=x=>x>0?fmt(x*factor):"—";
+        destination='<small class="route-best">'+place(plan[0].key)+'</small>';
+        const hint=$("#route"+p.index);
+        if(hint)hint.textContent=location.get(plan[0].key)+" · "+show(plan[0].value)+t(" оп/ч"," EXP/h");
+        routes.push(`<details data-route="${p.index}" ${expandedRoutes.has(String(p.index))?"open":""}>
+          <summary><b>${name}</b> · ${place(plan[0].key)} · <b>${show(plan[0].value)} ${t("опыта/ч","EXP/h")}</b></summary>
+          <div class="gear-table"><table><thead><tr><th>${t("Ресурс и локация","Resource and map")}</th><th>${t("Сейчас","Current")}</th><th>${t("По плану","Planned")}</th></tr></thead><tbody>
+          ${plan.map((r,j)=>`<tr><td>${place(r.key)}</td><td class="${now[0].key===r.key?"ok":""}">${show(now.find(x=>x.key===r.key).value)}</td><td class="${j===0?"ok":""}">${show(r.value)}</td></tr>`).join("")}</tbody></table></div></details>`);
+      }
+      rows.push('<tr data-hero="'+p.index+'">'+first+'<td>'+label+(m.observed?' *':'')+destination+'</td>'+
         '<td title="'+detail(m.before)+'">'+fmt(current.before)+'</td>'+cell(gear.length?withGear:null)+cell(withCards)+
         '<td title="'+detail(both.after)+'"><b>'+fmt(both.after)+'</b></td><td>'+note(both.percent)+
         '<small title="'+detail(both.delta)+'">'+(both.delta>0?'+':'')+fmt(both.delta)+'</small></td></tr>');
       if(m.training){
         const r=m.explain(m.base);
         const parts=[[t("Опыт профессии","Skill EXP"),multi(r.xp)]];
+        if(m.kind==="xpRate")parts.push([t("Действий/ч","Actions/h"),fmt(r.actions)],[t("Опыт за действие","EXP/action"),fmt(r.unit)]);
         if(r.away)parts.push([t("Доля АФК","AFK rate"),multi(r.away)],
           [t("Действий/ч","Actions/h"),fmt(r.actions)],[t("Базовый опыт","Base EXP"),fmt(r.unit)],
           [t("Удвоение при сборе","Claim roll"),multi(r.claim)]);
-        const source=SkillXP.targets(id,ru).find(([key])=>key===m.target)?.[1];
+        const source=SkillXP.targets(id,ru).find(([key])=>key===(r.key||m.target))?.[1];
         formulas.push('<li><b>'+name+' · '+activity+(source?' · '+esc(source):'')+'</b><div>'+
           parts.map(([label,value])=>'<span>'+label+' <strong>'+value+'</strong></span>').join("")+'</div></li>');
       }
@@ -139,7 +160,8 @@
       rows.join("")+'</tbody></table></div><small class="muted">'+
       t("¹ Снаряжение со средним результатом камней. ² Карты с набором. Итог пересчитывается для обеих замен сразу. Для боя показан максимум обычного удара без крита. Оценка может отличаться из-за временных эффектов и неполных данных о бонусах аккаунта.",
         "¹ Gear with expected stone results. ² Cards and set. The combined result is recalculated from both changes. Combat uses maximum normal non-critical hit. Temporary effects and incomplete account bonuses can affect these estimates.")+'</small>'+
-      (context.selected.some(i=>context.training?.[i]?.xp)?'<p class="muted">'+t("Опыт/ч рассчитан для выбранной точки и надетого инструмента при непрерывной АФК-добыче. Проверьте ресурс в карточке героя. Если он неизвестен, выбрана первая точка. Учитывается среднее удвоение при сборе. Для ловушек и поклонения сравнивается множитель опыта за действие.","EXP/h assumes uninterrupted AFK gathering at the selected spot with the equipped tool and includes expected double claims. Check the resource. Unknown targets default to the first spot. Trapping and worship compare EXP multipliers per action.")+'</p>':"")+
+      (routes.length?'<div class="xp-routes"><b>'+t("Доступные точки по опыту в час","Accessible spots by EXP/h")+'</b>'+routes.join("")+'</div>':"")+
+      (context.selected.some(i=>context.training?.[i]?.xp)?'<p class="muted">'+t("Авто сравнивает открытые локации с текущим и предложенным комплектами. 🔒 — доступ не подтверждён, точку можно проверить вручную. Расчёт предполагает непрерывную АФК-добычу. Учитывается среднее удвоение при сборе. Ловушки — одна обычная ловушка со сбором каждые 20 минут. Поклонение — расход естественного заряда без переполнения. Если нет доступных точек для этих навыков, показан множитель опыта за действие.","Auto compares accessible locations with current and planned loadouts. 🔒 indicates unconfirmed access. You can still simulate manually. Assumes uninterrupted AFK gathering and expected double claims. Trapping assumes one basic trap collected every 20 minutes. Worship spends natural charge before it caps. Without eligible targets these skills show EXP multipliers per action.")+'</p>':"")+
       (formulas.length?'<details id="math" '+(expanded?'open':'')+'><summary>'+t("Из чего складывается прогноз","Forecast breakdown")+'</summary>'+
         '<p>'+account+'</p><small class="muted">'+t("Текущая экипировка без ручной поправки. Бонусы Тома уже учтены в группах. Для навыков показаны отдельные составляющие формулы.",
         "Current gear without manual adjustment. Tome bonuses are included in the groups. Skill rows show selected terms.")+
@@ -157,7 +179,7 @@
     }
     fold.onclick=()=>collapse(!body.hidden);
     collapse(folded);
-    box.querySelectorAll("tbody td").forEach(td=>{td.dataset.label=headers[td.cellIndex]});
+    box.querySelectorAll("tbody td").forEach(td=>{td.dataset.label=td.closest(".xp-routes")?td.closest("table").tHead.rows[0].cells[td.cellIndex].textContent:headers[td.cellIndex]});
     const form=$("#calibrate");
     if(form){
       form.oninput=e=>e.target.setCustomValidity("");
@@ -218,6 +240,7 @@
     const active=!!save && (!!selected.size || tab==="fishing");
     $("#team").hidden=!save || tab==="fishing";
     $("#counter").textContent=t("Выбрано","Selected")+" · "+selected.size+" / "+players.length;
+    document.querySelectorAll(".member .route-best").forEach(el=>el.textContent="");
     $("#groupGoal").disabled=!active;
     $("#groupFocus").innerHTML=players.some(p=>selected.has(p.index)&&profession(p))?toggle(null):"";
     $("#empty").hidden=!save || active;
@@ -227,7 +250,8 @@
     }
     $("#impact").hidden=!active || tab==="fishing";
     if(!active)return;
-    const context={save,players,lang,observed,selected:[...selected],activities:Object.fromEntries(players.map(p=>[p.index,goal(p)])),
+    $("#ownedHelp").hidden=!$("#ownedOnly").checked;
+    const context={save,players,lang,observed,ownedOnly:$("#ownedOnly").checked,selected:[...selected],activities:Object.fromEntries(players.map(p=>[p.index,goal(p)])),
       activityNames:Object.fromEntries(activities.map(a=>[a.id,a[lang]]))};
     if(tab!=="fishing")context.training=Object.fromEntries(players.filter(profession).map(p=>[p.index,focus(p)]));
     context.cardState=CardsOptimizer.read(save,players);
@@ -288,6 +312,7 @@
       const key=ToolboxProfile.key(data,nick);
       if(!save || profile!==key){
         clear();profile=key;
+        $("#ownedOnly").checked=!!profile&&get("ch-owned:"+profile)==="1";
         selected=new Set(next.map(p=>p.index));
         if(profile){
           const savedTraining=ToolboxProfile.decode(get("ch-training:"+profile));
@@ -346,6 +371,10 @@
       persist();roster();
     }
     else if(input.checked)selected.add(i);else selected.delete(i);
+    plan();
+  };
+  $("#ownedOnly").onchange=event=>{
+    if(profile)set("ch-owned:"+profile,event.target.checked?"1":"0");
     plan();
   };
   $("#groupGoal").onchange=event=>{

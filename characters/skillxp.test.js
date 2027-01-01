@@ -73,3 +73,68 @@ test("Divinity points and personal EXP favor different available styles",()=>{
   assert.equal(XP.meditation(s,0,true).name,"Vitalic");
   assert.deepEqual(XP.meditation(s,0,false),{name:"Focus",rate:4,before:0});
 });
+
+test("auto checks each hero's levels, world, cave, dream and shared portal",()=>{
+  const save={Lv0_0:[100,9,0,0,14],Lv0_1:[100,25,0,0,30],KLA_1:'{"0":[0],"303":[0]}',KLA_0:{303:[0]}};
+  assert.deepEqual(XP.available(save,0,"mining"),["Copper"]);
+  assert.ok(XP.available(save,1,"mining").includes("Plat"));
+  assert.equal(XP.available(save,0,"fishing").length,0);
+  assert.ok(XP.available(save,1,"fishing").includes("1-0"));
+  save.CurrentMap_1=303;
+  assert.ok(!XP.available(save,1,"catching").includes("Bug15"));
+  for(let i=2;i<5;i++)save["KLA_"+i]={303:[0]};
+  assert.ok(XP.available(save,1,"catching").includes("Bug15"));
+  assert.ok(!XP.available(save,1,"mining").includes("Marble"));
+  save.Dream=[0,0,1,1];save.Holes=[[],[2]];
+  assert.ok(XP.available(save,1,"mining").includes("Marble"));
+  assert.ok(XP.available(save,1,"mining").includes("Motherlode"));
+  assert.ok(!XP.available(save,1,"chopping").includes("MotherlodeTREE"));
+});
+test("auto compares every eligible resource again with projected efficiency",()=>{
+  const {m}=setup("mining",{},true,"auto");
+  const rows=m.ranking(m.base);
+  near(rows[0].value,m.before);
+  for(const row of rows)near(row.value,setup("mining",{},true,row.key).m?.before||0);
+  const changes=gear({STR:100000});
+  const best=m.ranking(m.project(m.loadout(changes)))[0];
+  assert.notEqual(best.key,rows[0].key);
+  near(best.value,m.compare(changes).after);
+});
+test("existing gear uses worn tools and upgraded gear once, without crafting or stones",()=>{
+  const worn=Array(16).fill("Blank");worn[12]="EquipmentCape24";
+  const {ctx}=setup("mining",{CharacterClass_1:7,Lv0_1:[100,54],EquipOrder_1:[worn,["EquipmentTools3"]],
+    EMm0_1:{12:{STR:25}},CharacterClass_2:7,Lv0_2:[100,54],EquipOrder_2:[Array(16).fill("Blank"),[]]},true,"auto");
+  ctx.ownedOnly=true;
+  ctx.selected.push(2);ctx.activities[2]="mining";ctx.training[2]=ctx.training[0];
+  ctx.engine=Impact.create(ctx);
+  const plan=Gear.optimize(ctx);
+  const used=plan.rows.filter(r=>r.benefit>0);
+  assert.deepEqual(used.map(r=>r.slot).sort(),[12,16]);
+  assert.ok(used.every(r=>r.item.source.owner===1&&r.item.source.worn));
+  assert.ok(used.find(r=>r.slot===12).item.values.STR>=25);
+  assert.deepEqual(plan.make,{});assert.deepEqual(plan.stones,{});
+});
+
+test("hourly action ranking respects trap unlocks, totem waves and charge",()=>{
+  const save={OptLacc:{47:2},KLA_0:{0:[0],14:[0],24:[0]},TotemInfo:"[[20,0,150]]"};
+  const trap=setup("trapping",save,true,"auto").m;
+  assert.equal(trap.ranking(trap.base)[0].key,"Critter2");
+  assert.equal(trap.explain(trap.base).actions,3);
+  near(trap.compare([],{46:100,47:20}).percent,0);
+  save.CurrentMap_0=30;
+  const worship=setup("worship",save,true,"auto").m;
+  assert.equal(worship.kind,"xpRate");
+  const rows=worship.ranking(worship.base);
+  assert.deepEqual(rows.map(r=>r.key),["Soul1","Soul3"]);
+  assert.equal(rows[1].value,0);
+  assert.equal(worship.ranking(worship.project(worship.loadout([]),{52:60}))[0].key,"Soul3");
+  assert.ok(worship.compare([],{54:50}).percent>0);
+});
+test("owned mode finds pieces in storage and other characters' bags",()=>{
+  for(const [items,owner] of [[{ChestOrder:["EquipmentCape24"],ChestQuantity:[1]},-1],
+    [{InventoryOrder_1:["EquipmentCape24"],ItemQTY_1:[1]},1]]){
+    const {ctx}=setup("mining",{CharacterClass_1:7,Lv0_1:[100,54],...items},true,"auto");
+    const row=Gear.optimize({...ctx,ownedOnly:true}).rows.find(r=>r.slot===12);
+    assert.equal(row.item.source.owner,owner);
+  }
+});

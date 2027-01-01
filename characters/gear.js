@@ -1,12 +1,14 @@
 // Slots, item modifiers and recipes follow the Steam client. Rank replacements by their modeled change to the selected character.
 (function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./gear-data.js'),require('./impact'),require('./cards'),require('./fishing-data').extras);
-  else root.GearOptimizer = factory(GEAR_DATA,Impact,CardsOptimizer,FISHING_DATA.extras);
-})(typeof window !== 'undefined' ? window : null, function (db,Impact,Cards,extras) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./gear-data.js'),require('./impact'),require('./cards'),require('./fishing-data').extras,require('./skills-data').toolGear);
+  else root.GearOptimizer = factory(GEAR_DATA,Impact,CardsOptimizer,FISHING_DATA.extras,SKILLS_DATA.toolGear);
+})(typeof window !== 'undefined' ? window : null, function (db,Impact,Cards,extras,tools) {
   'use strict';
   const kinds = ['aHelmet','aWeapon','aShirt','aPendant','aPants','aRing','aShoes','aRing'];
   const groups = {all:[1,0,2,4,6,3,5,7], weapon:[1], armor:[0,2,4,6], jewelry:[3,5,7]};
-  const gear = new Map(Object.entries({...db.gear,...extras}));
+  const gear = new Map(Object.entries({...db.gear,...extras,...tools}));
+  const toolSlot={mining:16,chopping:17,fishing:18,catching:19,trapping:20,worship:21};
+  const toolLevels=[1,3,4,6,7,9],toolKinds=["aPick","aHatchet","aFishingRod","aBugNet","aTrap","aSkull"];
   const secondPage=["aHelmetMTX","aKeychain","aTrophy","aKeychain","aCape","aChatRingMTX","aNametag","aGown"];
   const stats = ['Weapon_Power','STR','AGI','WIS','LUK','Defence','Speed','Reach'];
   const add = (o,k,v) => { o[k]=(o[k] || 0)+v };
@@ -44,7 +46,7 @@
     return {id,values,source,slots,special,
       modified:Object.values(mods).some(v=>n(v)!==0), premium:!!n(mods.Premiumified)};
   }
-  function inventory(save,players) {
+  function inventory(save,players,includeSpecial=false) {
     const stock={}, spares=new Map();
     function collect(order,qty,mods,owner) {
       const amounts=arr(save[qty]), map=read(save[mods]) || {};
@@ -53,7 +55,7 @@
         if (count<=0) return;
         if (gear.has(id)) {
           const item=piece(id,map[index],{owner,index});
-          if (item.premium || item.special) return;
+          if (item.premium || (item.special&&!includeSpecial)) return;
           if (!spares.has(id)) spares.set(id,[]);
           spares.get(id).push(item); // equipment is unstackable
           add(stock,id,1);
@@ -202,11 +204,82 @@
     return best;
   }
 
+  // A physical item is represented once. Selected wearers keep their item until
+  // a replacement frees it, or a direct exchange benefits both sides together.
+  function allocateOwned(rows,bag,players,save,selected,options){
+    const pool=[...bag.spares.values()].flat();
+    const held=new Map();
+    for(const row of rows){
+      row.item=row.current;
+      row.benefit=0;
+      if(row.locked||options.hold?.has(row.key))continue;
+      if(gear.has(row.current.id)){
+        const original={...row.current,source:{owner:row.player.index,index:row.slot,worn:true}};
+        row.original=original;
+        held.set(original,row);
+        pool.push(original);
+      }
+    }
+    for(const {index:i} of players){
+      if(selected.has(i))continue;
+      const eq=arr(save["EquipOrder_"+i]);
+      for(let page=0;page<=1;page++){
+        const mods=read(save["EMm"+page+"_"+i])||{};
+        arr(eq[page]).slice(0,page?6:16).forEach((id,j)=>{
+          if(!gear.has(id))return;
+          const slot=j+16*page;
+          if(options.hold?.has(i+"-"+slot))return;
+          const item=piece(id,mods[j],{owner:i,index:slot,worn:true});
+          if(!item.premium&&(!item.special||options.replaceSpecial))pool.push(item);
+        });
+      }
+    }
+    function offer(row,item){
+      const def=gear.get(item.id);
+      if(def.kind!==row.kind||def.lv>row.level||def.cls&&def.cls!=="ALL"&&def.cls!==row.family)return;
+      if(item===row.original)return {item,benefit:0};
+      const benefit=row.metric.compare([{slot:row.slot,current:row.current,item}]).percent;
+      if(benefit>=-1e-8)return {item,benefit};
+    }
+    const movable=rows.filter(r=>!r.locked&&!options.hold?.has(r.key));
+    for(const row of movable){
+      row.choices=pool.map(item=>offer(row,item)).filter(x=>x&&x.benefit>1e-8&&
+        (row.current.id==="Blank"||x.benefit+1e-8>=options.minGain)).sort((a,b)=>b.benefit-a.benefit);
+    }
+    movable.sort((a,b)=>(b.choices[0]?.benefit||0)-(a.choices[0]?.benefit||0));
+    function assign(row,item,benefit){
+      if(item)held.set(item,row);
+      row.item=item===row.original||!item?row.current:item;
+      row.benefit=benefit;
+    }
+    for(let pass=0;pass<=movable.length;pass++){
+      let improved=false;
+      for(const row of movable){
+        for(const {item,benefit} of row.choices){
+          if(benefit<=row.benefit+1e-8)break;
+          const owner=held.get(item),prior=row.item===row.current?row.original:row.item;
+          if(owner){
+            if(owner.player===row.player)continue;
+            const swap=prior&&offer(owner,prior);
+            if(!swap||swap.benefit+1e-8<owner.benefit)continue;
+            assign(owner,prior,swap.benefit);
+          }else if(prior)held.delete(prior);
+          assign(row,item,benefit);
+          improved=true;
+          break;
+        }
+      }
+      if(!improved)break;
+    }
+    for(const row of rows){delete row.choices;delete row.original}
+  }
+
   function optimize(context,settings={}) {
     const options={scope:'all',goal:'auto',stones:'main',useWorn:true,minGain:.1,reserve:'near',...settings};
     const save=read(context.save?.data || context.save) || {};
     const players=context.players, selected=new Set(context.selected);
-    const bag=inventory(save,players), stock={...bag.stock}, rows=[], skipped=[];
+    const owned=context.ownedOnly??options.ownedOnly;
+    const bag=inventory(save,players,owned&&options.replaceSpecial), stock={...bag.stock}, rows=[], skipped=[];
     const bonus=chanceBonus(save,options.gambit);
     const engine=context.engine || (save.Lv0_0 && Impact.create({...context,cardState:Cards.read(save,players)}));
     for (const player of players) {
@@ -219,19 +292,27 @@
       const metric=engine?.forPlayer(player,activity);
       if(!metric){ skipped.push(player); continue }
       const slots=groups[options.scope].slice();
-      if(options.scope==="all" && (metric.training||metric.kind==="skill"||metric.kind==="divinity")){
+      if(options.scope==="all" && (owned||metric.training||metric.kind==="skill"||metric.kind==="divinity")){
         for(let slot=8;slot<16;slot++){
           const gate=({8:50,12:100,10:250,14:250})[slot];
           if(gate && +read(read(save["KLA_"+i])?.[gate])?.[0]<=0)continue;
           if(equipped[slot]!=null)slots.push(slot);
         }
       }
+      if(owned&&options.scope==="all"&&Object.hasOwn(toolSlot,activity))slots.push(toolSlot[activity]);
       for (const slot of slots) {
-        const current=piece(equipped[slot],mods[slot]), key=i+'-'+slot, choices=[];
+        const tool=slot>=16;
+        const current=tool?piece(arr(arr(save["EquipOrder_"+i])[1])[slot-16]||"Blank",read(save["EMm1_"+i])?.[slot-16]):piece(equipped[slot],mods[slot]), key=i+'-'+slot, choices=[];
         const unknown=!current.id || (current.id!=='Blank' && !gear.has(current.id));
         const locked=unknown || current.premium || (current.special && !options.replaceSpecial);
         const row={key,player,slot,current,metric,activity,choices,locked,unknown};
         rows.push(row);
+        if(owned){
+          row.kind=kinds[slot]||secondPage[slot-8]||toolKinds[slot-16];
+          row.level=tool?n(arr(save["Lv0_"+i])[toolLevels[slot-16]]):player.level;
+          row.family=family;
+          continue;
+        }
         if (locked) continue;
         function offer(item) {
           const benefit=metric.compare([{slot,current,item}]).percent;
@@ -244,6 +325,10 @@
         }
         choices.sort((a,b)=>b.benefit-a.benefit || Number(!!b.item.source)-Number(!!a.item.source));
       }
+    }
+    if(owned){
+      allocateOwned(rows,bag,players,save,selected,options);
+      return {rows,make:{},missing:{},take:{},stones:{},stock,skipped,bonus,tabs:bag.tabs,smith:bag.smith};
     }
     // Rank slots by achievable benefit, then recheck each against what remains.
     for (const row of rows) row.priority=best(row,bag,options).benefit;
@@ -285,8 +370,8 @@
     const state=states.get(container) || {scope:'all',goal:'auto',stones:'main',minGain:.1,useWorn:true,reserve:'near',
       hold:new Set(),noStone:new Set()};
     states.set(container,state);
-    const labels=t(['Шлем','Оружие','Нагрудник','Кулон','Штаны','Кольцо 1','Обувь','Кольцо 2','Премиум-шлем','Брелок 1','Трофей','Брелок 2','Плащ','Кольцо чата','Табличка','Мантия'],
-      ['Helmet','Weapon','Shirt','Pendant','Pants','Ring 1','Shoes','Ring 2','Premium hat','Keychain 1','Trophy','Keychain 2','Cape','Chat ring','Nametag','Gown']);
+    const labels=t(['Шлем','Оружие','Нагрудник','Кулон','Штаны','Кольцо 1','Обувь','Кольцо 2','Премиум-шлем','Брелок 1','Трофей','Брелок 2','Плащ','Кольцо чата','Табличка','Мантия','Кирка','Топор','Удочка','Сачок','Ловушка','Череп'],
+      ['Helmet','Weapon','Shirt','Pendant','Pants','Ring 1','Shoes','Ring 2','Premium hat','Keychain 1','Trophy','Keychain 2','Cape','Chat ring','Nametag','Gown','Pickaxe','Axe','Rod','Net','Trap','Skull']);
     const dictionary=t({
       Weapon_Power:'Сила оружия', Defence:'Защита', Speed:'Скорость', Reach:'Дальность',
       '%_DEFENCE':'% защиты', '%_MOVEMENT_SPEED':'% скорости', '%_TOTAL_DAMAGE':'% урона',
@@ -310,7 +395,7 @@
       return i==null ? '' : `<i class="gear-icon" aria-hidden="true" style="background-size:${db.cols*36}px auto;background-position:-${i%db.cols*36}px -${Math.floor(i/db.cols)*36}px"></i>`;
     };
     const source=it=>!it.source?'':(it.source.owner<0?t('Склад','Storage'):
-      escape(context.players.find(p=>p.index===it.source.owner)?.name || '#'+(it.source.owner+1)))+' #'+(it.source.index+1);
+      escape(context.players.find(p=>p.index===it.source.owner)?.name || '#'+(it.source.owner+1)))+(it.source.worn?' · '+labels[it.source.index]:' #'+(it.source.index+1));
     const list=map=>Object.entries(map).map(([id,q])=>`<span class="gear-chip">${icon(id)}${name(id)} <b>×${fmt(q)}</b></span>`).join('');
     const line=(title,body)=>body?`<div class="gear-info"><b>${title}</b><div class="gear-list">${body}</div></div>`:'';
     const checkbox=(key,caption,checked,slot='')=>`<label class="gear-toggle"><input data-setting="${key}" data-slot="${slot}" type="checkbox" ${checked?'checked':''}>${caption}</label>`;
@@ -344,8 +429,8 @@
         const conserving=row.interim && state.stones!=='off';
         const reason=row.unknown?t('Нет данных','Unknown gear'):row.locked?t('Особая вещь','Special item'):held?t('Закреплено','Pinned'):
           plan?(plan.ready?t('Скрафтить','Craft'):t('Накопить','Save up')):item.source?t('Надеть','Equip'):stone?t('Улучшить','Upgrade'):t('Оставить','Keep');
-        const target=benefit>0?`<span class="gear-item"><span aria-hidden="true">→</span>${icon(item.id)}<b>${name(item.id)}</b></span>`:'';
-        const actionable=benefit>0 || stone;
+        const target=benefit>0||item.source?`<span class="gear-item"><span aria-hidden="true">→</span>${icon(item.id)}<b>${name(item.id)}</b>${context.ownedOnly?'<small>'+source(item)+'</small>':''}</span>`:'';
+        const actionable=benefit>0 || item.source || stone;
         const table=comparison(row);
         const blocked=future?.plan.blocked[0];
         const gap=next?.plan.missing;
@@ -363,7 +448,7 @@
           <div class="gear-detail">
             <div class="row">
               ${row.locked?'':checkbox('hold',t('Оставить надетое','Keep worn item'),held,key)}
-              ${!conserving && !item.special && !row.locked && item.slots ? checkbox('noStone',t('Сберечь камни','Skip stones'),state.noStone.has(key),key) : ''}
+              ${!context.ownedOnly && !conserving && !item.special && !row.locked && item.slots ? checkbox('noStone',t('Сберечь камни','Skip stones'),state.noStone.has(key),key) : ''}
               ${item.source?`<b>${source(item)}</b>`:''}
               ${hasItem?`<span class="muted">${t('Свободно гнёзд','Open slots')} · ${current.slots} → ${item.slots}</span>`:''}
             </div>
@@ -378,7 +463,7 @@
               <span>${t('За один успех','Per success')} · ${statEffect}</span>
               <span>${t('Общий прирост с камнями','Total gain with stones')} ≈ ${pct(benefit+stone.benefit)}</span>
             </div>`:''}
-            ${conserving ? '<span class="muted">'+t('Следующий рецепт расходует эту вещь. Сохраните камни до замены.','The next upgrade would consume this piece. Save stones for its replacement.')+'</span>' : !stone && !row.locked && item.slots>0 && !item.special ? `<span class="muted">${t('Камни не заложены. Проверьте запас, выбранную цель и фильтр камней.','No stones allocated. Check stock, goal and stone filter.')}</span>`:''}
+            ${conserving ? '<span class="muted">'+t('Следующий рецепт расходует эту вещь. Сохраните камни до замены.','The next upgrade would consume this piece. Save stones for its replacement.')+'</span>' : !context.ownedOnly && !stone && !row.locked && item.slots>0 && !item.special ? `<span class="muted">${t('Камни не заложены. Проверьте запас, выбранную цель и фильтр камней.','No stones allocated. Check stock, goal and stone filter.')}</span>`:''}
             ${gap ? line(t('Следующая цель','Next goal')+' · '+name(next.item.id)+' · '+fmt(next.ready*100)+'% · '+t('не хватает','missing'),list(gap)) : ''}
             ${blocked && !gap ? `<div class="muted">${t('Дальняя цель','Future goal')} · ${name(future.item.id)} · ${blocked.type==='tab'?t('Наковальня','Anvil')+' '+blocked.value:blocked.type==='smith'?t('Кузнечное дело','Smithing')+' '+blocked.value:t('Закрыт рецепт','Locked recipe')+' '+name(blocked.id)}</div>` : ''}
           </div></details>`;
@@ -387,16 +472,16 @@
         const mine=rows.filter(row=>row.player.index===player.index);
         if (!mine.length) return '';
         const id='p'+player.index;
-        const count=mine.filter(r=>r.benefit>0 || r.stone).length;
-        const shown=state.onlyChanges?mine.filter(r=>r.benefit>0 || r.stone || r.interim || state.hold.has(r.key) || state.noStone.has(r.key)):mine;
+        const count=mine.filter(r=>r.benefit>0 || r.item.source || r.stone).length;
+        const shown=state.onlyChanges?mine.filter(r=>r.benefit>0 || r.item.source || r.stone || r.interim || state.hold.has(r.key) || state.noStone.has(r.key)):mine;
         if(!shown.length)return '';
         const goal=(context.activityNames?.[mine[0].activity] || t('Защита','Defence'))+(mine[0].metric.training?t(" · Опыт"," · EXP"):"");
         return `<details data-id="${id}" class="gear-player" ${expanded(id)}>
           <summary><strong>${escape(player.name)}</strong><span>${escape(goal)} · ${count} / ${mine.length} ${t('слотов','slots')}</span><span class="gear-count">
-            ${mine.filter(r=>r.plan).length} ${t('крафт','craft')} · ${mine.filter(r=>r.item.source).length} ${t('надеть','equip')} · ${mine.filter(r=>r.stone).length} ${t('улучшить','upgrade')}
+            ${context.ownedOnly?'':mine.filter(r=>r.plan).length+' '+t('крафт','craft')+' · '}${mine.filter(r=>r.item.source).length} ${t('надеть','equip')}${context.ownedOnly?'':' · '+mine.filter(r=>r.stone).length+' '+t('улучшить','upgrade')}
           </span><b class="gear-result">${forecast(mine[0].metric,mine[0].metric.compare(mine))}</b></summary>${shown.map(showRow).join('')}</details>`;
       }
-      container.innerHTML=`<div class="gear-wrap">
+      container.innerHTML=`<div class="gear-wrap${context.ownedOnly?" owned-only":""}">
         <div class="box gear-config">
           <div class="row">
             ${select('scope',t('Слоты','Slots'),{all:t('Все слоты','All slots'),weapon:t('Оружие','Weapon'),armor:t('Броня','Armor'),jewelry:t('Кольца и кулон','Rings & pendant')})}
@@ -440,7 +525,10 @@
         </div>
         <div class="gear-players">${context.players.map(character).join('') || t('Нет рекомендаций при выбранных условиях.','No recommendations with these settings.')}</div>` : ''}
       </div>`;
-      window.GearTransfer?.mount(container,context,result);
+      if(!context.ownedOnly)window.GearTransfer?.mount(container,context,result);
+      if(context.ownedOnly)for(const key of ["stones","reserve","target","useWorn"]){
+        container.querySelector('[data-setting="'+key+'"]')?.closest("label")?.setAttribute("hidden","");
+      }
       context.onGear?.(result);
     }
     container.onchange=e=>{

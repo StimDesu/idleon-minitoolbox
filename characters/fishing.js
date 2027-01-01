@@ -126,7 +126,7 @@
       const score=!pct?eff/(req[col-1]||1)-1:mode==="quest"?pct:rate;
       return {rate,total,score,pct,eff,stack,afk,multi,seconds,chances,kit,rod};
     }
-    const rows=items=>items.map((item,slot)=>({slot:slot===8?16:slot>8?slot-1:slot,item,current:current[slot]}));
+    const rows=items=>items.map((item,slot)=>({slot:slot===8?30:slot>8?slot-1:slot,item,current:current[slot]}));
     let cards=base.cards,sets=base.sets,deck=null;
     const project=items=>metric.project(metric.loadout(rows(items)),cards,sets);
     function bestKit(items){

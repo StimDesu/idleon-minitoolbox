@@ -101,13 +101,14 @@
     const maestro = bonus("maestro",43,id-1);
     // Tool slot power has its own multipliers. A combat weapon's WP never enters this term.
     const slot = slotFor[id];
-    let power = 0;
+    let power = 0, powerScale=0;
     if (slot != null) {
       const tool = read("EquipOrder_" + index,1,slot);
       const wp = num(data.tools[tool]) + n("EMm1_" + index,slot,"Weapon_Power");
       const color = ["W","M","W","A","A","M"][slot];
       const levels = Math.max(1, Math.floor((n("Lv0_" + index,0)-500)/10));
-      power = wp * pct(bubble("Tool"+color)) * (id === 1 ? pct(tal(103)*lv/10) : 1)
+      powerScale = pct(bubble("Tool"+color)) * (id === 1 ? pct(tal(103)*lv/10) : 1);
+      power = wp * powerScale
         + (id === 4 || id === 6 ? 3 : 4) + bonus("statue",[2,6,8,9,15,16][slot])
         + bubble(color+"2") + levels * bubble(color === "A" ? "A8" : color+"7");
       if (id === 4) {
@@ -115,7 +116,7 @@
         for (let i = 0; i < 2; i++) power += num(data.fish[i][n("PVFishingToolkit_" + index,i)]);
       }
     }
-    const q = Math.max(0,power) ** 1.3;
+    const q = Math.max(0,power) ** 1.3, catchPower=id===6?5*ach(74):0;
     const str = pct(tal(142)), agi = pct(tal(367)), wis = pct(tal(532));
     const level = pct(lv/2);
     function storage(talent, item) {
@@ -191,7 +192,7 @@
         const flat = q + stamp("BaseCatchEff"), net = pct(tal(296));
         const cards = vial("CatchEff") + bonus("monument",1,0) + rift + bonus("set","PLATINUM_SET") + 10*ach(351);
         const mult = level * pct(box("CatchEffPct") + maestro + sign("CatchingEff"))
-          * storage(295,"OakTree") * pct(power + 5*ach(74)) * pct(tal(263));
+          * storage(295,"OakTree") * pct(power + catchPower) * pct(tal(263));
         calculate = (s,a,w,b,all,g,c) => (flat + b + (a*net)**.6*agi) * (1 + (a*net/100)**.35*agi)
           * mult * all * pct(cards + c(32) + g("%_CATCH_EFFICINCY"));
         break;
@@ -250,7 +251,12 @@
       // Goharut's flat blessing varies with total efficiency and the mean of STR, AGI and WIS.
       const rating = Math.max(1,all + blessingRate + Math.sqrt((s+a+w)/3)/7);
       const flat = allFlat + blessing * Math.min(1.8,Math.max(.1,4*((rating+1e4)/(1000*(rating+1)))**2));
-      return calculate(s,a,w,flat,all,g,c,state.fishingPower);
+      const changed=power+num(state.toolDelta)*powerScale;
+      if(id===4)return calculate(s,a,w,flat,all,g,c,state.fishingPower??changed);
+      if(!state.toolDelta||slot==null)return calculate(s,a,w,flat,all,g,c);
+      const value=calculate(s,a,w,flat+Math.max(0,changed)**1.3-q,all,g,c);
+      if(id===7||id===9)return value;
+      return offset+(value-offset)*pct(changed+catchPower)/pct(power+catchPower);
     }
     return {evaluate, offset, power, chow:chowBonus, explain:state=>({all:allEfficiency(state),power,mining})};
   }

@@ -17,7 +17,7 @@
     classxp:["Опыт класса ×","Class EXP ×"],money:["Монеты ×","Coins ×"],afkrate:["АФК-бой ×","Fight AFK ×"],
     skillxp:["Опыт навыков ×","Skill EXP ×"]
   };
-  const labels={...secondaryKinds,xpHour:["Опыт/ч АФК","AFK EXP/h"],xpAction:["Опыт за действие ×","EXP per action ×"],damage:["Макс. удар","Max hit"],skill:["Эффективность","Efficiency"],divinity:["Опыт/ч при сборе","EXP/h on claim"]};
+  const labels={...secondaryKinds,xpRate:["Опыт/ч","EXP/h"],xpHour:["Опыт/ч АФК","AFK EXP/h"],xpAction:["Опыт за действие ×","EXP per action ×"],damage:["Макс. удар","Max hit"],skill:["Эффективность","Efficiency"],divinity:["Опыт/ч при сборе","EXP/h on claim"]};
   const label=(m,ru)=>labels[m.kind][ru?0:1];
   function format(x,ru){
     const digits=Math.floor(Math.log10(Math.abs(x))/3);
@@ -185,10 +185,21 @@
     function loadout(rows=[],stones=true){
       if(!rows.length)return eq;
       const g={...gear};
-      let wp=eq.weaponPower;
+      let wp=eq.weaponPower,toolSpeed,toolDelta,toolId;
       for(const {slot,current,item,stone} of rows){
         if(item && current!==item){
-          change(g,slot,current.values,-1);change(g,slot,item.values,1);
+          if(slot>=16&&slot<22){
+            toolId=item.id;
+            toolSpeed=n(item.values.Speed);
+            toolDelta=n(item.values.Weapon_Power)-n(current.values.Weapon_Power);
+            for(const [part,sign] of [[current,-1],[item,1]]){
+              for(const [key,value] of Object.entries(part.values)){
+                if(key!=="Weapon_Power")add(g,key,value*sign);
+              }
+            }
+          }else{
+            change(g,slot,current.values,-1);change(g,slot,item.values,1);
+          }
           if(slot===1)wp=n(item.values.Weapon_Power);
         }
         if(stones && stone){
@@ -197,14 +208,14 @@
           if(slot===1)wp+=n(stone.effect.Weapon_Power)*stone.hits;
         }
       }
-      return {gear:g,weaponPower:wp};
+      return {gear:g,weaponPower:wp,toolDelta,toolSpeed,toolId};
     }
     function project(eq,c=cards,sets=deck.sets){
       const g=eq.gear, all=n(g["%_ALL_STATS"])-n(gear["%_ALL_STATS"])+
         (Math.floor(10*(n(c[82])+goldSlope*(n(g["%_GOLD_FOOD_EFFECT"])-n(gear["%_GOLD_FOOD_EFFECT"])))+1e-8)-Math.floor(10*n(cards[82])+1e-8))/10;
       const stats={};
       for(let j=0;j<4;j++)stats[names[j]]=scales[j](g,c,all);
-      return {gear:g,weaponPower:eq.weaponPower,stats,cards:c,sets,model:M,talents:levels};
+      return {gear:g,weaponPower:eq.weaponPower,toolDelta:eq.toolDelta,toolSpeed:eq.toolSpeed,toolId:eq.toolId,stats,cards:c,sets,model:M,talents:levels};
     }
     return {base,project,loadout,secondary,fromDeck:deck.fromDeck,saved:!!n(saved?.[0])};
   }
@@ -255,7 +266,7 @@
         return {before,after,delta:after-before,percent:100*(after-before)/before};
       }
       const m={...snap,raw,anchor,observed,before,offset,kind,activity,compare,evaluate,
-        training:!!xp,relevant:xp?.relevant,target:xp?.target,primary:primary.has(activity)||!!skill||Object.hasOwn(secondaryKinds,activity),explain:formula.explain};
+        ranking:xp?.rank,training:!!xp,relevant:xp?.relevant,target:xp?.target,primary:primary.has(activity)||!!skill||Object.hasOwn(secondaryKinds,activity),explain:formula.explain};
       metrics.set(key,m);
       return m;
     }

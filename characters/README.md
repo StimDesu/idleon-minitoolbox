@@ -71,11 +71,17 @@ after client data changes. skillxp.js models the skill-specific EXP multipliers,
 ChanceToHarvest, HourlyKillRate and the expected double-EXP roll at claim.
 harvest.js shares tackle, depth, timing and AFK rules with the fishing optimizer.
 
-Resource selection uses the saved AFK target when available, otherwise the first
-location. The regular forecast holds the selected location and equipped tools
-fixed. Fishing also offers a dedicated pool-wide XP search. Rates assume full
+Auto compares eligible resources for each projected build using portal progress,
+skill levels, multi-character gates, island, Equinox and cavern unlocks. Manual
+targets can simulate unconfirmed maps. Fishing uses saved tackle here and also
+offers a dedicated pool-wide tackle search. Existing equipment mode uses actual
+items and skill tools from storage, bags and equipped slots. A greedy assignment
+keeps one recipient per copy and checks direct swaps against the donor's slot
+score. No recipes or stones are used in this mode. Rates assume full
 survival and sustained food, before rounding small claims. Some account effects
 (e.g. votes, event boosts, late-game progression, lab connections) are incomplete.
-Trapping and worship compare the multiplier per action. Divinity compares the
+Trapping compares one basic 20-minute trap with prompt collection. Worship
+uses completed waves, charge costs, capacity and natural recharge. Both fall
+back to the multiplier per action when auto has no confirmed target. Divinity compares the
 base rates of unlocked styles for personal points or EXP. EXP gear forecasts use
 the saved style. Style changes are recommendations only.

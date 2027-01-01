@@ -117,3 +117,11 @@ small.muted{font-size:13px}
 .focus button[aria-pressed=true]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .member [data-resource]{border-color:var(--ok)}
 @media(max-width:440px){.focus{grid-template-columns:1fr}}
+.route-best{color:var(--ok);font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.route-best:empty{display:none}
+.xp-routes{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:12px 0}
+.xp-routes summary{padding:9px 10px;background:var(--panel2);border-radius:7px;overflow-wrap:anywhere}
+.xp-routes summary b:last-child{color:var(--ok)}
+.owned-only .gear-totals,.owned-only details[data-id="totals"]{display:none}
+.owned-only .gear-item{flex-wrap:wrap}
+.owned-only .gear-item small{color:var(--ok);font-weight:600}

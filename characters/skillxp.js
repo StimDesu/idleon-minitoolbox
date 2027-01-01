@@ -1,5 +1,5 @@
 // N.js SkillStats, skillstats2, ChanceToHarvest, HourlyKillRate and AFK claim.
-// The selected resource stays fixed across gear and deck comparisons.
+// Auto mode scores all accessible nodes for every candidate loadout.
 (function(root,factory){
   if(typeof module!=="undefined"&&module.exports)
     module.exports=factory(require("./skills-data"),require("./fishing-data"),require("./harvest"));
@@ -13,11 +13,60 @@
   const at=(obj,...keys)=>keys.reduce((a,k)=>parse(a?.[k]),obj);
   const mastery=(e,def)=>e/def<.25?0:Math.min(1,1.512*(e/def-.0763)/(e/def+5));
   function targets(skill,ru){
+    if(skill==="trapping"||skill==="worship")return Object.entries(data.actions)
+      .filter(([,row])=>row[0]===skill).map(([key,row])=>[key,row[1]]);
     if(skill==="fishing")return H.spots.flatMap((list,k)=>list.map(([name],j)=>{
       const side=k===0?[0,2,0,1,2][j]:j;
       return [k+"-"+j,name+(list.length===1?"":" · "+(ru?["слева","центр","справа"]:["left","middle","right"])[side])];
     }));
     return Object.entries(data.nodes).filter(([,row])=>row[0]===types[skill]).map(([key,row])=>[key,row[1]]);
+  }
+  const fishMaps=[54,61,72,120,216];
+  const layers={Motherlode:0,Bug14:1,MotherlodeTREE:2};
+  function available(save,i,skill){
+    const kla=at(save,"KLA_"+i),map=n(at(save,"CurrentMap_"+i)),last=at(save,"AFKtarget_"+i);
+    const open=(k,slot=0)=>at(kla,k,slot)!=null && +at(kla,k,slot)<=0;
+    let world=1;
+    for(let w=2;w<=7;w++)if(open(50*(w-2)))world=w;
+    if(map>0&&map<350)world=Math.max(world,1+Math.floor(map/50));
+    const dream=n(at(save,"Dream",2))>=1||map===120?n(at(save,"Dream",3)):0;
+    const cave=n(at(save,"Holes",1,0));
+    const mining=n(at(save,"Lv0_"+i,1)),fishing=n(at(save,"Lv0_"+i,4));
+    // MapsUnlocked uses SceneTransitions[1..] and KLA of the source map.
+    // RegionLockMulticharProg counts heroes who cleared that same portal.
+    function portal([src,slot,level]){
+      if(level===0)return true;
+      if(!open(src,slot))return skill==="mining"&&src<50&&level>0&&mining>=level;
+      const need=slot===0?data.multi[src]:0;
+      if(!need)return true;
+      let count=0;
+      for(let j=0;j<32;j++){
+        const left=at(save,"KLA_"+j,src,0);
+        if(left!=null&&+left<=0)count++;
+      }
+      return count>=need;
+    }
+    return targets(skill).map(([key])=>key).filter(key=>{
+      const group=skill==="fishing"?Number(key[0]):-1;
+      const dest=group===0&&Number(key[2])>=2?55:fishMaps[group]??data.places[key];
+      if(dest==null)return false;
+      const action=data.actions[key];
+      if(action){
+        const [,,,j,level]=action;
+        if(skill==="trapping"&&n(at(save,"OptLacc",47))<=j)return false;
+        if(skill==="worship"&&(n(at(save,"TotemInfo",0,j))<=0||n(at(save,"Lv0_"+i,9))<level))return false;
+      }
+      if(last===key&&group<0)return true;
+      if(map===dest&&dest!==120&&dest!==216&&dest!==72)return true;
+      if(dest>=world*50)return false;
+      if(dest===120)return dream>=({Marble:1,Tree11:2,Bug11:4}[key]||3);
+      if(dest===216)return cave>({Motherlode:1,Bug14:7,MotherlodeTREE:11}[key]??16);
+      if(dest===72)return String(at(save,"OptLacc",169)||"").includes("c")||last==="FishBig";
+      if(dest===55)return open(54)||fishing>=15;
+      if(dest===61)return open(55)||fishing>=30;
+      if([1,6,8,51,54,101].includes(dest))return true;
+      return data.portals[dest]?.some(portal);
+    });
   }
   function selected(save,i,skill,choice){
     const choices=targets(skill),last=parse(save["AFKtarget_"+i]);
@@ -50,26 +99,52 @@
     const slope=goldMult?pct(v("set","SECRET_SET")+50*v("comp",174))/100/goldMult:0;
     const goldXP=v("gfood","SkillExp"),goldAFK=v("gfood","AllAFK"),goldCave=v("gfood","SpelunkEXPz");
     const prowess=Math.max(0,Math.min(.1,(bubble("ProwessMulti")-1)/10+.001*v("sign","SkillProw")+.0005*v("meal","Sprow")));
-    const target=selected(save,i,skill,choice),node=data.nodes[target];
-    const hard=skill==="mining"&&/^Ore\d+$/.test(target);
     const manual=skill==="trapping"||skill==="worship";
-    const [group,spot]=target.split("-").map(Number);
+    const auto=choice==="auto"&&(manual||skill==="fishing"||types[skill]);
+    const target=auto?"auto":selected(save,i,skill,choice);
+    const keys=auto?available(save,i,skill):[target];
+    const candidates=keys.map(key=>{
+      const node=data.nodes[key],hard=skill==="mining"&&/^Ore\d+$/.test(key);
+      const [group,spot]=key.split("-").map(Number);
+      const defense=Object.hasOwn(layers,key)?2e4*1.8**(1+a("Holes",11,1+2*layers[key])):node?.[3];
+      const req=skill==="fishing"?fish.pools[group].req.slice():null;
+      if(group===4&&req)req[2]=500000*1.8**(1+a("Holes",11,7))+200;
+      return {key,node,hard,group,spot,defense,req};
+    });
+
+
     const kit=skill==="fishing"?H.tackle(...fish.kits.map((list,j)=>{
       const x=a("PVFishingToolkit_"+i,j);return list[x]?x:0;
     })):null;
-    const req=kit?fish.pools[group].req.slice():null;
-    if(group===4)req[2]=500000*1.8**(1+a("Holes",11,7))+200;
-    const slot={mining:0,chopping:1,fishing:2,catching:3}[skill];
-    const tool=n(data.speeds[at(save,"EquipOrder_"+i,1,slot)]);
+
+    const slot={mining:0,chopping:1,fishing:2,catching:3,trapping:4,worship:5}[skill];
+    const equippedTool=at(save,"EquipOrder_"+i,1,slot);
+    const tool=n(data.speeds[equippedTool]);
     const speedStat={mining:34,chopping:37,catching:75,fishing:45}[skill];
     let food=kit?mod.food:0;
+    const hourly=manual&&keys.length>0&&(auto||data.actions[choice]?.[0]===skill);
+    let trapUnit,chargeBonus,chargeSpeed,active,waves,recharge;
+    if(hourly&&skill==="trapping"){
+      let quests=0;
+      for(let j=2;j<=11;j++)quests+=Math.max(0,a("QuestComplete_"+i,"Lord_of_the_Hunt"+j));
+      const mg=a("OptLacc",99),[,bonus,first,second]=data.trap;
+      const qty=Math.floor(10+a("Tower",6)+quests+v("vial","CritterBASED")+v("sign","pctCritter")
+        +(mg>=125?first:0)+(mg>=200?second:0)+box("16c")/10+n(world?.shiny[23]));
+      trapUnit=(qty+.01)*(bonus+.01);
+    }
+    if(hourly&&skill==="worship"){
+      waves=at(save,"TotemInfo",0);
+      recharge=stamp("WorshipCharge");
+      active=Math.max(bubble("worshipACTIVE"),1);
+      chargeSpeed=6*active*Math.max(tal(478),1);
+      chargeBonus=box("18b")+v("buff",475,2)+stamp("WorshipMax")+bubble("maxCharge")*Math.floor(lv/10);
+    }
     const effect={mining:"MiningSpeedBoosts",chopping:"ChoppinSpeedBoosts",catching:"CatchingSpeedBoosts"}[skill];
     if(effect)for(let k=0;k<Math.min(16,a("FoodSlO_"+i)||6);k++){
       const boost=data.boosts[at(save,"EquipOrder_"+i,2,k)];
       if(boost?.[0]===effect&&a("EquipQTY_"+i,2,k)>0)food+=boost[1];
     }
-    const delay=5.7-.9*Math.sqrt(lv)/(Math.sqrt(lv)+250)-.6*lv/(lv+40)
-      +(tool<3&&!hard?(4-tool)**2.2:-.2*tool**1.3);
+    const baseTime=5.7-.9*Math.sqrt(lv)/(Math.sqrt(lv)+250)-.6*lv/(lv+40);
     const chapter=(k,x,y)=>x*a("Spelunk",8,k)/(a("Spelunk",8,k)+y)*pct(30*a("Sailing",3,35));
     const speedBase=mod.speed+(skill==="catching"&&tool<3?5*v("ach",113):0)
       +(skill==="spelunking"?v("vial","7spelunkspd")+chapter(2,30,2000)+v("getbonus2",237):0);
@@ -113,8 +188,8 @@
     const labTalent=tal(464);
     const expStat={mining:25,chopping:28,fishing:31,catching:40,trapping:58,cooking:85,lab:79,spelunking:97}[skill];
     const afkStat={mining:33,chopping:36,fishing:39,catching:41,spelunking:99}[skill];
-    const relevant=[5,7,9,30,24,27,32,57,82,84,98,50,expStat,...(manual?[]:[46,47,48,afkStat,speedStat])].filter(Boolean);
-    function explain(s,rig=kit,place=spot,rod=tool,override){
+    const relevant=[5,7,9,30,24,27,32,57,82,84,98,50,expStat,...(manual?(skill==="worship"&&hourly?[52,54]:[]):[46,47,48,afkStat,speedStat])].filter(Boolean);
+    function explain(s,rig=kit,place,rod=s.toolSpeed??tool,override,results){
       const g=k=>n(s.gear[k]),c=k=>n(s.cards[k]),set=k=>n(s.sets[k]);
       const eff=override?.eff??efficiency.evaluate(s);
       const gold=1+slope*(g("%_GOLD_FOOD_EFFECT")-n(base.gear["%_GOLD_FOOD_EFFECT"]));
@@ -132,29 +207,67 @@
         xp*=(skill==="cooking"?Math.min(1,ratio**(.25+prowess)):1)+(all+bonus)/100;
       }
       xp=Math.max(.1,xp);
-      if(manual)return {xp,eff,value:xp};
+      if(manual){
+        if(!hourly)return {xp,eff,value:xp};
+        let best;
+        const skull=s.toolId??equippedTool;
+        for(const key of keys){
+          const [,,amount,j]=data.actions[key];
+          let actions,unit;
+          if(skill==="trapping"){
+            actions=3600/data.trap[0];
+            unit=trapUnit*amount*xp;
+          }else{
+            const max=Math.floor(Math.max(50,c(52)+chargeBonus+Math.round(n(data.charges[skull]))*active));
+            const wave=n(waves?.[j]);
+            const delay=Math.max(.57,baseTime+(rod<3?(4-rod)**2.2:-.2*rod**1.3));
+            actions=max<amount?0:chargeSpeed*pct(c(54)+recharge)/delay/amount;
+            unit=wave>0?Math.floor(15*(j+1)**2*xp*(((5+wave)/10)**2.6)**.9):0;
+          }
+          const result={key,xp,eff,actions,unit,value:actions*unit};
+          if(results)results.push(result);
+          if(!best||result.value>best.value)best=result;
+        }
+        return best;
+      }
       const extra=skill==="spelunking"?0:c(46)+set(5)+g("%_ALL_AFK_GAIN")+g("%_SKILL_AFK_GAIN")+goldAFK*(gold-1);
       const unique={mining:"%_MINING_AFK_GAIN",fishing:"%_FISH_AFK_GAIN",catching:"%_CATCH_AFK_GAIN"}[skill];
-      let away=Math.max(.01,(afk+extra+c(afkStat)+g(unique))/100*pct(g("%_AFK_GAINS_MULTI")));
-      if(hard&&away>1)away=1+(away-1)**.2;
+      const normalAway=Math.max(.01,(afk+extra+c(afkStat)+g(unique))/100*pct(g("%_AFK_GAINS_MULTI")));
+
       const claim=1+Math.ceil(Math.min(90,double+Math.min(20,c(47))))/101;
-      let actions=1,unit=skill==="lab"?25:100,chance=1;
+
       const speed=speedBase+c(speedStat)+g("%_ALL_SKILL_SPEED")+food*pct(mod.foodEffect+g("%_FOOD_EFFECT")+c(48)+set(1));
-      if(node){
-        unit=node[2];chance=mastery(eff,node[3]);
-        if(skill==="mining"&&chance<=.05)chance=0;
-        const seconds=skill==="spelunking"?Math.max(2,40/pct(speed)):.4+(skill==="catching"?
-          2*Math.max(delay,.57)/pct(speed):Math.max(delay/pct(speed),hard?1.995:.57));
-        actions=Math.round(3600/seconds*chance*(id===1?mod.pick:1)/([1,3].includes(id)?1.15:1));
-      }else if(rig){
-        const shares=override?.shares??H.odds(eff,req,H.spots[group][place],rig,s.gear);
-        unit=shares.reduce((sum,x,j)=>sum+x*fish.pools[group].xp[j]/100,0);
-        actions=override?.actions??Math.round(3600/H.speed(eff,lv,rod,speed+rig[6])*mod.worm);
+      let best;
+      for(const {key,node,hard,defense,group,spot,req} of candidates){
+        let actions=1,unit=skill==="lab"?25:100,chance=1;
+        const away=override?.away??(hard&&normalAway>1?1+(normalAway-1)**.2:normalAway);
+        if(node){
+          const delay=baseTime+(rod<3&&!hard?(4-rod)**2.2:-.2*rod**1.3);
+          unit=node[2];chance=mastery(eff,defense);
+          if(skill==="mining"&&chance<=.05)chance=0;
+          const seconds=skill==="spelunking"?Math.max(2,40/pct(speed)):.4+(skill==="catching"?
+            2*Math.max(delay,.57)/pct(speed):Math.max(delay/pct(speed),hard?1.995:.57));
+          actions=Math.round(3600/seconds*chance*(id===1?mod.pick:1)/([1,3].includes(id)?1.15:1));
+        }else if(rig){
+          const shares=override?.shares??H.odds(eff,req,H.spots[group][place??spot],rig,s.gear);
+          unit=shares.reduce((sum,x,j)=>sum+x*fish.pools[group].xp[j]/100,0);
+          actions=override?.actions??Math.round(3600/H.speed(eff,lv,rod,speed+rig[6])*mod.worm);
+        }
+        const value=actions*unit*away*xp*claim;
+        if(results||!best||value>best.value){
+          const result={key,value,eff,xp,away,actions,unit,claim,chance};
+          if(results)results.push(result);
+          if(!best||value>best.value)best=result;
+        }
       }
-      if(override?.away)away=override.away;
-      return {value:actions*unit*away*xp*claim,eff,xp,away,actions,unit,claim,chance};
+      return best||{value:0};
     }
-    return {evaluate:s=>explain(s).value,explain,relevant,target,kind:manual?"xpAction":"xpHour"};
+    function ranking(s){
+      const rows=[];
+      explain(s,kit,undefined,undefined,null,rows);
+      return rows.sort((a,b)=>b.value-a.value);
+    }
+    return {evaluate:s=>explain(s).value,explain,rank:auto&&(!manual||hourly)?ranking:null,relevant,target:manual&&!hourly?"action":target,kind:manual?(hourly?"xpRate":"xpAction"):"xpHour"};
   }
   // DivPTSPerHr has no equipment or card term. Compare base style rates.
   function meditation(save,i,xp){
@@ -168,5 +281,5 @@
     }
     return {name:names[best],rate:values[best],before:values[current]||0};
   }
-  return {ids,targets,selected,prepare,mastery,meditation};
+  return {ids,targets,selected,available,prepare,mastery,meditation};
 });
